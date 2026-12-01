@@ -767,6 +767,53 @@ def run() -> None:
         winE._on_wiki_selection_changed()
         assert winE.current_wiki is None and winE.side.wiki_format_bar.isHidden()
 
+        from pathlib import Path
+
+        from cocoon.core import transfer
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            arch = os.path.join(tmpdir, "test.cocoon")
+            out = transfer.export_project(root, arch)
+            assert out.endswith(".cocoon") and zipfile.is_zipfile(out)
+            with zipfile.ZipFile(out) as zf:
+                names = zf.namelist()
+            assert "project.json" in names
+            assert any(n.startswith("documents/") for n in names)
+            assert not any(n.startswith("backups/") for n in names)
+
+            dest = os.path.join(tmpdir, "dest")
+            os.makedirs(dest)
+            assert transfer.import_project(out, dest) == dest
+            p_imp = Project.open(dest)
+            assert p_imp is not None
+            assert p_imp.data["name"] == Project.open(root).data["name"]
+            assert len(list(iter_nodes(p_imp.data["tree"]))) == len(list(iter_nodes(Project.open(root).data["tree"])))
+            assert len(p_imp.data["wiki"]) == len(Project.open(root).data["wiki"])
+
+            bad = os.path.join(tmpdir, "bad.cocoon")
+            with zipfile.ZipFile(bad, "w") as zf:
+                zf.writestr("readme.txt", "rien")
+            dest2 = os.path.join(tmpdir, "dest2")
+            os.makedirs(dest2)
+            assert transfer.import_project(bad, dest2) is None
+
+            evil = os.path.join(tmpdir, "evil.cocoon")
+            with zipfile.ZipFile(evil, "w") as zf:
+                zf.writestr("project.json", "{}")
+                zf.writestr("../evil.txt", "x")
+            dest3 = os.path.join(tmpdir, "dest3")
+            os.makedirs(dest3)
+            assert transfer.import_project(evil, dest3) is None
+            assert not os.path.exists(os.path.join(tmpdir, "evil.txt"))
+
+            arch2 = os.path.join(tmpdir, "full")
+            out2 = transfer.export_project(root, arch2, include_backups=True)
+            assert out2.endswith(".cocoon")
+            with zipfile.ZipFile(out2) as zf:
+                names2 = zf.namelist()
+            if (Path(root) / "backups").exists():
+                assert any(n.startswith("backups/") for n in names2)
+
     print("smoke OK")
 
 

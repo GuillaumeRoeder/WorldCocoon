@@ -64,6 +64,9 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Appuyer sur **Entrée** → nouveau paragraphe qui démarre par une **tabulation** (retrait 1,25 cm) ; Projet → Options du projet → décocher « Entrée avec tabulation » → Entrée = paragraphe simple, sans tab ; option persistée (`enter_indent`)
 - [ ] À l'accueil, le bouton **▸** des backups d'une ligne de récent prend la couleur du thème (et gris quand désactivé)
 
+- [ ] Menu **Fichier → Exporter le projet…** → archive `.cocoon` créée (zip : project.json + documents/ + stats.json ; question « inclure les backups ? ») ; rouvrir l'archive (zip) montre bien ces fichiers
+- [ ] Menu **Fichier → Importer un projet…** → choisir le `.cocoon` + un dossier vide → le projet s'ouvre, rejoint les récents, contenu identique (nodes, wiki, notes) ; archive invalide ou dossier déjà projet → avertissement
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
