@@ -53,6 +53,12 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - **Options du projet** (menu Projet) : renommer le projet (réécrit `name` dans `project.json`, met à jour le titre de fenêtre et la liste des récents)
 - **Slider de « chaleur »** en bas de la zone d'édition : la page vire du blanc vers un orange chaud (mode soir), valeur 0–100 persistée par projet (`editor_warmth` dans `project.json`)
 - **Thèmes d'interface** (menu Affichage → Thème) : clair, sombre, sépia, océan — `QPalette` appliquée à toute l'interface, choix persisté globalement (QSettings)
+- Barre de formatage étendue : **alignements** (gauche/centre/droite/justifié, Ctrl+L/E/R/J) et **gestion de paragraphe** (retrait de première ligne, interligne simple/1,15/1,5/double, espace après le paragraphe) en plus de gras/italique/souligné/taille/couleur
+- **Tabulation par défaut façon manuscrit** (retrait de première ligne 1,25 cm), réglable dans Projet → Options du projet (`tab_stop_cm` dans `project.json`, appliquée aux éditeurs en px selon le DPI)
+- Menu **Son** dédié avec checkbox « Sons de machine à écrire » (hors du menu Affichage)
+- **Page d'accueil façon VS Code** : contenu centré, gros boutons « Nouveau projet… / Ouvrir un projet… », récents avec gros titres + chemin en petit (styles dans `resources/styles/*.qss`) ; **barre de statut masquée à l'accueil** (compteurs, sauvegarde, backup uniquement avec un projet ouvert)
+- Tant qu'aucun node (resp. wikinode) n'est ouvert : éditeur, barre de formatage, slider de chaleur et notes (resp. éditeur wiki) **grisés** ; l'arbre reste actif
+- Menu Fichier → « Ouvrir un backup » **grisé** quand le projet n'a aucun backup
 
 ## Différentiel face à novelWriter
 

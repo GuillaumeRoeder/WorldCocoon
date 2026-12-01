@@ -25,3 +25,13 @@ QComboBox {
     color: #3b2f1e;
     border: 1px solid #cbb98f;
 }
+
+HomePage QLabel#home_title { font-size: 20pt; font-weight: 600; }
+HomePage QLabel#recent_label { font-size: 10pt; color: #a4936f; padding-top: 12px; }
+HomePage QPushButton#home_action { text-align: left; padding: 10px 14px; border: 1px solid #cbb98f; border-radius: 4px; font-size: 12pt; }
+HomePage QPushButton#home_action:hover { background-color: #f0e6cc; }
+HomePage QListWidget#recent_list { border: none; background: transparent; }
+HomePage QListWidget#recent_list::item { padding: 4px; border-radius: 6px; }
+HomePage QListWidget#recent_list::item:selected { background-color: #a05a2c; }
+HomePage QLabel#recent_name { font-size: 12pt; font-weight: 600; }
+HomePage QLabel#recent_path_label { font-size: 9pt; color: #a4936f; }

@@ -1,18 +1,36 @@
-"""Barre d'outils de formatage commune (éditeur de nodes et éditeur wiki) : gras, italique, souligné, taille, couleur."""
+"""Barre d'outils de formatage commune (éditeur de nodes et éditeur wiki).
 
-from PySide6.QtGui import QColor, QFont, QTextCharFormat
-from PySide6.QtWidgets import QComboBox, QColorDialog, QTextEdit, QToolBar, QToolButton
+- caractères : gras, italique, souligné, taille de police, couleur de texte ;
+- paragraphes : alignements (Ctrl+L/E/R/J), retrait de première ligne, interligne, espace après le paragraphe.
+"""
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QActionGroup, QColor, QFont, QTextBlockFormat, QTextCursor, QTextCharFormat
+from PySide6.QtWidgets import QComboBox, QColorDialog, QMenu, QTextEdit, QToolBar, QToolButton
 
 from ..core.i18n import tr
 
 FONT_SIZES = ["9", "10", "11", "12", "14", "16", "18", "20", "24", "28", "36"]
 
+ALIGNMENTS = (
+    ("left", Qt.AlignmentFlag.AlignLeft, "Ctrl+L", "←"),
+    ("center", Qt.AlignmentFlag.AlignHCenter, "Ctrl+E", "≡"),
+    ("right", Qt.AlignmentFlag.AlignRight, "Ctrl+R", "→"),
+    ("justify", Qt.AlignmentFlag.AlignJustify, "Ctrl+J", "☰"),
+)
+
+LINE_HEIGHTS = (("single", 100.0), ("115", 115.0), ("150", 150.0), ("double", 200.0))
+SPACE_AFTER_PT = (0, 6, 12, 18)
+INDENT_STEP = 0.5
+INDENT_MAX = 4.0
+PT_TO_PX = 96.0 / 72.0
+
 
 class FormatBar(QToolBar):
-    """QToolBar de formatage rattachée à un QTextEdit (set_editor) : applique des QTextCharFormat au curseur/sélection."""
+    """QToolBar de formatage rattachée à un QTextEdit (set_editor) : applique des QTextCharFormat (caractères) et QTextBlockFormat (paragraphes)."""
 
     def __init__(self, parent=None):
-        """Construit les actions (gras/italique/souligné), la combo de taille et le bouton couleur."""
+        """Construit les actions caractères (gras/italique/souligné/taille/couleur), alignements et menu paragraphe."""
         super().__init__(parent)
         self.setMovable(False)
         self._editor: QTextEdit | None = None
@@ -40,15 +58,58 @@ class FormatBar(QToolBar):
         self.color_btn.clicked.connect(self._pick_color)
         self.addWidget(self.color_btn)
 
+        self.addSeparator()
+        self._align_group = QActionGroup(self)
+        self._align_actions = {}
+        for key, alignment, shortcut, icon in ALIGNMENTS:
+            action = self.addAction(icon)
+            action.setCheckable(True)
+            action.setShortcut(shortcut)
+            action.triggered.connect(lambda checked=False, a=alignment: self._set_alignment(a))
+            self._align_group.addAction(action)
+            self._align_actions[key] = action
+
+        self.para_btn = QToolButton()
+        self.para_btn.setText("¶")
+        self.para_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.para_menu = QMenu(self.para_btn)
+        self._indent_more = self.para_menu.addAction("")
+        self._indent_more.triggered.connect(lambda checked=False: self._indent_step(INDENT_STEP))
+        self._indent_less = self.para_menu.addAction("")
+        self._indent_less.triggered.connect(lambda checked=False: self._indent_step(-INDENT_STEP))
+        self._lh_menu = self.para_menu.addMenu("")
+        self._lh_actions = {}
+        for key, percent in LINE_HEIGHTS:
+            action = self._lh_menu.addAction("")
+            action.triggered.connect(lambda checked=False, p=percent: self._set_line_height(p))
+            self._lh_actions[key] = action
+        self._sa_menu = self.para_menu.addMenu("")
+        self._sa_actions = {}
+        for pt in SPACE_AFTER_PT:
+            action = self._sa_menu.addAction(f"{pt} pt")
+            action.triggered.connect(lambda checked=False, p=pt: self._set_space_after(p))
+            self._sa_actions[pt] = action
+        self.para_btn.setMenu(self.para_menu)
+        self.addWidget(self.para_btn)
+
         self.retranslate()
 
     def retranslate(self) -> None:
-        """Met à jour les infobulles traduites."""
+        """Met à jour les textes/infobulles traduits (boutons, alignements, menu paragraphe)."""
         self.btn_bold.setToolTip(tr("fmt_bold"))
         self.btn_italic.setToolTip(tr("fmt_italic"))
         self.btn_underline.setToolTip(tr("fmt_underline"))
         self.size_box.setToolTip(tr("fmt_size"))
         self.color_btn.setToolTip(tr("fmt_color"))
+        for key, action in self._align_actions.items():
+            action.setToolTip(tr("fmt_align_" + key))
+        self.para_btn.setToolTip(tr("fmt_paragraph"))
+        self._indent_more.setText(tr("fmt_indent_more"))
+        self._indent_less.setText(tr("fmt_indent_less"))
+        self._lh_menu.setTitle(tr("fmt_line_spacing"))
+        for key, action in self._lh_actions.items():
+            action.setText(tr("fmt_lh_" + key))
+        self._sa_menu.setTitle(tr("fmt_space_after"))
 
     def set_editor(self, editor: QTextEdit) -> None:
         """Attache la barre à un éditeur (et la détache de l'ancien) : synchronise l'état à chaque changement de curseur/format."""
@@ -65,7 +126,7 @@ class FormatBar(QToolBar):
             self._refresh(editor.currentCharFormat())
 
     def _refresh(self, char_format=None) -> None:
-        """Reflète le format de caractère courant de l'éditeur dans les boutons (sans réémettre de signaux)."""
+        """Reflète le format courant de l'éditeur (caractères + alignement du bloc) dans les boutons, sans réémettre de signaux."""
         if self._editor is None or self._updating:
             return
         if char_format is None:
@@ -83,13 +144,72 @@ class FormatBar(QToolBar):
                 self.color_btn.setStyleSheet(f"color: {color.name()}; text-decoration: underline;")
             else:
                 self.color_btn.setStyleSheet("")
+            alignment = self._editor.textCursor().blockFormat().alignment()
+            if alignment & Qt.AlignmentFlag.AlignJustify:
+                key = "justify"
+            elif alignment & Qt.AlignmentFlag.AlignRight:
+                key = "right"
+            elif alignment & Qt.AlignmentFlag.AlignHCenter:
+                key = "center"
+            else:
+                key = "left"
+            for name, action in self._align_actions.items():
+                action.setChecked(name == key)
         finally:
             self._updating = False
 
     def _merge(self, char_format: QTextCharFormat) -> None:
-        """Fusionne un format dans le format courant de l'éditeur (sélection ou texte à venir)."""
+        """Fusionne un format de caractère dans le format courant de l'éditeur (sélection ou texte à venir)."""
         if self._editor is not None:
             self._editor.mergeCurrentCharFormat(char_format)
+
+    def _map_blocks(self, func) -> None:
+        """Applique `func(QTextBlockFormat)` à chaque bloc de la sélection, ou au bloc courant s'il n'y a pas de sélection."""
+        if self._editor is None:
+            return
+        cursor = self._editor.textCursor()
+        doc = self._editor.document()
+        if cursor.hasSelection():
+            first = doc.findBlock(cursor.selectionStart())
+            last = doc.findBlock(cursor.selectionEnd())
+            cursor.beginEditBlock()
+            block = first
+            while block.isValid():
+                block_cursor = QTextCursor(block)
+                block_format = block_cursor.blockFormat()
+                func(block_format)
+                block_cursor.setBlockFormat(block_format)
+                if block == last:
+                    break
+                block = block.next()
+            cursor.endEditBlock()
+        else:
+            block_format = cursor.blockFormat()
+            func(block_format)
+            cursor.setBlockFormat(block_format)
+
+    def _set_alignment(self, alignment) -> None:
+        """Applique l'alignement (gauche/centre/droite/justifié) aux paragraphes sélectionnés."""
+        self._map_blocks(lambda fmt: fmt.setAlignment(alignment))
+        self._refresh()
+
+    def _indent_step(self, delta: float) -> None:
+        """Ajuste le retrait de première ligne (textIndent) des paragraphes sélectionnés, par pas de 0,5 (borné 0–4)."""
+        def _apply(fmt: QTextBlockFormat) -> None:
+            fmt.setTextIndent(max(0.0, min(INDENT_MAX, fmt.textIndent() + delta)))
+
+        self._map_blocks(_apply)
+
+    def _set_line_height(self, percent: float) -> None:
+        """Applique l'interligne (hauteur proportionnelle en % : 100 = simple, 200 = double) aux paragraphes sélectionnés."""
+        self._map_blocks(
+            lambda fmt: fmt.setLineHeight(percent, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        )
+
+    def _set_space_after(self, pt: float) -> None:
+        """Applique l'espace après le paragraphe (en points, converti en px) aux paragraphes sélectionnés."""
+        px = pt * PT_TO_PX
+        self._map_blocks(lambda fmt: fmt.setBottomMargin(px))
 
     def _toggle_bold(self, checked: bool) -> None:
         """Bascule le gras sur la sélection (ou le prochain texte tapé)."""

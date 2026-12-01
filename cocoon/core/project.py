@@ -8,6 +8,8 @@ from pathlib import Path
 
 from . import stats, storage
 
+DEFAULT_TAB_STOP_CM = 1.25
+
 
 def new_id() -> str:
     """Génère un identifiant court (12 caractères hexadécimaux) pour un node."""
@@ -103,6 +105,22 @@ class Project:
         except (TypeError, ValueError):
             return
         self.data["editor_warmth"] = value
+        self.save()
+
+    def get_tab_stop_cm(self) -> float:
+        """Retourne la tabulation par défaut du projet en cm (retrait de première ligne façon manuscrit : 1,25 cm par défaut)."""
+        try:
+            return max(0.0, min(10.0, float(self.data.get("tab_stop_cm", DEFAULT_TAB_STOP_CM))))
+        except (TypeError, ValueError):
+            return DEFAULT_TAB_STOP_CM
+
+    def set_tab_stop_cm(self, cm: float) -> None:
+        """Persiste la tabulation par défaut (cm, bornée 0–10) dans le projet."""
+        try:
+            cm = max(0.0, min(10.0, float(cm)))
+        except (TypeError, ValueError):
+            return
+        self.data["tab_stop_cm"] = round(cm, 2)
         self.save()
 
     def total_stats(self, overrides: dict | None = None) -> dict:

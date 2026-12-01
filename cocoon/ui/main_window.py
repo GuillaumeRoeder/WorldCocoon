@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -29,7 +30,7 @@ from ..core import backup, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
-from ..core.project import Project
+from ..core.project import DEFAULT_TAB_STOP_CM, Project
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
 from .backup_dialog import BackupDialog
@@ -155,6 +156,8 @@ class MainWindow(QMainWindow):
         self.menuBar().clear()
         self.menuBar().setCornerWidget(self.btn_home, Qt.Corner.TopLeftCorner)
         menu_file = self.menuBar().addMenu(tr("menu_file"))
+        self.menu_file = menu_file
+        menu_file.aboutToShow.connect(self._reload_backup_menu)
         action_new = menu_file.addAction(tr("new_project"))
         action_new.triggered.connect(self.new_project)
         action_open = menu_file.addAction(tr("open_project"))
@@ -167,6 +170,7 @@ class MainWindow(QMainWindow):
         action_backup = menu_file.addAction(tr("new_backup"))
         action_backup.triggered.connect(self._do_backup)
         self.backup_open_menu = menu_file.addMenu(tr("open_backup_menu"))
+        self.backup_open_menu.setEnabled(False)
         self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
         action_manage = menu_file.addAction(tr("manage_backups"))
         action_manage.triggered.connect(self._manage_backups)
@@ -189,10 +193,6 @@ class MainWindow(QMainWindow):
         self.action_focus.setCheckable(True)
         self.action_focus.setShortcut("F11")
         self.action_focus.triggered.connect(lambda checked=False: self.toggle_focus())
-        self.action_sounds = menu_view.addAction(tr("typewriter_sounds"))
-        self.action_sounds.setCheckable(True)
-        self.action_sounds.setChecked(sounds_enabled())
-        self.action_sounds.triggered.connect(lambda checked: set_sounds_enabled(checked))
         menu_theme = menu_view.addMenu(tr("theme_menu"))
         self._theme_group = QActionGroup(self)
         self._theme_actions = {}
@@ -206,6 +206,11 @@ class MainWindow(QMainWindow):
         menu_view.addSeparator()
         action_stats = menu_view.addAction(tr("stats_menu"))
         action_stats.triggered.connect(self.open_stats_dialog)
+        menu_sound = self.menuBar().addMenu(tr("menu_sound"))
+        self.action_sounds = menu_sound.addAction(tr("typewriter_sounds"))
+        self.action_sounds.setCheckable(True)
+        self.action_sounds.setChecked(sounds_enabled())
+        self.action_sounds.triggered.connect(lambda checked: set_sounds_enabled(checked))
 
     def _retranslate(self) -> None:
         """Met à jour tous les textes traduits (titre, onglets, barre de statut) et reconstruit les menus."""
@@ -362,8 +367,10 @@ class MainWindow(QMainWindow):
         self._reload_wiki()
         self._reload_backup_menu()
         self._load_warmth()
+        self._apply_tab_stops()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
+        self._update_status()
 
     def open_project_dialog(self) -> None:
         """Ouvre un projet existant via le sélecteur de dossier."""
@@ -427,6 +434,7 @@ class MainWindow(QMainWindow):
         self._reload_wiki()
         self._reload_backup_menu()
         self._load_warmth()
+        self._apply_tab_stops()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
         self._update_status()
@@ -452,6 +460,7 @@ class MainWindow(QMainWindow):
         self._reload_wiki()
         self.home.refresh()
         self._load_warmth()
+        self._apply_tab_stops()
         self.stack.setCurrentWidget(self.home)
         self.setWindowTitle(tr("app_title"))
         self._update_status()
@@ -576,14 +585,66 @@ class MainWindow(QMainWindow):
             self.project.set_notes(self.current_doc_id, self.side.notes_edit.toHtml())
             self._touch()
 
+    def _editing_enabled(self) -> bool:
+        """True si un node du projet est actuellement ouvert (sélectionné et hors corbeille) : seul cas où l'on peut écrire."""
+        return (
+            self.project is not None
+            and self.current_doc_id is not None
+            and self.project.find(self.current_doc_id) is not None
+        )
+
+    def _wiki_editing_enabled(self) -> bool:
+        """True si un wikinode est actuellement ouvert (sélectionné et hors corbeille wiki)."""
+        return (
+            self.project is not None
+            and self.current_wiki is not None
+            and self.project.get_wikinode(self.current_wiki) is not None
+        )
+
+    def _sync_editors_enabled(self) -> None:
+        """Grise (ou réactive) les outils d'écriture selon qu'un node / un wikinode est ouvert ; les arbres restent toujours actifs."""
+        enabled = self._editing_enabled()
+        self.editor.setEnabled(enabled)
+        self.format_bar.setEnabled(enabled)
+        self.warmth_slider.setEnabled(enabled)
+        self.side.notes_edit.setEnabled(enabled)
+        wiki_enabled = self._wiki_editing_enabled()
+        self.side.wiki_edit.setEnabled(wiki_enabled)
+        self.side.wiki_format_bar.setEnabled(wiki_enabled)
+
+    def _sync_statusbar(self) -> None:
+        """Affiche la barre de statut (compteurs, mode de sauvegarde, bouton Backup) uniquement avec un projet ouvert, hors mode sans distraction."""
+        if self.project is not None and not self._focus_mode:
+            self.statusBar().show()
+        else:
+            self.statusBar().hide()
+
+    def _apply_tab_stops(self) -> None:
+        """Applique la tabulation par défaut du projet (retrait de première ligne façon manuscrit, en cm converti en px selon le DPI) aux trois éditeurs riches.
+
+        PySide6 n'expose pas QTextDocument.setDefaultTabStop : on passe par QTextOption.setTabStopDistance.
+        """
+        cm = self.project.get_tab_stop_cm() if self.project is not None else DEFAULT_TAB_STOP_CM
+        screen = QApplication.primaryScreen()
+        dpi = screen.logicalDotsPerInch() if screen is not None else 96.0
+        px = cm * dpi / 2.54
+        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+            option = edit.document().defaultTextOption()
+            option.setTabStopDistance(px)
+            edit.document().setDefaultTextOption(option)
+
     def _update_status(self) -> None:
-        """Met à jour la barre de statut : compteurs du document courant, total projet, indicateur non sauvegardé."""
+        """Met à jour la barre de statut (compteurs, total projet, indicateur non sauvegardé), sa visibilité et l'état grisé des outils d'écriture."""
+        self._sync_statusbar()
+        self._sync_editors_enabled()
         words = self.editor.word_count()
         chars = self.editor.char_count()
         text = f"{words} {tr('words')} · {chars} {tr('chars')}"
         if self.project is not None:
             total = self.project.total_stats(self.pending_docs)
             text += f"  ·  {tr('project_total')} {total['words']} {tr('words')}"
+            if not self._editing_enabled():
+                text += f"  ·  {tr('select_node_hint')}"
         if self.dirty:
             text += f"  ● {tr('unsaved_changes')}"
         self.status.setText(text)
@@ -630,7 +691,7 @@ class MainWindow(QMainWindow):
         self._focus_mode = True
         self._focus_sizes = self.splitter.sizes()
         self.menuBar().hide()
-        self.statusBar().hide()
+        self._sync_statusbar()
         self.tree.hide()
         self.side.hide()
         self.format_bar.hide()
@@ -645,7 +706,7 @@ class MainWindow(QMainWindow):
         self._focus_mode = False
         self.showNormal()
         self.menuBar().show()
-        self.statusBar().show()
+        self._sync_statusbar()
         self.tree.show()
         self.side.show()
         self.format_bar.show()
@@ -668,6 +729,7 @@ class MainWindow(QMainWindow):
             name = self.project.data.get("name", "")
             add_recent(self.project.root, name)
             self.setWindowTitle(f"{tr('app_title')} — {name}")
+            self._apply_tab_stops()
             self.home.refresh()
 
     def open_stats_dialog(self) -> None:
@@ -853,6 +915,7 @@ class MainWindow(QMainWindow):
                 self.side.wiki_edit.clear()
                 self.side.wiki_edit.blockSignals(False)
             self._reload_wiki()
+            self._sync_editors_enabled()
 
     def _on_wiki_clicked(self, item: QTreeWidgetItem, column: int) -> None:
         """Ouvre le wikinode cliqué dans l'éditeur wiki (rich text HTML) ; corbeille ignorée."""
@@ -866,6 +929,7 @@ class MainWindow(QMainWindow):
         self.side.wiki_edit.blockSignals(True)
         self.side.wiki_edit.setHtml(node["content"] if node else "")
         self.side.wiki_edit.blockSignals(False)
+        self._sync_editors_enabled()
 
     def _on_wiki_note_changed(self) -> None:
         """Enregistre le contenu rich text (HTML) du wikinode courant à chaque modification."""
@@ -919,14 +983,17 @@ class MainWindow(QMainWindow):
         QMessageBox.information(self, tr("app_title"), tr("export_done").format(path))
 
     def _reload_backup_menu(self) -> None:
-        """Reconstruit le sous-menu « Ouvrir un backup » avec les backups du projet courant."""
+        """Reconstruit le sous-menu « Ouvrir un backup » ; l'action est grisée s'il n'y a aucun backup (ou aucun projet ouvert)."""
         menu = getattr(self, "backup_open_menu", None)
         if menu is None:
             return
         menu.clear()
         if self.project is None:
+            menu.setEnabled(False)
             return
-        for entry in backup.list_backups(self.project.root):
+        entries = backup.list_backups(self.project.root)
+        menu.setEnabled(bool(entries))
+        for entry in entries:
             label = f"{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
             action = menu.addAction(label)
             action.triggered.connect(lambda checked=False, bid=entry["id"]: self._open_backup(bid))

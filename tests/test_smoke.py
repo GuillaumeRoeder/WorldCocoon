@@ -529,6 +529,7 @@ def run() -> None:
             win.format_bar._pick_color()
         assert "#ff0000" in win.editor.toHtml()
 
+        win._on_wiki_clicked(win.side.wiki_tree.topLevelItem(0), 0)
         win.side.wiki_edit.setPlainText("note wiki")
         wcur = win.side.wiki_edit.textCursor()
         wcur.select(QTextCursor.SelectionType.Document)
@@ -572,6 +573,100 @@ def run() -> None:
         assert tr("stat_words") in dlg_stats.project_labels["words"].text()
         assert tr("stat_readability") in dlg_stats.node_labels["readability"].text()
         assert dlg_stats.history_table.rowCount() == len(stats_core.load_history(root))
+
+        from PySide6.QtGui import QTextBlockFormat
+
+        from cocoon.core.project import DEFAULT_TAB_STOP_CM
+
+        winE = MainWindow()
+        winE.show()
+        assert not winE.statusBar().isVisible()
+        assert winE.home.btn_new.objectName() == "home_action"
+        assert winE.home.recent_list.objectName() == "recent_list"
+        assert winE.open_project(root) is True
+        assert winE.statusBar().isVisible()
+        assert not winE.editor.isEnabled() and not winE.format_bar.isEnabled()
+        assert not winE.warmth_slider.isEnabled() and not winE.side.notes_edit.isEnabled()
+        assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
+        assert winE.tree.isEnabled()
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        assert winE.editor.isEnabled() and winE.format_bar.isEnabled()
+        assert winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
+        assert not winE.side.wiki_edit.isEnabled()
+        winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
+        assert winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isEnabled()
+        winE.project.move_wikinode_to_trash(winE.current_wiki)
+        winE.current_wiki = None
+        winE._sync_editors_enabled()
+        assert not winE.side.wiki_edit.isEnabled()
+
+        with tempfile.TemporaryDirectory() as rootE:
+            pE = Project.create(rootE, "Vide", "fr")
+            winV = MainWindow()
+            winV.show()
+            assert winV.open_project(rootE) is True
+            assert winV.statusBar().isVisible()
+            assert not winV.editor.isEnabled() and not winV.format_bar.isEnabled()
+            assert not winV.side.wiki_edit.isEnabled()
+            pE.add_node(title="Chapitre")
+            winV.project = pE
+            winV._reload_tree()
+            winV._on_tree_clicked(winV.tree.topLevelItem(0), 0)
+            assert winV.editor.isEnabled()
+            winV.close_project()
+            assert not winV.statusBar().isVisible()
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        cur = winE.editor.textCursor()
+        cur.select(QTextCursor.SelectionType.Document)
+        winE.editor.setTextCursor(cur)
+        winE.format_bar._set_alignment(Qt.AlignmentFlag.AlignHCenter)
+        assert winE.editor.document().begin().blockFormat().alignment() & Qt.AlignmentFlag.AlignHCenter
+        winE.format_bar._set_alignment(Qt.AlignmentFlag.AlignJustify)
+        assert winE.editor.document().begin().blockFormat().alignment() & Qt.AlignmentFlag.AlignJustify
+        winE.format_bar._indent_step(0.5)
+        assert winE.editor.document().begin().blockFormat().textIndent() == 0.5
+        winE.format_bar._set_line_height(150.0)
+        bf = winE.editor.document().begin().blockFormat()
+        assert int(bf.lineHeightType()) == QTextBlockFormat.LineHeightTypes.ProportionalHeight.value
+        assert bf.lineHeight() == 150.0
+        winE.format_bar._set_space_after(12)
+        assert winE.editor.document().begin().blockFormat().bottomMargin() == 16.0
+
+        assert Project.open(root).get_tab_stop_cm() == DEFAULT_TAB_STOP_CM == 1.25
+        assert winE.editor.document().defaultTextOption().tabStopDistance() > 0
+        dlg_t = ProjectOptionsDialog(winE.project)
+        dlg_t.tab_spin.setValue(2.0)
+        dlg_t.name_edit.setText("Test")
+        dlg_t.apply()
+        assert Project.open(root).get_tab_stop_cm() == 2.0
+        winE._apply_tab_stops()
+        px2 = winE.editor.document().defaultTextOption().tabStopDistance()
+        winE.project.set_tab_stop_cm(DEFAULT_TAB_STOP_CM)
+        winE._apply_tab_stops()
+        assert winE.editor.document().defaultTextOption().tabStopDistance() < px2
+
+        titles = [a.text() for a in winE.menuBar().actions()]
+        assert tr("menu_sound") in titles
+        sound_menu = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_sound"))
+        assert winE.action_sounds in sound_menu.actions()
+        view_menu = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
+        assert winE.action_sounds not in view_menu.actions()
+
+        with tempfile.TemporaryDirectory() as rootNB:
+            pNB = Project.create(rootNB, "SansBackup", "fr")
+            pNB.add_node(title="Ch")
+            winNB = MainWindow()
+            winNB.show()
+            assert winNB.open_project(rootNB) is True
+            assert not winNB.backup_open_menu.isEnabled()
+            entry_nb = backup_mod.create_backup(rootNB, "b1")
+            winNB._reload_backup_menu()
+            assert winNB.backup_open_menu.isEnabled()
+            assert len(winNB.backup_open_menu.actions()) == 1
+            backup_mod.delete_backup(rootNB, entry_nb["id"])
+            winNB._reload_backup_menu()
+            assert not winNB.backup_open_menu.isEnabled()
 
     print("smoke OK")
 

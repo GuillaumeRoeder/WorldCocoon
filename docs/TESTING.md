@@ -52,6 +52,12 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Slider **Chaleur** en bas de l'éditeur : 0 = page blanche, 100 = orange chaud ; la valeur persiste par projet (`editor_warmth` dans `project.json`) au rechargement
 - [ ] Menu **Affichage → Thème** : Clair / Sombre / Sépia / Océan → toute l'interface (palette + menus + tooltips) change ; le choix persiste au redémarrage (QSettings global)
 - [ ] Le dossier `cocoon/resources/` contient `logos/logo.png`, `icons/`, `images/`, `styles/*.qss` ; si le logo est absent, le château dessiné en QPainter prend le relais
+- [ ] **Accueil** : contenu centré, boutons « Nouveau projet… / Ouvrir un projet… » larges ; **aucune barre de statut** en bas (compteurs/sauvegarde/backup) tant qu'aucun projet n'est ouvert ; elle réapparaît à l'ouverture d'un projet ; lignes de récents : gros titre du projet + chemin en petit, label Backups + ▸ à droite
+- [ ] Menu **Fichier → Ouvrir un backup** grisé quand le projet n'a aucun backup ; actif dès qu'un backup existe
+- [ ] Menu **Son** (dédié, hors Affichage) : checkbox « Sons de machine à écrire » persistée
+- [ ] Tant qu'aucun node n'est ouvert : éditeur, barre de formatage, slider de chaleur et Notes **grisés** ; clic sur un node → réactivés ; idem wiki tant qu'aucun wikinode n'est ouvert
+- [ ] Barre de formatage : **alignements** (boutons ←/≡/→/☰ ou Ctrl+L/E/R/J) appliqués au paragraphe ; menu **¶** : retrait de première ligne ±, interligne (simple/1,15/1,5/double), espace après (0/6/12/18 pt)
+- [ ] Tabulation par défaut = **1,25 cm** (retrait manuscrit) ; Projet → Options du projet → modifier la valeur (cm) → appliquée aux éditeurs et persistée (`tab_stop_cm` dans `project.json`)
 
 ## Signaler un bug
 
