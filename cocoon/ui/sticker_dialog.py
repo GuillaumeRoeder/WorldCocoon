@@ -1,3 +1,5 @@
+"""Gestionnaire de stickers : ajout d'une couleur (sélecteur + nom), suppression en cascade depuis tous les nodes."""
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QColorDialog,
@@ -12,13 +14,17 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.i18n import tr
+from ..core.project import Project
 from .tree_widget import color_icon
 
 
 class StickerDialog(QDialog):
+    """Dialogue listant les stickers du projet (pastille + label), avec ajout et suppression contextuelle."""
+
     changed = Signal()
 
-    def __init__(self, project, parent=None):
+    def __init__(self, project: Project, parent=None):
+        """Construit le dialogue pour le projet donné et remplit la liste des stickers."""
         super().__init__(parent)
         self.project = project
         self.setWindowTitle(tr("stickers_title"))
@@ -37,7 +43,8 @@ class StickerDialog(QDialog):
         layout.addLayout(buttons)
         self.refresh()
 
-    def refresh(self):
+    def refresh(self) -> None:
+        """Reconstruit la liste des stickers (icône couleur + label, id en UserRole)."""
         self.list.clear()
         for sticker in self.project.list_stickers():
             item = QListWidgetItem(sticker.get("label") or sticker["color"])
@@ -45,7 +52,8 @@ class StickerDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, sticker["id"])
             self.list.addItem(item)
 
-    def _on_add(self):
+    def _on_add(self) -> None:
+        """Ajoute un sticker : couleur choisie au sélecteur, puis nom (défaut = code couleur)."""
         color = QColorDialog.getColor(parent=self)
         if not color.isValid():
             return
@@ -56,7 +64,8 @@ class StickerDialog(QDialog):
         self.refresh()
         self.changed.emit()
 
-    def _on_context_menu(self, pos):
+    def _on_context_menu(self, pos) -> None:
+        """Menu contextuel d'un sticker : suppression (retiré de tous les nodes)."""
         item = self.list.itemAt(pos)
         if item is None:
             return

@@ -26,7 +26,9 @@ from cocoon.ui.tree_widget import ROLE_ID, ROLE_TYPE
 EM_DASH = "\u2014"
 
 
-def run():
+def run() -> None:
+    """Test de bout en bout offscreen : projet, nodes, wiki (rich text), backups, sauvegardes, exports, et features v1
+    (stats + historique, chaleur, renommage, thèmes, focus, barre de formatage, sons, dialogue de stats)."""
     QApplication.instance() or QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as root:
         project = Project.create(root, "Test", "fr")
@@ -61,9 +63,14 @@ def run():
         win._on_wiki_clicked(wiki_root_item.child(0), 0)
         assert win.current_wiki == w2["id"]
         assert win.side.wiki_edit.toPlainText() == "elfe"
+        from PySide6.QtGui import QTextCursor as _QTC
+
+        win.side.wiki_edit.moveCursor(_QTC.MoveOperation.End)
         QTest.keyClicks(win.side.wiki_edit, "!")
         w_content = win.project.get_wikinode(w2["id"])["content"]
-        assert "elfe" in w_content and len(w_content) == len("elfe") + 1
+        from cocoon.core.stats import html_to_text
+
+        assert html_to_text(w_content) == "elfe!"
 
         reloaded = Project.open(root)
         assert EM_DASH in reloaded.load_document(n1["id"])
@@ -72,7 +79,7 @@ def run():
         w_root = reloaded.data["wiki"][0]
         assert w_root["title"] == "Noms"
         assert w_root["children"][0]["title"] == "Aeliana"
-        assert "elfe" in w_root["children"][0]["content"] and len(w_root["children"][0]["content"]) == len("elfe") + 1
+        assert html_to_text(w_root["children"][0]["content"]) == "elfe!"
         reloaded2 = Project.open(root)
 
         tmp = win.project.add_node(title="Temporaire")
@@ -462,6 +469,109 @@ def run():
             assert all(r["path"] != rootD for r in _load_recents())
         finally:
             shutil.rmtree(rootD, ignore_errors=True)
+
+        from PySide6.QtGui import QPalette, QTextCursor
+
+        from cocoon.core import stats as stats_core
+        from cocoon.core.sound import set_sounds_enabled, sounds_enabled, typewriter
+        from cocoon.ui.project_options import ProjectOptionsDialog
+        from cocoon.ui.stats_dialog import StatsDialog
+        from cocoon.ui.themes import current_theme, set_theme
+
+        sample = "Il entra dans la salle. Le vent hurlait dehors ! — Qui es-tu ? demanda-t-il. Elle ne répondit pas."
+        s = stats_core.analyze_text(sample)
+        assert s["words"] > 10
+        assert s["sentences"] == 5
+        assert s["avg_sentence_len"] == round(s["words"] / 5, 2)
+        assert 0.0 < s["ttr"] <= 1.0
+        assert 0.0 <= s["readability"] <= 100.0
+        assert s["dialogue_ratio"] == 0.2
+        assert stats_core.count_syllables_fr("château") == 2
+        assert stats_core.html_to_text("<p>Bonjour <b>monde</b></p>") == "Bonjour monde"
+
+        hist0 = stats_core.load_history(root)
+        assert len(hist0) >= 1
+        entry = stats_core.record_snapshot(root, {"words": 42, "readability": 55.0})
+        assert len(entry) in (len(hist0), len(hist0) + 1)
+        assert stats_core.load_history(root)
+
+        p_stats = win.project.total_stats()
+        assert p_stats["words"] >= 1
+        win._update_status()
+        assert tr("project_total") in win.status.text()
+
+        win.warmth_slider.setValue(65)
+        assert win.project.get_editor_warmth() == 65
+        assert Project.open(root).get_editor_warmth() == 65
+        assert "background-color" in win.editor.styleSheet()
+        win2w = MainWindow()
+        win2w.show()
+        assert win2w.open_project(root) is True
+        assert win2w.warmth_slider.value() == 65
+        win2w.close_project()
+
+        dlg_opt = ProjectOptionsDialog(win.project)
+        dlg_opt.name_edit.setText("Roman v2")
+        assert dlg_opt.apply() == "Roman v2"
+        assert Project.open(root).data["name"] == "Roman v2"
+        dlg_opt2 = ProjectOptionsDialog(win.project)
+        dlg_opt2.name_edit.setText("Test")
+        assert dlg_opt2.apply() == "Test"
+        assert Project.open(root).data["name"] == "Test"
+
+        win._on_tree_clicked(win.tree.topLevelItem(0), 0)
+        cursor = win.editor.textCursor()
+        cursor.select(QTextCursor.SelectionType.Document)
+        win.editor.setTextCursor(cursor)
+        win.format_bar._toggle_bold(True)
+        assert "font-weight" in win.editor.toHtml()
+        with patch.object(QColorDialog, "getColor", return_value=QColor("#ff0000")):
+            win.format_bar._pick_color()
+        assert "#ff0000" in win.editor.toHtml()
+
+        win.side.wiki_edit.setPlainText("note wiki")
+        wcur = win.side.wiki_edit.textCursor()
+        wcur.select(QTextCursor.SelectionType.Document)
+        win.side.wiki_edit.setTextCursor(wcur)
+        win.side.wiki_format_bar._toggle_italic(True)
+        assert "italic" in win.side.wiki_edit.toHtml()
+
+        win.project.set_wikinode_content(w1["id"], "<p>note <b>riche</b></p>")
+        win._on_wiki_order_changed()
+        assert win.project.get_wikinode(w1["id"])["content"] == "<p>note <b>riche</b></p>"
+
+        set_theme("light")
+        assert current_theme() == "light"
+        set_theme("dark")
+        assert current_theme() == "dark"
+        assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#2b2d30")
+        set_theme("sepia")
+        assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#efe6d0")
+        set_theme("light")
+        assert current_theme() == "light"
+
+        assert sounds_enabled() is False
+        set_sounds_enabled(True)
+        assert sounds_enabled() is True
+        typewriter().play("key")
+        typewriter().play("return")
+        typewriter().play("space")
+        set_sounds_enabled(False)
+        assert sounds_enabled() is False
+
+        win.toggle_focus()
+        assert win._focus_mode
+        assert not win.tree.isVisible() and not win.side.isVisible()
+        assert not win.menuBar().isVisible()
+        win.toggle_focus()
+        assert not win._focus_mode
+        assert win.tree.isVisible() and win.side.isVisible()
+        assert win.menuBar().isVisible()
+
+        dlg_stats = StatsDialog(win.project, win.current_doc_id, win.pending_docs)
+        assert tr("stat_words") in dlg_stats.project_labels["words"].text()
+        assert tr("stat_readability") in dlg_stats.node_labels["readability"].text()
+        assert dlg_stats.history_table.rowCount() == len(stats_core.load_history(root))
 
     print("smoke OK")
 

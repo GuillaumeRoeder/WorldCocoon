@@ -1,3 +1,7 @@
+"""Gestionnaire de backups : liste des freezes d'un projet, ouverture, création, écrasement, suppression, nouveau projet depuis un backup."""
+
+from pathlib import Path
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QDialog,
@@ -17,10 +21,13 @@ from ..core.i18n import tr
 
 
 class BackupDialog(QDialog):
+    """Dialogue listant les backups d'un cocon avec actions (ouvrir / créer / écraser / supprimer / nouveau projet)."""
+
     openRequested = Signal(str)
     createProjectFromBackupRequested = Signal(str)
 
-    def __init__(self, root, parent=None):
+    def __init__(self, root: str | Path, parent=None):
+        """Construit le dialogue pour le cocon `root` et remplit la liste."""
         super().__init__(parent)
         self.root = root
         self.setWindowTitle(tr("backups_title"))
@@ -45,7 +52,8 @@ class BackupDialog(QDialog):
         layout.addLayout(buttons)
         self.refresh()
 
-    def refresh(self):
+    def refresh(self) -> None:
+        """Reconstruit la liste des backups (label — date, id en UserRole)."""
         self.list.clear()
         for entry in backup.list_backups(self.root):
             label = f"{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
@@ -53,25 +61,29 @@ class BackupDialog(QDialog):
             item.setData(Qt.ItemDataRole.UserRole, entry["id"])
             self.list.addItem(item)
 
-    def _current_id(self):
+    def _current_id(self) -> str | None:
+        """Retourne l'id du backup sélectionné, ou None."""
         item = self.list.currentItem()
         if item is None:
             return None
         return item.data(Qt.ItemDataRole.UserRole)
 
-    def _on_open(self):
+    def _on_open(self) -> None:
+        """Émet openRequested pour le backup sélectionné puis ferme le dialogue."""
         bid = self._current_id()
         if bid:
             self.openRequested.emit(bid)
             self.accept()
 
-    def _on_new(self):
+    def _on_new(self) -> None:
+        """Crée un nouveau backup (label demandé) puis rafraîchit la liste."""
         label, ok = QInputDialog.getText(self, tr("new_backup"), tr("backup_label"))
         if ok:
             backup.create_backup(self.root, label.strip())
             self.refresh()
 
-    def _on_new_project_from_backup(self):
+    def _on_new_project_from_backup(self) -> None:
+        """Crée un nouveau projet copié depuis le backup sélectionné (dossier vide choisi)."""
         bid = self._current_id()
         if not bid:
             return
@@ -86,7 +98,8 @@ class BackupDialog(QDialog):
             self.createProjectFromBackupRequested.emit(dest)
             self.accept()
 
-    def _on_context_menu(self, pos):
+    def _on_context_menu(self, pos) -> None:
+        """Menu contextuel d'un backup : écraser (avec nouveau label) ou supprimer."""
         item = self.list.itemAt(pos)
         if item is None:
             return

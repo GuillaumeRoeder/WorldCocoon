@@ -1,3 +1,5 @@
+"""Internationalisation FR/EN : table STRINGS + langue courante persistée (QSettings global). Toute chaîne UI passe par tr(key)."""
+
 from PySide6.QtCore import QSettings
 
 STRINGS = {
@@ -73,6 +75,36 @@ STRINGS = {
         "export_odt": "Exporter en ODT…",
         "export_docx": "Exporter en DOCX…",
         "export_done": "Export terminé : {}",
+        "menu_project": "&Projet",
+        "project_options": "Options du projet…",
+        "menu_view": "&Affichage",
+        "focus_mode": "Mode sans distraction",
+        "typewriter_sounds": "Sons de machine à écrire",
+        "theme_menu": "Thème",
+        "theme_light": "Clair",
+        "theme_dark": "Sombre",
+        "theme_sepia": "Sépia",
+        "theme_ocean": "Océan",
+        "stats_menu": "Statistiques…",
+        "warmth": "Chaleur :",
+        "project_total": "projet :",
+        "fmt_bold": "Gras (Ctrl+B)",
+        "fmt_italic": "Italique (Ctrl+I)",
+        "fmt_underline": "Souligné (Ctrl+U)",
+        "fmt_size": "Taille de police",
+        "fmt_color": "Couleur du texte",
+        "stats_title": "Statistiques",
+        "stats_node": "Document courant",
+        "stats_project": "Projet entier",
+        "stats_history": "Historique (stats.json)",
+        "hist_date": "Date",
+        "stat_words": "Mots",
+        "stat_chars": "Caractères",
+        "stat_sentences": "Phrases",
+        "stat_avg_sentence_len": "Longueur moyenne des phrases (mots)",
+        "stat_ttr": "Richesse lexicale (mots uniques / mots)",
+        "stat_readability": "Lisibilité (Flesch adapté au français, 0–100)",
+        "stat_dialogue_ratio": "Proportion de dialogues",
     },
     "en": {
         "app_title": "Cocoon",
@@ -146,19 +178,52 @@ STRINGS = {
         "export_odt": "Export as ODT…",
         "export_docx": "Export as DOCX…",
         "export_done": "Export done: {}",
+        "menu_project": "&Project",
+        "project_options": "Project options…",
+        "menu_view": "&View",
+        "focus_mode": "Distraction-free mode",
+        "typewriter_sounds": "Typewriter sounds",
+        "theme_menu": "Theme",
+        "theme_light": "Light",
+        "theme_dark": "Dark",
+        "theme_sepia": "Sepia",
+        "theme_ocean": "Ocean",
+        "stats_menu": "Statistics…",
+        "warmth": "Warmth:",
+        "project_total": "project:",
+        "fmt_bold": "Bold (Ctrl+B)",
+        "fmt_italic": "Italic (Ctrl+I)",
+        "fmt_underline": "Underline (Ctrl+U)",
+        "fmt_size": "Font size",
+        "fmt_color": "Text color",
+        "stats_title": "Statistics",
+        "stats_node": "Current document",
+        "stats_project": "Whole project",
+        "stats_history": "History (stats.json)",
+        "hist_date": "Date",
+        "stat_words": "Words",
+        "stat_chars": "Characters",
+        "stat_sentences": "Sentences",
+        "stat_avg_sentence_len": "Average sentence length (words)",
+        "stat_ttr": "Lexical richness (unique words / words)",
+        "stat_readability": "Readability (French-adapted Flesch, 0–100)",
+        "stat_dialogue_ratio": "Dialogue share",
     },
 }
 
 
-def current_language():
-    return QSettings("WorldCocoon", "Cocoon").value("language", "fr")
+def current_language() -> str:
+    """Retourne la langue courante de l'interface (« fr » par défaut), persistée globalement."""
+    return str(QSettings("WorldCocoon", "Cocoon").value("language", "fr"))
 
 
-def set_language(lang):
+def set_language(lang: str) -> None:
+    """Persiste la langue de l'interface (QSettings global)."""
     QSettings("WorldCocoon", "Cocoon").setValue("language", lang)
 
 
-def tr(key):
+def tr(key: str) -> str:
+    """Traduit une clé UI dans la langue courante ; repli sur le français, puis sur la clé elle-même."""
     lang = current_language()
     table = STRINGS.get(lang, STRINGS["fr"])
     return table.get(key, STRINGS["fr"].get(key, key))
