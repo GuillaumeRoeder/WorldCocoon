@@ -814,6 +814,53 @@ def run() -> None:
             if (Path(root) / "backups").exists():
                 assert any(n.startswith("backups/") for n in names2)
 
+        from PySide6.QtGui import QTextCharFormat
+
+        from cocoon.core import spell as spell_core
+        from cocoon.core.spell import SpellChecker
+
+        assert "fr" in spell_core.available_languages()
+        assert "en" in spell_core.available_languages()
+        sc = SpellChecker("fr")
+        assert sc.active
+        assert sc.check("maison") and sc.check("château")
+        assert not sc.check("maisonn")
+        assert isinstance(sc.suggest("maisonn"), list) and len(sc.suggest("maisonn")) > 0
+        sc.add_user_word("maisonn")
+        assert sc.check("maisonn")
+        sc_en = SpellChecker("en")
+        assert sc_en.active and sc_en.check("house") and not sc_en.check("houze")
+
+        assert Project.open(root).get_spell_lang() == "fr"
+        winE.project.set_spell_lang("en")
+        assert Project.open(root).get_spell_lang() == "en"
+        winE.project.set_spell_lang("fr")
+        assert Project.open(root).get_spell_lang() == "fr"
+
+        winE.project.add_user_word("Zorglub")
+        assert "Zorglub" in Project.open(root).load_user_words()
+        winE._refresh_spell_checker()
+        assert winE._spell_checker.active
+        assert winE._spell_checker.check("Zorglub")
+        assert not winE._spell_checker.check("maisonn")
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        winE.editor.blockSignals(True)
+        winE.editor.setPlainText("maison maisonn château")
+        winE.editor.blockSignals(False)
+        winE.spell_highlighter.rehighlight()
+        formats = winE.editor.document().firstBlock().layout().formats()
+        assert any(fr.format.underlineStyle() == QTextCharFormat.UnderlineStyle.WaveUnderline for fr in formats)
+
+        view_menu2 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
+        assert winE.action_spell in view_menu2.actions() and winE.action_spell.isCheckable()
+        assert spell_core.spell_enabled() is True
+        winE._set_spell_enabled(False)
+        assert spell_core.spell_enabled() is False
+        winE._set_spell_enabled(True)
+        assert spell_core.spell_enabled() is True
+        assert "fr" in winE._spell_lang_actions and "en" in winE._spell_lang_actions
+
     print("smoke OK")
 
 
