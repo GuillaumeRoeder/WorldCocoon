@@ -67,3 +67,9 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
+
+## Packaging (binaires standalone)
+
+- [ ] `pip install -r requirements.txt -r requirements-build.txt` puis `pyinstaller cocoon.spec --clean --noconfirm` → `dist/Cocoon(.exe)` existe et démarre sans erreur
+- [ ] Dans le binaire gelé, logo + thèmes QSS + dictionnaires du correcteur sont trouvés (chemins `Path(__file__)` → `sys._MEIPASS`) : ouvrir un projet, changer de thème, activer le correcteur FR → fautes soulignées en rouge
+- [ ] Tag `v*` poussé → workflow `release.yml` build les 2 binaires et crée la Release GitHub (nécessite « Allow all actions » dans Settings → Actions → General)
