@@ -4,12 +4,10 @@ from xml.sax.saxutils import escape
 from PySide6.QtGui import QTextCursor, QTextDocument, QTextDocumentFragment
 
 
-def iter_documents(nodes):
+def iter_nodes(nodes):
     for node in nodes:
-        if node.get("type") == "document":
-            yield node
-        elif node.get("type") == "folder":
-            yield from iter_documents(node.get("children", []))
+        yield node
+        yield from iter_nodes(node.get("children", []))
 
 
 def body_html(html):
@@ -23,7 +21,7 @@ def body_html(html):
 
 def build_manuscript(project):
     parts = []
-    for node in iter_documents(project.data["tree"]):
+    for node in iter_nodes(project.data["tree"]):
         parts.append(f"<h1>{escape(node.get('title') or '')}</h1>")
         parts.append(body_html(project.load_document(node["id"])))
     manuscript = QTextDocument()

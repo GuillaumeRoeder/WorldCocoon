@@ -24,7 +24,7 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 
 ### v0 — cœur (MVP)
 
-- Arborescence de chapitres/scènes : fichiers et dossiers, réorganisation par glisser-déposer
+- Arborescence en **nodes** : chaque node est un fichier éditable pouvant contenir des nodes enfants ; ajout de node racine / enfant / même niveau, création d'un node parent pour une sélection, réorganisation par glisser-déposer
 - Éditeur WYSIWYG : gras, italique, souligné, alignements, police et taille, vrais paragraphes
 - Panneau latéral droit : notes du document courant + mini-wiki global (catégories → notes), façon mini-arborescence
 - Compteur de mots et de caractères en barre de statut (document courant et projet)
@@ -57,7 +57,7 @@ Dépannage : si l'installation échoue (ex. « No matching distribution found »
 - **Linux** : `./run.sh` (ou manuellement : `python3 -m venv .venv`, `. .venv/bin/activate`, `pip install -r requirements.txt`, `python -m cocoon`). Sur une installation minimale, des libs Qt peuvent manquer : `sudo apt install libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1` (Debian/Ubuntu).
 - **Windows** : double-clic sur `run.bat` (ou manuellement : `python -m venv .venv`, `.\.venv\Scripts\activate`, `pip install -r requirements.txt`, `python -m cocoon`). Aucune lib système requise.
 
-Une fois lancée : **Fichier → Projet de démonstration…**, choisir un dossier vide, puis suivre la checklist dans [docs/TESTING.md](docs/TESTING.md). Un bug ? Ouvrez une issue sur ce dépôt.
+Une fois lancée : **Fichier → Nouveau projet…**, choisir un dossier vide, ajouter des nodes par clic droit dans l'arborescence, puis suivre la checklist dans [docs/TESTING.md](docs/TESTING.md). Un bug ? Ouvrez une issue sur ce dépôt.
 
 ## Installation
 

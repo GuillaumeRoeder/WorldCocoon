@@ -4,20 +4,22 @@ Prérequis : **Python 3.10+** (voir README). Si un venv `.venv` cassé existe d�
 
 Lancer l'application depuis les sources (voir README, section « Tester la v0 en local »), puis :
 
-**Fichier → Projet de démonstration…** et choisir un dossier vide → un projet exemple est créé.
+**Fichier → Nouveau projet…** et choisir un dossier vide → un projet vierge est créé ; ajouter ensuite des nodes par clic droit dans l'arborescence.
 
 ## À vérifier
 
-- [ ] L'arborescence à gauche montre le dossier « Acte I » et ses deux chapitres
-- [ ] Cliquer sur un chapitre l'ouvre dans l'éditeur central (contenu visible)
+- [ ] L'arborescence à gauche montre les nodes (chaque node = un fichier éditable)
+- [ ] Cliquer sur un node l'ouvre dans l'éditeur central (contenu visible)
 - [ ] Mise en forme WYSIWYG : sélectionner du texte, `Ctrl+B` gras, `Ctrl+I` italique, `Ctrl+U` souligné, changer la police/taille dans la barre d'outils implicite (ou menu Format si présent), aligner à droite/centrer/justifier
 - [ ] Taper `---` (trois tirets) → remplacé automatiquement par un tiret cadratin —
 - [ ] Appuyer sur Entrée → nouveau paragraphe immédiat (pas besoin de ligne vide)
-- [ ] Panneau droit, onglet **Notes** : la note du chapitre 1 est visible et éditable
-- [ ] Panneau droit, onglet **Wiki** : catégorie « Noms propres » → note « Aeliana » éditable
+- [ ] Panneau droit, onglet **Notes** : la note du node courant est éditable et persiste au rechargement
+- [ ] Panneau droit, onglet **Wiki** : créer une catégorie puis une note, la retrouver éditable après rechargement
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
-- [ ] Clic droit dans l'arborescence : nouveau dossier / nouveau document / renommer / supprimer
-- [ ] Glisser-déposer un chapitre pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
+- [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
+- [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, supprimer
+- [ ] Sélectionner plusieurs nodes puis clic droit → « créer un node parent pour la sélection » → les nodes sélectionnées passent sous le nouveau node parent
+- [ ] Glisser-déposer un node pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
 - [ ] Changer de document → le contenu précédent est bien sauvegardé (fichier `documents/<id>.html` modifié sur disque)
 - [ ] Menu **Exporter** : PDF, ODT et DOCX → les trois fichiers se génèrent et s'ouvrent (Lecteur PDF, LibreOffice, Word)
 - [ ] Menu **Langue** : passer en English → toute l'interface passe en anglais (redémarrer si besoin)

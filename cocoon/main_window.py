@@ -11,14 +11,13 @@ from PySide6.QtWidgets import (
 )
 
 from . import storage
-from .demo import create_demo
 from .editor import Editor
 from .exporters import export_docx, export_odt, export_pdf
 from .i18n import current_language, set_language, tr
 from .manuscript import build_manuscript
 from .project import Project
 from .side_panel import SidePanel
-from .tree_widget import ROLE_ID, ROLE_TYPE, ProjectTree
+from .tree_widget import ROLE_ID, ROLE_PARENT, ROLE_TYPE, ProjectTree
 
 
 class MainWindow(QMainWindow):
@@ -64,8 +63,6 @@ class MainWindow(QMainWindow):
         action_new.triggered.connect(self.new_project)
         action_open = menu_file.addAction(tr("open_project"))
         action_open.triggered.connect(self.open_project_dialog)
-        action_demo = menu_file.addAction(tr("demo_project"))
-        action_demo.triggered.connect(self.new_demo_project)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -112,19 +109,6 @@ class MainWindow(QMainWindow):
         if folder:
             self.open_project(folder)
 
-    def new_demo_project(self):
-        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
-        if not folder:
-            return
-        if storage.project_file(folder).exists():
-            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
-            return
-        self.project = create_demo(folder, language=current_language())
-        self.current_doc_id = None
-        self.current_wiki = None
-        self._reload_tree()
-        self._reload_wiki()
-
     def open_project(self, folder):
         project = Project.open(folder)
         if project is None:
@@ -163,7 +147,7 @@ class MainWindow(QMainWindow):
                 note_item.setData(0, ROLE_TYPE, "wiki_note")
 
     def _on_tree_clicked(self, item, column):
-        if self.project is None or item.data(0, ROLE_TYPE) != "document":
+        if self.project is None or item is None:
             return
         self._save_current_document()
         doc_id = item.data(0, ROLE_ID)
@@ -193,29 +177,51 @@ class MainWindow(QMainWindow):
         chars = self.editor.char_count()
         self.status.setText(f"{words} {tr('words')} · {chars} {tr('chars')}")
 
+    def _ask_add_node(self, parent_id):
+        title, ok = QInputDialog.getText(self, tr("add_node"), tr("node_name"))
+        if not ok or not title.strip():
+            return
+        self.project.add_node(parent_id, title.strip())
+        self._reload_tree()
+
+    def _ask_wrap_selection(self):
+        node_ids = [item.data(0, ROLE_ID) for item in self.tree.selectedItems()]
+        if not node_ids:
+            return
+        title, ok = QInputDialog.getText(self, tr("wrap_selection"), tr("node_name"))
+        if not ok or not title.strip():
+            return
+        self.project.wrap_in_parent(node_ids, title.strip())
+        self._reload_tree()
+
     def _on_tree_context_menu(self, pos):
         if self.project is None:
             return
         item = self.tree.itemAt(pos)
         menu = QMenu(self)
-        parent_id = None
-        if item is not None and item.data(0, ROLE_TYPE) == "folder":
-            parent_id = item.data(0, ROLE_ID)
-        action_folder = menu.addAction(tr("new_folder"))
-        action_doc = menu.addAction(tr("new_document"))
-        action_rename = None
-        action_delete = None
-        if item is not None:
+        action_add = action_child = action_sibling = action_wrap = None
+        action_rename = action_delete = None
+        if item is None:
+            action_add = menu.addAction(tr("add_node"))
+        else:
+            action_child = menu.addAction(tr("add_child_node"))
+            action_sibling = menu.addAction(tr("add_sibling_node"))
+            if len(self.tree.selectedItems()) > 1:
+                action_wrap = menu.addAction(tr("wrap_selection"))
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
         chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
-        if chosen == action_folder:
-            self.project.add_folder(parent_id)
-            self._reload_tree()
-        elif chosen == action_doc:
-            self.project.add_document(parent_id)
-            self._reload_tree()
+        if chosen is None:
+            return
+        if chosen == action_add:
+            self._ask_add_node(None)
+        elif chosen == action_child:
+            self._ask_add_node(item.data(0, ROLE_ID))
+        elif chosen == action_sibling:
+            self._ask_add_node(item.data(0, ROLE_PARENT))
+        elif chosen == action_wrap:
+            self._ask_wrap_selection()
         elif chosen == action_rename and item is not None:
             title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
             if ok and title.strip():

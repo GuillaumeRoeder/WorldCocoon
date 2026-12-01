@@ -12,16 +12,16 @@ Un projet est un dossier classique :
 mon-projet/
   project.json          # métadonnées du projet, arborescence, mini-wiki
   documents/
-    <id>.html           # un document (chapitre, scène, note) = un fichier HTML
+    <id>.html           # un node = un fichier HTML éditable
 ```
 
 - Chaque document est stocké en **HTML minimal** produit/consommé nativement par `QTextDocument` (`toHtml()` / `setHtml()`), donc lisible dans n'importe quel navigateur et éditable à la main.
-- `project.json` contient : nom du projet, langue, version du format, l'arborescence (dossiers/documents avec ordre), les notes latérales par document, et le mini-wiki global (catégories → notes).
+- `project.json` contient : nom du projet, langue, version du format, l'arborescence (nodes imbriqués avec ordre ; chaque node possède un fichier HTML), les notes latérales par node, et le mini-wiki global (catégories → notes).
 - Conséquence : le projet reste lisible, diffable et versionnable avec git, même sans Cocoon.
 
 ## 3. Écran principal
 
-- **Gauche** : arborescence du projet (dossiers + documents, réorganisables par glisser-déposer).
+- **Gauche** : arborescence du projet en **nodes** (chaque node est un fichier éditable, avec enfants possibles), réorganisable par glisser-déposer. Clic droit : ajouter un node (racine, enfant, même niveau), créer un node parent pour la sélection, renommer, supprimer.
 - **Centre** : éditeur WYSIWYG.
 - **Droite** : panneau latéral avec deux vues (onglets, extensible à l'empilement) :
   - **Notes** : notes associées au document courant ;

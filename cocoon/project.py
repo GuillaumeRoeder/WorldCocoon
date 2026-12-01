@@ -27,14 +27,8 @@ class Project:
     def save(self):
         storage.save_project(self.root, self.data)
 
-    def add_folder(self, parent_id=None):
-        node = {"id": new_id(), "type": "folder", "title": "", "children": []}
-        self._insert(parent_id, node)
-        self.save()
-        return node
-
-    def add_document(self, parent_id=None):
-        node = {"id": new_id(), "type": "document", "title": ""}
+    def add_node(self, parent_id=None, title=""):
+        node = {"id": new_id(), "type": "node", "title": title, "children": []}
         storage.write_document(self.root, node["id"], "")
         self._insert(parent_id, node)
         self.save()
@@ -45,8 +39,37 @@ class Project:
             self.data["tree"].append(node)
             return
         parent = self.find(parent_id)
-        if parent is not None and parent.get("type") == "folder":
+        if parent is not None:
             parent["children"].append(node)
+
+    def wrap_in_parent(self, node_ids, title=""):
+        if not node_ids:
+            return None
+        parent_node = {"id": new_id(), "type": "node", "title": title, "children": []}
+        storage.write_document(self.root, parent_node["id"], "")
+        if not self._wrap_into(self.data["tree"], set(node_ids), parent_node):
+            return None
+        self.save()
+        return parent_node
+
+    def _wrap_into(self, nodes, node_ids, parent_node):
+        if not any(node["id"] in node_ids for node in nodes):
+            for node in nodes:
+                if self._wrap_into(node["children"], node_ids, parent_node):
+                    return True
+            return False
+        parent_node["children"] = [node for node in nodes if node["id"] in node_ids]
+        new_nodes = []
+        inserted = False
+        for node in nodes:
+            if node["id"] in node_ids:
+                if not inserted:
+                    new_nodes.append(parent_node)
+                    inserted = True
+            else:
+                new_nodes.append(node)
+        nodes[:] = new_nodes
+        return True
 
     def find(self, item_id, nodes=None):
         if nodes is None:

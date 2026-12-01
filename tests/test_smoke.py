@@ -12,10 +12,9 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from cocoon import storage
-from cocoon.demo import create_demo
 from cocoon.exporters import export_docx, export_odt, export_pdf
 from cocoon.main_window import MainWindow
-from cocoon.manuscript import build_manuscript, iter_documents
+from cocoon.manuscript import build_manuscript, iter_nodes
 from cocoon.project import Project
 
 EM_DASH = "\u2014"
@@ -25,11 +24,10 @@ def run():
     QApplication.instance() or QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as root:
         project = Project.create(root, "Test", "fr")
-        doc = project.add_document()
-        project.rename(doc["id"], "Chapitre 1")
-        doc2 = project.add_document()
-        project.rename(doc2["id"], "Chapitre 2")
-        storage.write_document(root, doc2["id"], "<p>Bonjour <b>monde</b> <u>souligné</u></p>")
+        n1 = project.add_node(title="Chapitre 1")
+        n2 = project.add_node(title="Chapitre 2")
+        project.add_node(n1["id"], "Scène 1.1")
+        storage.write_document(root, n2["id"], "<p>Bonjour <b>monde</b> <u>souligné</u></p>")
 
         win = MainWindow()
         win.show()
@@ -38,7 +36,7 @@ def run():
 
         top = win.tree.topLevelItem(0)
         win._on_tree_clicked(top, 0)
-        assert win.current_doc_id == doc["id"]
+        assert win.current_doc_id == n1["id"]
 
         QTest.keyClicks(win.editor, "abc---def")
         text = win.editor.toPlainText()
@@ -47,7 +45,8 @@ def run():
         assert win.editor.char_count() == len(text)
 
         reloaded = Project.open(root)
-        assert EM_DASH in reloaded.load_document(doc["id"])
+        assert EM_DASH in reloaded.load_document(n1["id"])
+        assert len(list(iter_nodes(reloaded.data["tree"]))) == 3
 
         category = reloaded.add_wiki_category("Noms")
         note = reloaded.add_wiki_note(category["id"], "Aeliana")
@@ -56,17 +55,18 @@ def run():
         found = reloaded2.get_wiki_note(category["id"], note["id"])
         assert found["content"] == "elfe"
 
-        with tempfile.TemporaryDirectory() as demo_root:
-            demo = create_demo(demo_root, language="fr")
-            demo_docs = list(iter_documents(demo.data["tree"]))
-            assert len(demo_docs) == 2
-            assert demo.get_notes(demo_docs[0]["id"])
-            assert demo.data["wiki"][0]["notes"]
-
         manuscript = build_manuscript(reloaded2)
         assert manuscript.blockCount() >= 4
         assert manuscript.begin().blockFormat().headingLevel() == 1
         assert manuscript.begin().text() == "Chapitre 1"
+
+        wrap = reloaded2.wrap_in_parent([n1["id"], n2["id"]], "Partie 1")
+        assert wrap is not None
+        tree = reloaded2.data["tree"]
+        assert [n["id"] for n in tree] == [wrap["id"]]
+        assert {c["id"] for c in wrap["children"]} == {n1["id"], n2["id"]}
+        reloaded3 = Project.open(root)
+        assert [n["id"] for n in reloaded3.data["tree"]] == [wrap["id"]]
 
         exports = os.path.join(root, "exports")
         os.makedirs(exports, exist_ok=True)
