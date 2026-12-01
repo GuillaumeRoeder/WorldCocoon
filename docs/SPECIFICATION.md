@@ -35,7 +35,7 @@ mon-projet/
 ## 4. Écran principal
 
 - **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic/Entrée = réouverture ; simple clic = sélection seule) + « Backups disponibles » (double-clic = restauration en copie de travail). Sélectionner un projet récent active le bouton « Backups du projet ▸ » qui ouvre un **menu contextuel listant les backups de ce projet** (clic = restauration directe). Menu Fichier → « Fermer le projet » ramène à cette page.
-- **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / supprimer.
+- **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / supprimer / **sous-menu « Sticker ▸ »** : coche la couleur active sur le node (pastille colorée sur son titre dans l'arbre) + « Gérer les stickers… » en tête (ouvre le gestionnaire : ajout d'une couleur via sélecteur de couleur, suppression via menu contextuel — retirée de **tous** les nodes qui l'avaient).
 - **Centre** : éditeur WYSIWYG.
 - **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global : catégories → notes ; « Nouvelle catégorie », « Nouvelle note » avec création auto de « Général » si vide). Actions sans projet ouvert → avertissement explicite. **v1** : édition riche des notes wiki — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (rich text ; migration douce, `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune pour l'éditeur wiki.
 - **Bas** : barre de statut, compteur mots/caractères du node courant (total projet : prévu v1).
@@ -83,7 +83,7 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 
 ## 9. État d'avancement
 
-- **v0 finalisée (version 1.0.0)** : page d'accueil + récents, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/supprimer, **expansion préservée à l'ajout d'un node**), éditeur WYSIWYG + `---` → —, panneau Notes/Wiki, compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat.
+- **v0 finalisée (version 1.0.0)** : page d'accueil + récents, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/supprimer, **expansion préservée à l'ajout d'un node**), éditeur WYSIWYG + `---` → —, panneau Notes/Wiki, compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat, **stickers de couleur sur les nodes** (sous-menu Sticker avec coche, pastille sur le titre, gestionnaire à sélecteur de couleur, suppression en cascade).
 - Branche de travail : `vibe/cocoon-scaffold-b94b65`, PR : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1 (base `main`) — à fusionner dans `main` pour figer la v0.
 - `main` = cadrage (README, spec, .gitignore) puis v0 fusionnée.
 

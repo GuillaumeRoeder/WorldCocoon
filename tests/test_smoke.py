@@ -238,6 +238,31 @@ def run():
             QTest.keyClicks(win8.editor, "ABC")
         assert "ABC" in storage.read_document(root, win8.current_doc_id)
 
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+
+        from cocoon.ui.sticker_dialog import StickerDialog
+
+        p_st = Project.open(root)
+        st = p_st.add_sticker("#FF0000", "Urgent")
+        p_st.set_node_sticker(n1["id"], st["id"])
+        assert Project.open(root).find(n1["id"])["sticker"] == st["id"]
+        win9 = MainWindow()
+        win9.show()
+        assert win9.open_project(root) is True
+        it = win9._find_item(n1["id"])
+        assert it is not None and not it.icon(0).isNull()
+        with patch.object(QColorDialog, "getColor", return_value=QColor("#00FF00")), patch.object(
+            QInputDialog, "getText", return_value=("Vert", True)
+        ):
+            dlg = StickerDialog(Project.open(root))
+            dlg._on_add()
+        assert any(s["color"] == "#00ff00" for s in Project.open(root).list_stickers())
+        Project.open(root).remove_sticker(st["id"])
+        reloaded_st = Project.open(root)
+        assert reloaded_st.find(n1["id"]).get("sticker") is None
+        assert all(s["id"] != st["id"] for s in reloaded_st.list_stickers())
+
     print("smoke OK")
 
 

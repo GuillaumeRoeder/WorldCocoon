@@ -25,7 +25,8 @@ from .backup_dialog import BackupDialog
 from .editor import Editor
 from .home_page import HomePage
 from .side_panel import SidePanel
-from .tree_widget import ROLE_ID, ROLE_PARENT, ROLE_TYPE, ProjectTree
+from .sticker_dialog import StickerDialog
+from .tree_widget import ROLE_ID, ROLE_PARENT, ROLE_TYPE, ProjectTree, color_icon
 
 
 class MainWindow(QMainWindow):
@@ -345,7 +346,8 @@ class MainWindow(QMainWindow):
             _collect(self.tree.topLevelItem(index))
         self.tree.clear()
         if self.project is not None:
-            self.tree.build(self.project.data["tree"])
+            stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
+            self.tree.build(self.project.data["tree"], stickers=stickers)
 
         def _apply(item):
             if item.data(0, ROLE_ID) in expanded:
@@ -448,6 +450,19 @@ class MainWindow(QMainWindow):
             action_sibling = menu.addAction(tr("add_sibling_node"))
             if len(self.tree.selectedItems()) > 1:
                 action_wrap = menu.addAction(tr("wrap_selection"))
+            sticker_menu = menu.addMenu(tr("sticker_menu"))
+            action_manage_stickers = sticker_menu.addAction(tr("manage_stickers"))
+            sticker_menu.addSeparator()
+            node = self.project.find(item.data(0, ROLE_ID))
+            current_sticker = node.get("sticker") if node is not None else None
+            action_no_sticker = sticker_menu.addAction(tr("no_sticker"))
+            action_no_sticker.setCheckable(True)
+            action_no_sticker.setChecked(current_sticker is None)
+            for sticker in self.project.list_stickers():
+                action = sticker_menu.addAction(color_icon(sticker["color"]), sticker.get("label") or sticker["color"])
+                action.setCheckable(True)
+                action.setChecked(current_sticker == sticker["id"])
+                action.setData(sticker["id"])
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
@@ -462,6 +477,16 @@ class MainWindow(QMainWindow):
             self._ask_add_node(item.data(0, ROLE_PARENT))
         elif chosen == action_wrap:
             self._ask_wrap_selection()
+        elif chosen == action_manage_stickers:
+            self._manage_stickers()
+        elif chosen == action_no_sticker and item is not None:
+            self.project.set_node_sticker(item.data(0, ROLE_ID), None)
+            self._touch()
+            self._reload_tree()
+        elif chosen is not None and item is not None and isinstance(chosen.data(), str):
+            self.project.set_node_sticker(item.data(0, ROLE_ID), chosen.data())
+            self._touch()
+            self._reload_tree()
         elif chosen == action_rename and item is not None:
             title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
             if ok and title.strip():
@@ -479,6 +504,11 @@ class MainWindow(QMainWindow):
                 self.editor.blockSignals(False)
             self._reload_tree()
             self._update_status()
+
+    def _manage_stickers(self):
+        dialog = StickerDialog(self.project, self)
+        dialog.changed.connect(self._reload_tree)
+        dialog.exec()
 
     def _ensure_project(self):
         if self.project is None:

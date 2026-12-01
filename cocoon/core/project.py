@@ -37,7 +37,7 @@ class Project:
         storage.save_project(self.root, self.data)
 
     def add_node(self, parent_id=None, title=""):
-        node = {"id": new_id(), "type": "node", "title": title, "children": []}
+        node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, node["id"], "")
         self._insert(parent_id, node)
         self.save()
@@ -54,7 +54,7 @@ class Project:
     def wrap_in_parent(self, node_ids, title=""):
         if not node_ids:
             return None
-        parent_node = {"id": new_id(), "type": "node", "title": title, "children": []}
+        parent_node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, parent_node["id"], "")
         if not self._wrap_into(self.data["tree"], set(node_ids), parent_node):
             return None
@@ -109,6 +109,33 @@ class Project:
         node = self.find(item_id)
         if node is not None:
             node["title"] = title
+            self.save()
+
+    def list_stickers(self):
+        return self.data.setdefault("stickers", [])
+
+    def add_sticker(self, color, label=""):
+        sticker = {"id": new_id(), "color": color, "label": label}
+        self.data.setdefault("stickers", []).append(sticker)
+        self.save()
+        return sticker
+
+    def remove_sticker(self, sticker_id):
+        self.data["stickers"] = [s for s in self.data.get("stickers", []) if s["id"] != sticker_id]
+
+        def _clear(nodes):
+            for node in nodes:
+                if node.get("sticker") == sticker_id:
+                    node["sticker"] = None
+                _clear(node.get("children", []))
+
+        _clear(self.data["tree"])
+        self.save()
+
+    def set_node_sticker(self, node_id, sticker_id):
+        node = self.find(node_id)
+        if node is not None:
+            node["sticker"] = sticker_id
             self.save()
 
     def load_document(self, doc_id):

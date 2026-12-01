@@ -40,6 +40,7 @@ def create_project(root, name, language):
         "name": name,
         "language": language,
         "save_mode": "auto",
+        "stickers": [],
         "tree": [],
         "notes": {},
         "wiki": [],

@@ -1,9 +1,23 @@
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
 
 ROLE_ID = Qt.ItemDataRole.UserRole
 ROLE_TYPE = Qt.ItemDataRole.UserRole + 1
 ROLE_PARENT = Qt.ItemDataRole.UserRole + 2
+ROLE_STICKER = Qt.ItemDataRole.UserRole + 3
+
+
+def color_icon(hex_color, size=14):
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(hex_color))
+    painter.drawRoundedRect(0, 0, size, size, 4, 4)
+    painter.end()
+    return QIcon(pixmap)
 
 
 class ProjectTree(QTreeWidget):
@@ -15,7 +29,8 @@ class ProjectTree(QTreeWidget):
         self.setDragDropMode(QTreeWidget.DragDropMode.InternalMove)
         self.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
 
-    def build(self, nodes, parent_item=None, parent_id=None):
+    def build(self, nodes, parent_item=None, parent_id=None, stickers=None):
+        stickers = stickers or {}
         if parent_item is None:
             parent_item = self.invisibleRootItem()
         for node in nodes:
@@ -24,7 +39,11 @@ class ProjectTree(QTreeWidget):
             item.setData(0, ROLE_ID, node["id"])
             item.setData(0, ROLE_TYPE, node.get("type"))
             item.setData(0, ROLE_PARENT, parent_id)
-            self.build(node.get("children", []), item, node["id"])
+            item.setData(0, ROLE_STICKER, node.get("sticker"))
+            sticker_id = node.get("sticker")
+            if sticker_id and sticker_id in stickers:
+                item.setIcon(0, color_icon(stickers[sticker_id]))
+            self.build(node.get("children", []), item, node["id"], stickers)
 
     def dropEvent(self, event):
         super().dropEvent(event)
@@ -41,6 +60,7 @@ class ProjectTree(QTreeWidget):
                 "id": item.data(0, ROLE_ID),
                 "type": item.data(0, ROLE_TYPE),
                 "title": item.text(0),
+                "sticker": item.data(0, ROLE_STICKER),
                 "children": self.collect_nodes(item),
             })
         return nodes

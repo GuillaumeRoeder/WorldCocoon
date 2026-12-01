@@ -30,6 +30,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, supprimer
 - [ ] Sélectionner plusieurs nodes puis clic droit → « créer un node parent pour la sélection » → les nodes sélectionnées passent sous le nouveau node parent
+- [ ] Clic droit sur un node → « Sticker ▸ » → « Gérer les stickers… » → « Ajouter une couleur… » (sélecteur de couleur + nom) → retour au sous-menu Sticker → choisir la couleur : coche sur l'action active + pastille colorée sur le titre du node dans l'arbre ; « Aucun sticker » retire la pastille
+- [ ] Dans « Gérer les stickers… », clic droit sur un sticker → « Supprimer ce sticker » → il disparaît de la liste ET de tous les nodes qui l'avaient
 - [ ] Glisser-déposer un node pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
 - [ ] Changer de document → le contenu précédent est bien sauvegardé (fichier `documents/<id>.html` modifié sur disque)
 - [ ] Menu **Exporter** : PDF, ODT et DOCX → les trois fichiers se génèrent et s'ouvrent (Lecteur PDF, LibreOffice, Word)
