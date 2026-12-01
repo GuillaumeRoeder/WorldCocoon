@@ -48,6 +48,15 @@ novelWriter (gratuit, local, multi-OS) couvre déjà l'arborescence, le mode foc
 5. le saut de ligne simple comme nouveau paragraphe ;
 6. les statistiques de complexité/lisibilité avec évolution.
 
+## Tester la v0 en local (depuis les sources)
+
+Prérequis : **Python 3.11+** (Windows : cochez « Add python.exe to PATH » à l'installation ; Linux : paquets `python3` et `python3-venv`).
+
+- **Linux** : `./run.sh` (ou manuellement : `python3 -m venv .venv`, `. .venv/bin/activate`, `pip install -r requirements.txt`, `python -m cocoon`). Sur une installation minimale, des libs Qt peuvent manquer : `sudo apt install libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1` (Debian/Ubuntu).
+- **Windows** : double-clic sur `run.bat` (ou manuellement : `python -m venv .venv`, `.\.venv\Scripts\activate`, `pip install -r requirements.txt`, `python -m cocoon`). Aucune lib système requise.
+
+Une fois lancée : **Fichier → Projet de démonstration…**, choisir un dossier vide, puis suivre la checklist dans [docs/TESTING.md](docs/TESTING.md). Un bug ? Ouvrez une issue sur ce dépôt.
+
 ## Installation
 
 Télécharger le dernier exécutable depuis la page **Releases** (builds automatiques CI) : `.exe` pour Windows, AppImage pour Linux. Aucune compilation manuelle.

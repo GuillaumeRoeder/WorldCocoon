@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import storage
+from .demo import create_demo
 from .editor import Editor
 from .exporters import export_docx, export_odt, export_pdf
 from .i18n import current_language, set_language, tr
@@ -63,6 +64,8 @@ class MainWindow(QMainWindow):
         action_new.triggered.connect(self.new_project)
         action_open = menu_file.addAction(tr("open_project"))
         action_open.triggered.connect(self.open_project_dialog)
+        action_demo = menu_file.addAction(tr("demo_project"))
+        action_demo.triggered.connect(self.new_demo_project)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -108,6 +111,19 @@ class MainWindow(QMainWindow):
         folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
         if folder:
             self.open_project(folder)
+
+    def new_demo_project(self):
+        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
+        if not folder:
+            return
+        if storage.project_file(folder).exists():
+            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+            return
+        self.project = create_demo(folder, language=current_language())
+        self.current_doc_id = None
+        self.current_wiki = None
+        self._reload_tree()
+        self._reload_wiki()
 
     def open_project(self, folder):
         project = Project.open(folder)

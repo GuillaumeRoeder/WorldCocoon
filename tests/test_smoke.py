@@ -12,9 +12,10 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from cocoon import storage
+from cocoon.demo import create_demo
 from cocoon.exporters import export_docx, export_odt, export_pdf
 from cocoon.main_window import MainWindow
-from cocoon.manuscript import build_manuscript
+from cocoon.manuscript import build_manuscript, iter_documents
 from cocoon.project import Project
 
 EM_DASH = "\u2014"
@@ -54,6 +55,13 @@ def run():
         reloaded2 = Project.open(root)
         found = reloaded2.get_wiki_note(category["id"], note["id"])
         assert found["content"] == "elfe"
+
+        with tempfile.TemporaryDirectory() as demo_root:
+            demo = create_demo(demo_root, language="fr")
+            demo_docs = list(iter_documents(demo.data["tree"]))
+            assert len(demo_docs) == 2
+            assert demo.get_notes(demo_docs[0]["id"])
+            assert demo.data["wiki"][0]["notes"]
 
         manuscript = build_manuscript(reloaded2)
         assert manuscript.blockCount() >= 4
