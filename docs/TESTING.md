@@ -67,6 +67,10 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Fichier → Exporter le projet…** → archive `.cocoon` créée (zip : project.json + documents/ + stats.json ; question « inclure les backups ? ») ; rouvrir l'archive (zip) montre bien ces fichiers
 - [ ] Menu **Fichier → Importer un projet…** → choisir le `.cocoon` + un dossier vide → le projet s'ouvre, rejoint les récents, contenu identique (nodes, wiki, notes) ; archive invalide ou dossier déjà projet → avertissement
 
+- [ ] Menu **Affichage → Correcteur orthographique** (checkbox, activé par défaut, persisté) : fautes soulignées en **ondulé rouge** dans l'éditeur ; décocher → plus de soulignement
+- [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
+- [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

@@ -1,0 +1,99 @@
+"""Correcteur orthographique 100 % local : Hunspell via spylls (MPL 2.0) + dictionnaires embarqués
+(`cocoon/resources/dicts/`) + mots perso par projet (`user.dic` dans le cocon).
+
+Si spylls ou le dictionnaire manque, le correcteur est inactif et tout est considéré comme correct (dégradé gracieux).
+"""
+
+import re
+from pathlib import Path
+
+from PySide6.QtCore import QSettings
+
+RESOURCES_DIR = Path(__file__).resolve().parent.parent / "resources"
+DICTS_DIR = RESOURCES_DIR / "dicts"
+
+
+def spell_enabled() -> bool:
+    """Retourne True si le correcteur est activé (persisté globalement, True par défaut)."""
+    return bool(QSettings("WorldCocoon", "Cocoon").value("spell_enabled", True, type=bool))
+
+
+def set_spell_enabled(enabled: bool) -> None:
+    """Active/désactive le correcteur orthographique (persisté globalement)."""
+    QSettings("WorldCocoon", "Cocoon").setValue("spell_enabled", bool(enabled))
+
+DEFAULT_LANG = "fr"
+LANG_DICTS = {"fr": "fr_FR", "en": "en_US"}
+
+_WORD_RE = re.compile(r"[A-Za-zÀ-ÿŒœÆæ]+(?:['’\-][A-Za-zÀ-ÿ]+)*")
+
+
+def available_languages() -> list:
+    """Retourne les langues dont le dictionnaire embarqué est présent (ex. ['fr', 'en'])."""
+    langs = []
+    for lang, prefix in LANG_DICTS.items():
+        if (DICTS_DIR / f"{prefix}.dic").exists() and (DICTS_DIR / f"{prefix}.aff").exists():
+            langs.append(lang)
+    return langs
+
+
+def dict_base_path(lang: str) -> str | None:
+    """Retourne le chemin de base (sans extension) du dictionnaire de la langue, ou None si absent."""
+    prefix = LANG_DICTS.get(lang)
+    if not prefix:
+        return None
+    base = DICTS_DIR / prefix
+    if (DICTS_DIR / f"{prefix}.dic").exists() and (DICTS_DIR / f"{prefix}.aff").exists():
+        return str(base)
+    return None
+
+
+def split_words(text: str) -> list:
+    """Découpe un texte en mots : retourne une liste de (mot, début, longueur)."""
+    return [(m.group(0), m.start(), len(m.group(0))) for m in _WORD_RE.finditer(text or "")]
+
+
+class SpellChecker:
+    """Vérifie et suggère via spylls (Hunspell) ; les mots perso (user.dic) sont toujours acceptés."""
+
+    def __init__(self, lang: str = DEFAULT_LANG, user_words: list | None = None):
+        """Charge le dictionnaire embarqué de la langue ; inactif si spylls ou le dictionnaire manque."""
+        self.lang = lang if lang in LANG_DICTS else DEFAULT_LANG
+        self.user_words = {w.strip().lower() for w in (user_words or []) if w.strip()}
+        self._dict = None
+        try:
+            from spylls.hunspell import Dictionary
+
+            base = dict_base_path(self.lang)
+            if base is not None:
+                self._dict = Dictionary.from_files(base)
+        except Exception:
+            self._dict = None
+
+    @property
+    def active(self) -> bool:
+        """True si le moteur Hunspell est chargé (sinon tout est considéré comme correct)."""
+        return self._dict is not None
+
+    def check(self, word: str) -> bool:
+        """True si le mot est correct (dictionnaire + mots perso) ; True aussi si le correcteur est inactif."""
+        word = (word or "").strip()
+        if not word:
+            return True
+        if word.lower() in self.user_words:
+            return True
+        if not self.active:
+            return True
+        return bool(self._dict.lookup(word))
+
+    def suggest(self, word: str) -> list:
+        """Retourne la liste des suggestions Hunspell pour un mot fautif (vide si inactif)."""
+        if not self.active or not (word or "").strip():
+            return []
+        return list(self._dict.suggest(word.strip()))
+
+    def add_user_word(self, word: str) -> None:
+        """Ajoute un mot aux mots perso de la session (la persistance dans user.dic est faite par le projet)."""
+        word = (word or "").strip()
+        if word:
+            self.user_words.add(word.lower())

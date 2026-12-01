@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
-from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -34,6 +34,8 @@ from ..core.manuscript import build_manuscript
 from ..core.project import DEFAULT_TAB_STOP_CM, Project
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
+from ..core.spell import SpellChecker
+from ..core import spell as spell_core
 from ..core.transfer import ARCHIVE_SUFFIX, export_project, import_project
 from .backup_dialog import BackupDialog
 from .editor import Editor
@@ -42,6 +44,7 @@ from .home_page import HomePage
 from .icons import logo_icon
 from .project_options import ProjectOptionsDialog
 from .side_panel import SidePanel
+from .spell_highlighter import SpellHighlighter
 from .stats_dialog import StatsDialog
 from .sticker_dialog import StickerDialog
 from .themes import THEMES, apply_theme, current_theme, set_theme
@@ -90,6 +93,12 @@ class MainWindow(QMainWindow):
         self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.editor = Editor()
         self.editor.textChanged.connect(self._on_text_changed)
+        self._spell_checker: SpellChecker | None = None
+        self.spell_highlighter = SpellHighlighter(
+            self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
+        )
+        self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
         self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
         self.side.wiki_tree.itemSelectionChanged.connect(self._on_wiki_selection_changed)
@@ -213,6 +222,21 @@ class MainWindow(QMainWindow):
             self._theme_group.addAction(action)
             self._theme_actions[name] = action
         menu_view.addSeparator()
+        self.action_spell = menu_view.addAction(tr("spell_enable"))
+        self.action_spell.setCheckable(True)
+        self.action_spell.setChecked(spell_core.spell_enabled())
+        self.action_spell.triggered.connect(lambda checked: self._set_spell_enabled(checked))
+        menu_spell_lang = menu_view.addMenu(tr("spell_lang_menu"))
+        self._spell_lang_group = QActionGroup(self)
+        self._spell_lang_actions = {}
+        for lang in spell_core.available_languages() or ["fr"]:
+            label = "Français" if lang == "fr" else "English"
+            action = menu_spell_lang.addAction(label)
+            action.setCheckable(True)
+            action.triggered.connect(lambda checked=False, value=lang: self._set_spell_lang(value))
+            self._spell_lang_group.addAction(action)
+            self._spell_lang_actions[lang] = action
+        menu_view.addSeparator()
         action_stats = menu_view.addAction(tr("stats_menu"))
         action_stats.triggered.connect(self.open_stats_dialog)
         menu_sound = self.menuBar().addMenu(tr("menu_sound"))
@@ -241,6 +265,10 @@ class MainWindow(QMainWindow):
         self._build_menus()
         self.action_focus.setChecked(self._focus_mode)
         self.action_sounds.setChecked(sounds_enabled())
+        self.action_spell.setChecked(spell_core.spell_enabled())
+        current_spell_lang = self.project.get_spell_lang() if self.project is not None else "fr"
+        for lang, action in self._spell_lang_actions.items():
+            action.setChecked(lang == current_spell_lang)
         for name, action in self._theme_actions.items():
             action.setChecked(name == current_theme())
         self._update_status()
@@ -372,6 +400,7 @@ class MainWindow(QMainWindow):
         default_node = self.project.add_node(title=tr("default_node"))
         add_recent(folder, name.strip())
         self._exit_focus()
+        self._refresh_spell_checker()
         self._reload_tree(reveal_id=default_node["id"] if default_node else None)
         self._reload_wiki()
         self._reload_backup_menu()
@@ -440,6 +469,7 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.blockSignals(False)
         add_recent(folder, project.data.get("name", ""))
         self._exit_focus()
+        self._refresh_spell_checker()
         self._reload_tree()
         self._reload_wiki()
         self._reload_backup_menu()
@@ -470,6 +500,7 @@ class MainWindow(QMainWindow):
         self._reload_tree()
         self._reload_wiki()
         self.home.refresh()
+        self._refresh_spell_checker()
         self._load_warmth()
         self._apply_tab_stops()
         self._apply_default_font()
@@ -800,6 +831,58 @@ class MainWindow(QMainWindow):
             self._apply_tab_stops()
             self._apply_default_font()
             self.home.refresh()
+
+    def _refresh_spell_checker(self) -> None:
+        """Recrée le SpellChecker (langue du projet + mots perso user.dic) et relance le soulignement de l'éditeur."""
+        lang = self.project.get_spell_lang() if self.project is not None else spell_core.DEFAULT_LANG
+        user_words = self.project.load_user_words() if self.project is not None else []
+        self._spell_checker = SpellChecker(lang, user_words)
+        self.spell_highlighter.rehighlight()
+
+    def _set_spell_enabled(self, enabled: bool) -> None:
+        """Active/désactive le correcteur (persisté globalement) et relance le soulignement."""
+        spell_core.set_spell_enabled(enabled)
+        self.spell_highlighter.rehighlight()
+
+    def _set_spell_lang(self, lang: str) -> None:
+        """Change la langue du correcteur (persistée par projet) et recrée le SpellChecker."""
+        if self.project is not None:
+            self.project.set_spell_lang(lang)
+        self._refresh_spell_checker()
+        current = self.project.get_spell_lang() if self.project is not None else spell_core.DEFAULT_LANG
+        for name, action in self._spell_lang_actions.items():
+            action.setChecked(name == current)
+
+    def _on_editor_context_menu(self, pos) -> None:
+        """Menu contextuel de l'éditeur : si le mot sous le curseur est fautif, suggestions + « ajouter au dictionnaire » en tête, puis le menu standard."""
+        menu = QMenu(self)
+        cursor = self.editor.cursorForPosition(pos)
+        cursor.select(QTextCursor.SelectionType.WordUnderCursor)
+        word = cursor.selectedText()
+        checker = self._spell_checker
+        if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
+            for suggestion in checker.suggest(word)[:8]:
+                action = menu.addAction(suggestion)
+                action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
+            menu.addSeparator()
+            action_add = menu.addAction(tr("spell_add_dict"))
+            action_add.triggered.connect(lambda checked=False, w=word: self._add_spell_word(w))
+            menu.addSeparator()
+        standard = self.editor.createStandardContextMenu()
+        menu.addActions(standard.actions())
+        menu.exec(self.editor.viewport().mapToGlobal(pos))
+
+    def _replace_word(self, cursor: QTextCursor, text: str) -> None:
+        """Remplace le mot sélectionné par la suggestion choisie."""
+        cursor.insertText(text)
+
+    def _add_spell_word(self, word: str) -> None:
+        """Ajoute le mot au user.dic du projet et au SpellChecker, puis relance le soulignement."""
+        if self.project is not None:
+            self.project.add_user_word(word)
+        if self._spell_checker is not None:
+            self._spell_checker.add_user_word(word)
+        self.spell_highlighter.rehighlight()
 
     def open_stats_dialog(self) -> None:
         """Ouvre le dialogue des statistiques (document courant, projet, historique)."""

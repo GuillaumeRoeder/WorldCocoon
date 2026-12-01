@@ -6,7 +6,7 @@ Aucune widget Qt ici : ce module est testable hors interface.
 import uuid
 from pathlib import Path
 
-from . import fonts, stats, storage
+from . import fonts, spell, stats, storage
 
 DEFAULT_TAB_STOP_CM = 1.25
 
@@ -122,6 +122,39 @@ class Project:
             return
         self.data["tab_stop_cm"] = round(cm, 2)
         self.save()
+
+    def get_spell_lang(self) -> str:
+        """Retourne la langue du correcteur du projet (« fr » par défaut, « en » si disponible)."""
+        lang = self.data.get("spell_lang", "fr")
+        return lang if lang in spell.LANG_DICTS else "fr"
+
+    def set_spell_lang(self, lang: str) -> None:
+        """Persiste la langue du correcteur dans project.json."""
+        if lang in spell.LANG_DICTS:
+            self.data["spell_lang"] = lang
+            self.save()
+
+    def user_dic_path(self) -> Path:
+        """Retourne le chemin du dictionnaire perso du projet (`user.dic` à la racine du cocon)."""
+        return Path(self.root) / "user.dic"
+
+    def load_user_words(self) -> list:
+        """Charge les mots perso du projet (user.dic, un mot par ligne)."""
+        path = self.user_dic_path()
+        if not path.exists():
+            return []
+        return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    def add_user_word(self, word: str) -> None:
+        """Ajoute un mot au dictionnaire perso du projet (user.dic), sans doublon."""
+        word = (word or "").strip()
+        if not word:
+            return
+        words = self.load_user_words()
+        if word.lower() not in {w.lower() for w in words}:
+            words.append(word)
+            words.sort(key=str.lower)
+            self.user_dic_path().write_text("\n".join(words) + "\n", encoding="utf-8")
 
     def get_default_font(self) -> str:
         """Retourne la police par défaut du projet (preset manuscrit/roman ; Times New Roman par défaut)."""
