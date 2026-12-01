@@ -123,6 +123,15 @@ class Project:
         self.data["tab_stop_cm"] = round(cm, 2)
         self.save()
 
+    def get_enter_indent(self) -> bool:
+        """True si chaque Entrée doit démarrer le nouveau paragraphe par une tabulation (retrait manuscrit) — True par défaut."""
+        return bool(self.data.get("enter_indent", True))
+
+    def set_enter_indent(self, enabled: bool) -> None:
+        """Persiste l'option « Entrée = nouveau paragraphe avec tabulation »."""
+        self.data["enter_indent"] = bool(enabled)
+        self.save()
+
     def total_stats(self, overrides: dict | None = None) -> dict:
         """Retourne les statistiques de complexité agrégeées sur tout le manuscrit (voir core/stats.py)."""
         return stats.project_stats(self, overrides)

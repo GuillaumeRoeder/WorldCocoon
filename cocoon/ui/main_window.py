@@ -632,6 +632,7 @@ class MainWindow(QMainWindow):
             option = edit.document().defaultTextOption()
             option.setTabStopDistance(px)
             edit.document().setDefaultTextOption(option)
+        self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
 
     def _update_status(self) -> None:
         """Met à jour la barre de statut (compteurs, total projet, indicateur non sauvegardé), sa visibilité et l'état grisé des outils d'écriture."""

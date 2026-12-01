@@ -668,6 +668,35 @@ def run() -> None:
             winNB._reload_backup_menu()
             assert not winNB.backup_open_menu.isEnabled()
 
+        from cocoon.ui.themes import stylesheet_for
+
+        for theme in ("light", "dark", "sepia", "ocean"):
+            qss = stylesheet_for(theme)
+            assert "HomePage QToolButton" in qss
+            assert "HomePage QToolButton:disabled" in qss
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        winE.editor.blockSignals(True)
+        winE.editor.clear()
+        winE.editor.blockSignals(False)
+        assert Project.open(root).get_enter_indent() is True
+        QTest.keyClick(winE.editor, Qt.Key.Key_Return)
+        assert "\t" in winE.editor.toPlainText()
+        dlg_e = ProjectOptionsDialog(winE.project)
+        dlg_e.enter_check.setChecked(False)
+        dlg_e.name_edit.setText("Test")
+        dlg_e.apply()
+        assert Project.open(root).get_enter_indent() is False
+        winE._apply_tab_stops()
+        winE.editor.blockSignals(True)
+        winE.editor.clear()
+        winE.editor.blockSignals(False)
+        QTest.keyClick(winE.editor, Qt.Key.Key_Return)
+        assert "\t" not in winE.editor.toPlainText()
+        winE.project.set_enter_indent(True)
+        winE._apply_tab_stops()
+        assert winE.editor._enter_indent is True
+
     print("smoke OK")
 
 

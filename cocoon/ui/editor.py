@@ -1,4 +1,5 @@
-"""Éditeur WYSIWYG central (QTextEdit) : conversion live --- → — (tiret cadratin), sons de machine à écrire, compteurs."""
+"""Éditeur WYSIWYG central (QTextEdit) : conversion live --- → — (tiret cadratin), sons de machine à écrire, compteurs,
+et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeyEvent, QTextCursor
@@ -10,15 +11,20 @@ EM_DASH = "—"
 
 
 class Editor(QTextEdit):
-    """QTextEdit enrichi pour l'écriture longue : raccourci typographique et retour sonore optionnel."""
+    """QTextEdit enrichi pour l'écriture longue : raccourci typographique, retour sonore optionnel, retrait tab à l'Entrée."""
 
     def __init__(self, parent=None):
-        """Configure l'éditeur en rich text accepté."""
+        """Configure l'éditeur en rich text accepté, avec retrait-tab à l'Entrée activé par défaut."""
         super().__init__(parent)
         self.setAcceptRichText(True)
+        self._enter_indent = True
+
+    def set_enter_indent(self, enabled: bool) -> None:
+        """Active/désactive l'insertion d'une tabulation en début de nouveau paragraphe à chaque Entrée."""
+        self._enter_indent = bool(enabled)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        """Gère la frappe : remplace --- par — (tiret cadratin) et joue éventuellement un son de machine à écrire."""
+        """Gère la frappe : remplace --- par — (tiret cadratin), insère une tab en début de paragraphe sur Entrée, joue un son éventuel."""
         if event.text() == "-":
             cursor = self.textCursor()
             pos = cursor.positionInBlock()
@@ -29,7 +35,12 @@ class Editor(QTextEdit):
                 self.setTextCursor(cursor)
                 self._play_key(event)
                 return
+        is_return = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
         super().keyPressEvent(event)
+        if is_return and self._enter_indent and self.isEnabled():
+            cursor = self.textCursor()
+            cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
+            cursor.insertText("\t")
         self._play_key(event)
 
     def _play_key(self, event: QKeyEvent) -> None:

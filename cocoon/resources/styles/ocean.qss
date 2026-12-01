@@ -43,3 +43,7 @@ HomePage QListWidget#recent_list::item { padding: 4px; border-radius: 6px; }
 HomePage QListWidget#recent_list::item:selected { background-color: #4fc3f7; }
 HomePage QLabel#recent_name { font-size: 12pt; font-weight: 600; }
 HomePage QLabel#recent_path_label { font-size: 9pt; color: #7d93a8; }
+
+HomePage QToolButton { color: #dce9f5; background: transparent; border: none; font-size: 12pt; padding: 2px 6px; }
+HomePage QToolButton:hover { background-color: #24486a; border-radius: 4px; }
+HomePage QToolButton:disabled { color: #7d93a8; }
