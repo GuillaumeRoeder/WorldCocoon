@@ -12,7 +12,9 @@ from PySide6.QtWidgets import (
 
 from . import storage
 from .editor import Editor
+from .exporters import export_docx, export_odt, export_pdf
 from .i18n import current_language, set_language, tr
+from .manuscript import build_manuscript
 from .project import Project
 from .side_panel import SidePanel
 from .tree_widget import ROLE_ID, ROLE_TYPE, ProjectTree
@@ -34,6 +36,7 @@ class MainWindow(QMainWindow):
         self.tree.itemClicked.connect(self._on_tree_clicked)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
+        self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.editor = Editor()
         self.editor.textChanged.connect(self._on_text_changed)
         self.side = SidePanel()
@@ -67,6 +70,10 @@ class MainWindow(QMainWindow):
         for lang, label in (("fr", "Français"), ("en", "English")):
             action = menu_lang.addAction(label)
             action.triggered.connect(lambda checked=False, value=lang: self.change_language(value))
+        menu_export = self.menuBar().addMenu(tr("menu_export"))
+        for kind, key in (("pdf", "export_pdf"), ("odt", "export_odt"), ("docx", "export_docx")):
+            action = menu_export.addAction(tr(key))
+            action.triggered.connect(lambda checked=False, k=kind: self.export_manuscript(k))
 
     def _retranslate(self):
         self.setWindowTitle(tr("app_title"))
@@ -249,6 +256,34 @@ class MainWindow(QMainWindow):
         if self.project is not None and self.current_wiki is not None:
             category_id, note_id = self.current_wiki
             self.project.set_wiki_note(category_id, note_id, self.side.wiki_edit.toPlainText())
+
+    def _on_tree_order_changed(self):
+        if self.project is None:
+            return
+        self.project.data["tree"] = self.tree.collect_nodes()
+        self.project.save()
+
+    def export_manuscript(self, kind):
+        if self.project is None:
+            return
+        self._save_current_document()
+        filters = {"pdf": "PDF (*.pdf)", "odt": "OpenDocument (*.odt)", "docx": "Word (*.docx)"}
+        default_name = self.project.data.get("name") or "manuscrit"
+        path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind])
+        if not path:
+            return
+        manuscript = build_manuscript(self.project)
+        try:
+            if kind == "pdf":
+                export_pdf(manuscript, path)
+            elif kind == "odt":
+                export_odt(manuscript, path)
+            else:
+                export_docx(manuscript, path)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("app_title"), str(exc))
+            return
+        QMessageBox.information(self, tr("app_title"), tr("export_done").format(path))
 
     def closeEvent(self, event):
         self._save_current_document()

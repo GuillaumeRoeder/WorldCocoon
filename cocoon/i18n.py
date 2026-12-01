@@ -25,6 +25,11 @@ STRINGS = {
         "note_title": "Titre de la note :",
         "choose_folder": "Choisir le dossier du projet",
         "project_exists": "Un projet existe déjà dans ce dossier.",
+        "menu_export": "&Exporter",
+        "export_pdf": "Exporter en PDF…",
+        "export_odt": "Exporter en ODT…",
+        "export_docx": "Exporter en DOCX…",
+        "export_done": "Export terminé : {}",
     },
     "en": {
         "app_title": "Cocoon",
@@ -50,6 +55,11 @@ STRINGS = {
         "note_title": "Note title:",
         "choose_folder": "Choose the project folder",
         "project_exists": "A project already exists in this folder.",
+        "menu_export": "&Export",
+        "export_pdf": "Export as PDF…",
+        "export_odt": "Export as ODT…",
+        "export_docx": "Export as DOCX…",
+        "export_done": "Export done: {}",
     },
 }
 

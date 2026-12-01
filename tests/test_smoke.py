@@ -1,6 +1,8 @@
 import os
 import sys
 import tempfile
+import zipfile
+import xml.dom.minidom
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -9,18 +11,24 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
+from cocoon import storage
+from cocoon.exporters import export_docx, export_odt, export_pdf
 from cocoon.main_window import MainWindow
+from cocoon.manuscript import build_manuscript
 from cocoon.project import Project
 
 EM_DASH = "\u2014"
 
 
 def run():
-    app = QApplication.instance() or QApplication(sys.argv)
+    QApplication.instance() or QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as root:
         project = Project.create(root, "Test", "fr")
         doc = project.add_document()
         project.rename(doc["id"], "Chapitre 1")
+        doc2 = project.add_document()
+        project.rename(doc2["id"], "Chapitre 2")
+        storage.write_document(root, doc2["id"], "<p>Bonjour <b>monde</b> <u>souligné</u></p>")
 
         win = MainWindow()
         win.show()
@@ -46,6 +54,45 @@ def run():
         reloaded2 = Project.open(root)
         found = reloaded2.get_wiki_note(category["id"], note["id"])
         assert found["content"] == "elfe"
+
+        manuscript = build_manuscript(reloaded2)
+        assert manuscript.blockCount() >= 4
+        assert manuscript.begin().blockFormat().headingLevel() == 1
+        assert manuscript.begin().text() == "Chapitre 1"
+
+        exports = os.path.join(root, "exports")
+        os.makedirs(exports, exist_ok=True)
+        pdf_path = os.path.join(exports, "manuscrit.pdf")
+        docx_path = os.path.join(exports, "manuscrit.docx")
+        odt_path = os.path.join(exports, "manuscrit.odt")
+        export_pdf(manuscript, pdf_path)
+        export_docx(manuscript, docx_path)
+        export_odt(manuscript, odt_path)
+
+        with open(pdf_path, "rb") as fh:
+            assert fh.read(5) == b"%PDF-"
+
+        import docx
+
+        docx_doc = docx.Document(docx_path)
+        texts = [p.text for p in docx_doc.paragraphs]
+        assert "Chapitre 1" in texts
+        assert any("monde" in t for t in texts)
+        bold_para = next(p for p in docx_doc.paragraphs if "monde" in p.text)
+        assert any(r.bold for r in bold_para.runs)
+        under_para = next(p for p in docx_doc.paragraphs if "souligné" in p.text)
+        assert any(r.underline for r in under_para.runs)
+
+        assert zipfile.is_zipfile(odt_path)
+        with zipfile.ZipFile(odt_path) as archive:
+            names = archive.namelist()
+            assert "mimetype" in names and "content.xml" in names and "styles.xml" in names
+            assert archive.read("mimetype").decode() == "application/vnd.oasis.opendocument.text"
+            content = archive.read("content.xml").decode("utf-8")
+        xml.dom.minidom.parseString(content)
+        assert "Bonjour" in content
+        assert 'fo:font-weight="bold"' in content
+        assert "Chapitre 1" in content
 
     print("smoke OK")
 
