@@ -564,10 +564,12 @@ def run() -> None:
         assert win._focus_mode
         assert not win.tree.isVisible() and not win.side.isVisible()
         assert not win.menuBar().isVisible()
+        assert win.format_bar.isHidden() and win.warmth_bar.isHidden()
         win.toggle_focus()
         assert not win._focus_mode
         assert win.tree.isVisible() and win.side.isVisible()
         assert win.menuBar().isVisible()
+        assert not win.format_bar.isHidden() and not win.warmth_bar.isHidden()
 
         dlg_stats = StatsDialog(win.project, win.current_doc_id, win.pending_docs)
         assert tr("stat_words") in dlg_stats.project_labels["words"].text()
@@ -586,19 +588,22 @@ def run() -> None:
         assert winE.open_project(root) is True
         assert winE.statusBar().isVisible()
         assert not winE.editor.isEnabled() and not winE.format_bar.isEnabled()
+        assert winE.format_bar.isHidden() and winE.warmth_bar.isHidden()
         assert not winE.warmth_slider.isEnabled() and not winE.side.notes_edit.isEnabled()
         assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
+        assert winE.side.wiki_format_bar.isHidden()
         assert winE.tree.isEnabled()
         winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
-        assert winE.editor.isEnabled() and winE.format_bar.isEnabled()
-        assert winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
-        assert not winE.side.wiki_edit.isEnabled()
+        assert winE.editor.isEnabled() and winE.format_bar.isEnabled() and not winE.format_bar.isHidden()
+        assert not winE.warmth_bar.isHidden() and winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
+        assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
         winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
         assert winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isEnabled()
+        assert not winE.side.wiki_format_bar.isHidden()
         winE.project.move_wikinode_to_trash(winE.current_wiki)
         winE.current_wiki = None
         winE._sync_editors_enabled()
-        assert not winE.side.wiki_edit.isEnabled()
+        assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
 
         with tempfile.TemporaryDirectory() as rootE:
             pE = Project.create(rootE, "Vide", "fr")

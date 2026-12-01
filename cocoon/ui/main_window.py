@@ -606,15 +606,23 @@ class MainWindow(QMainWindow):
         )
 
     def _sync_editors_enabled(self) -> None:
-        """Grise (ou réactive) les outils d'écriture selon qu'un node / un wikinode est ouvert ; les arbres restent toujours actifs."""
+        """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
+
+        Sans node ouvert : éditeur et notes grisés, barre de formatage (formatage + police) et slider de chaleur **masqués** ;
+        idem côté wiki (éditeur grisé, barre de formatage masquée). Les arbres restent toujours actifs.
+        En mode sans distraction, les barres sont masquées même avec un node ouvert.
+        """
         enabled = self._editing_enabled()
         self.editor.setEnabled(enabled)
         self.format_bar.setEnabled(enabled)
+        self.format_bar.setVisible(enabled and not self._focus_mode)
         self.warmth_slider.setEnabled(enabled)
+        self.warmth_bar.setVisible(enabled and not self._focus_mode)
         self.side.notes_edit.setEnabled(enabled)
         wiki_enabled = self._wiki_editing_enabled()
         self.side.wiki_edit.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setEnabled(wiki_enabled)
+        self.side.wiki_format_bar.setVisible(wiki_enabled and not self._focus_mode)
 
     def _sync_statusbar(self) -> None:
         """Affiche la barre de statut (compteurs, mode de sauvegarde, bouton Backup) uniquement avec un projet ouvert, hors mode sans distraction."""
@@ -706,8 +714,7 @@ class MainWindow(QMainWindow):
         self._sync_statusbar()
         self.tree.hide()
         self.side.hide()
-        self.format_bar.hide()
-        self.warmth_bar.hide()
+        self._sync_editors_enabled()
         self.showFullScreen()
         self.action_focus.setChecked(True)
 
@@ -721,8 +728,7 @@ class MainWindow(QMainWindow):
         self._sync_statusbar()
         self.tree.show()
         self.side.show()
-        self.format_bar.show()
-        self.warmth_bar.show()
+        self._sync_editors_enabled()
         if self._focus_sizes:
             self.splitter.setSizes(self._focus_sizes)
         self.action_focus.setChecked(False)
