@@ -1,0 +1,2 @@
+# Dépendances de BUILD uniquement (packaging PyInstaller) — PAS nécessaires pour run.sh/run.bat
+pyinstaller>=6.0
