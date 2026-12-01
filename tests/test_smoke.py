@@ -748,6 +748,25 @@ def run() -> None:
         sp.toggle_wiki_tree()
         assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
 
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        assert winE.current_doc_id is not None and not winE.format_bar.isHidden()
+        winE._reload_tree()
+        assert winE.current_doc_id is not None
+        winE.tree.clearSelection()
+        winE._on_tree_selection_changed()
+        assert winE.current_doc_id is None
+        assert winE.format_bar.isHidden() and not winE.editor.isEnabled()
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        assert winE.current_doc_id is not None and not winE.format_bar.isHidden()
+
+        wnew = winE.project.add_wikinode(title="Wikinode test")
+        winE._reload_wiki()
+        winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
+        assert winE.current_wiki == wnew["id"] and not winE.side.wiki_format_bar.isHidden()
+        winE.side.wiki_tree.clearSelection()
+        winE._on_wiki_selection_changed()
+        assert winE.current_wiki is None and winE.side.wiki_format_bar.isHidden()
+
     print("smoke OK")
 
 

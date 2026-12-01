@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.tree = ProjectTree()
         self.tree.itemClicked.connect(self._on_tree_clicked)
+        self.tree.itemSelectionChanged.connect(self._on_tree_selection_changed)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
@@ -90,6 +91,7 @@ class MainWindow(QMainWindow):
         self.editor.textChanged.connect(self._on_text_changed)
         self.side = SidePanel()
         self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
+        self.side.wiki_tree.itemSelectionChanged.connect(self._on_wiki_selection_changed)
         self.side.wiki_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.side.wiki_tree.customContextMenuRequested.connect(self._on_wiki_context_menu)
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
@@ -512,15 +514,19 @@ class MainWindow(QMainWindow):
 
         for index in range(self.tree.topLevelItemCount()):
             _collect(self.tree.topLevelItem(index))
-        self.tree.clear()
-        if self.project is not None:
-            stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
-            self.tree.build_with_trash(
-                self.project.data["tree"],
-                self.project.data.get("trash", []),
-                tr("trash"),
-                stickers,
-            )
+        self._reloading_tree = True
+        try:
+            self.tree.clear()
+            if self.project is not None:
+                stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
+                self.tree.build_with_trash(
+                    self.project.data["tree"],
+                    self.project.data.get("trash", []),
+                    tr("trash"),
+                    stickers,
+                )
+        finally:
+            self._reloading_tree = False
 
         def _apply(item: QTreeWidgetItem) -> None:
             if item.data(0, ROLE_ID) in expanded:
@@ -541,14 +547,18 @@ class MainWindow(QMainWindow):
 
     def _reload_wiki(self, reveal_id: str | None = None) -> None:
         """Reconstruit l'arbre des wikinodes (avec corbeille wiki) et révèle reveal_id si fourni."""
-        self.side.wiki_tree.clear()
-        if self.project is None:
-            return
-        self.side.wiki_tree.build_with_trash(
-            self.project.data["wiki"],
-            self.project.data.get("wiki_trash", []),
-            tr("trash"),
-        )
+        self._reloading_wiki = True
+        try:
+            self.side.wiki_tree.clear()
+            if self.project is None:
+                return
+            self.side.wiki_tree.build_with_trash(
+                self.project.data["wiki"],
+                self.project.data.get("wiki_trash", []),
+                tr("trash"),
+            )
+        finally:
+            self._reloading_wiki = False
         if reveal_id is not None:
             item = self.side.wiki_tree.find_item(reveal_id)
             if item is not None:
@@ -556,6 +566,40 @@ class MainWindow(QMainWindow):
                 while parent is not None:
                     parent.setExpanded(True)
                     parent = parent.parent()
+
+    def _on_tree_selection_changed(self) -> None:
+        """Clic dans la zone vide de l'arbre (désélection) : ferme le document courant → barre de formatage masquée.
+
+        Ignoré pendant un rechargement d'arbre, et si la sélection ne contient que la corbeille.
+        """
+        if getattr(self, "_reloading_tree", False) or self.project is None:
+            return
+        selected = self.tree.selectedItems()
+        if selected:
+            return
+        if self.current_doc_id is not None:
+            self._save_current_document()
+            self.current_doc_id = None
+            self.editor.blockSignals(True)
+            self.editor.clear()
+            self.editor.blockSignals(False)
+            self.side.notes_edit.blockSignals(True)
+            self.side.notes_edit.clear()
+            self.side.notes_edit.blockSignals(False)
+            self._update_status()
+
+    def _on_wiki_selection_changed(self) -> None:
+        """Clic dans la zone vide de l'arbre wiki (désélection) : ferme le wikinode courant → barre wiki masquée."""
+        if getattr(self, "_reloading_wiki", False) or self.project is None:
+            return
+        if self.side.wiki_tree.selectedItems():
+            return
+        if self.current_wiki is not None:
+            self.current_wiki = None
+            self.side.wiki_edit.blockSignals(True)
+            self.side.wiki_edit.clear()
+            self.side.wiki_edit.blockSignals(False)
+            self._sync_editors_enabled()
 
     def _on_tree_clicked(self, item: QTreeWidgetItem, column: int) -> None:
         """Ouvre le node cliqué dans l'éditeur (sauvegarde le document précédent d'abord) ; corbeille ignorée."""
