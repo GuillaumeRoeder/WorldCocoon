@@ -78,6 +78,14 @@ def delete_backup(root, bid):
     _write_index(root, entries)
 
 
+def create_project_from_backup(root, bid, dest):
+    source = backups_dir(root) / bid
+    if not (source / "project.json").exists():
+        return None
+    shutil.copytree(source, dest, dirs_exist_ok=True)
+    return dest
+
+
 def restore_backup(root, bid):
     source = backups_dir(root) / bid
     if not (source / "project.json").exists():

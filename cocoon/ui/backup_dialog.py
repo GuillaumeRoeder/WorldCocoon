@@ -1,21 +1,24 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QDialog,
+    QFileDialog,
     QHBoxLayout,
     QInputDialog,
     QListWidget,
     QListWidgetItem,
     QMenu,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
 )
 
-from ..core import backup
+from ..core import backup, storage
 from ..core.i18n import tr
 
 
 class BackupDialog(QDialog):
     openRequested = Signal(str)
+    createProjectFromBackupRequested = Signal(str)
 
     def __init__(self, root, parent=None):
         super().__init__(parent)
@@ -31,10 +34,13 @@ class BackupDialog(QDialog):
         self.btn_open.clicked.connect(self._on_open)
         self.btn_new = QPushButton(tr("new_backup"))
         self.btn_new.clicked.connect(self._on_new)
+        self.btn_new_project = QPushButton(tr("new_project_from_backup"))
+        self.btn_new_project.clicked.connect(self._on_new_project_from_backup)
         self.btn_close = QPushButton(tr("close"))
         self.btn_close.clicked.connect(self.accept)
         buttons.addWidget(self.btn_open)
         buttons.addWidget(self.btn_new)
+        buttons.addWidget(self.btn_new_project)
         buttons.addWidget(self.btn_close)
         layout.addLayout(buttons)
         self.refresh()
@@ -64,6 +70,21 @@ class BackupDialog(QDialog):
         if ok:
             backup.create_backup(self.root, label.strip())
             self.refresh()
+
+    def _on_new_project_from_backup(self):
+        bid = self._current_id()
+        if not bid:
+            return
+        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
+        if not folder:
+            return
+        if storage.project_file(folder).exists():
+            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+            return
+        dest = backup.create_project_from_backup(self.root, bid, folder)
+        if dest:
+            self.createProjectFromBackupRequested.emit(dest)
+            self.accept()
 
     def _on_context_menu(self, pos):
         item = self.list.itemAt(pos)

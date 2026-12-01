@@ -1,5 +1,5 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QVBoxLayout, QWidget
 
 from ..core.backup import list_backups
 from ..core.i18n import tr
@@ -14,6 +14,7 @@ class HomePage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.selected_recent_path = None
         layout = QVBoxLayout(self)
         self.title_label = QLabel()
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -24,10 +25,17 @@ class HomePage(QWidget):
         self.btn_open = QPushButton()
         self.btn_open.clicked.connect(self.openProjectRequested)
         layout.addWidget(self.btn_open)
+        recent_row = QHBoxLayout()
         self.recent_label = QLabel()
-        layout.addWidget(self.recent_label)
+        recent_row.addWidget(self.recent_label)
+        self.btn_backups = QPushButton()
+        self.btn_backups.setEnabled(False)
+        self.btn_backups.clicked.connect(self._on_backups_button)
+        recent_row.addWidget(self.btn_backups)
+        layout.addLayout(recent_row)
         self.recent_list = QListWidget()
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
+        self.recent_list.currentItemChanged.connect(self._on_recent_selected)
         layout.addWidget(self.recent_list)
         self.backup_label = QLabel()
         layout.addWidget(self.backup_label)
@@ -42,6 +50,7 @@ class HomePage(QWidget):
         self.btn_new.setText(tr("new_project"))
         self.btn_open.setText(tr("open_project"))
         self.recent_label.setText(tr("recent_projects"))
+        self.btn_backups.setText(tr("backups_of_project"))
         self.backup_label.setText(tr("backups_section"))
         self.refresh()
 
@@ -62,6 +71,27 @@ class HomePage(QWidget):
                 backup_item = QListWidgetItem(label)
                 backup_item.setData(Qt.ItemDataRole.UserRole, (recent["path"], entry["id"]))
                 self.backup_list.addItem(backup_item)
+
+    def _on_recent_selected(self, current, previous):
+        data = current.data(Qt.ItemDataRole.UserRole) if current is not None else None
+        self.selected_recent_path = data if isinstance(data, str) else None
+        self.btn_backups.setEnabled(self.selected_recent_path is not None)
+
+    def _on_backups_button(self):
+        if not self.selected_recent_path:
+            return
+        menu = QMenu(self)
+        entries = list_backups(self.selected_recent_path)
+        if not entries:
+            action = menu.addAction(tr("no_backups"))
+            action.setEnabled(False)
+        for entry in entries:
+            label = f"{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
+            action = menu.addAction(label)
+            action.triggered.connect(
+                lambda checked=False, e=entry: self.openBackupRequested.emit(self.selected_recent_path, e["id"])
+            )
+        menu.exec(self.btn_backups.mapToGlobal(QPoint(0, self.btn_backups.height())))
 
     def _on_recent_clicked(self, item):
         path = item.data(Qt.ItemDataRole.UserRole)

@@ -13,7 +13,7 @@ from unittest.mock import patch
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QInputDialog
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from cocoon.core import storage
 from cocoon.core.exporters import export_docx, export_odt, export_pdf
@@ -191,6 +191,52 @@ def run():
         assert not win5.dirty
         win5._set_save_mode("auto")
         assert Project.open(root).get_save_mode() == "auto"
+
+        e2 = backup_mod.create_backup(root, "snap2")
+
+        win6 = MainWindow()
+        win6.show()
+        item = win6.home.recent_list.item(0)
+        assert item is not None
+        win6.home.recent_list.itemClicked.emit(item)
+        assert win6.project is None
+        win6.home.recent_list.setCurrentItem(item)
+        assert win6.home.btn_backups.isEnabled()
+        win6.home.recent_list.itemActivated.emit(item)
+        assert win6.project is not None
+        win6.close_project()
+        assert win6.home.btn_backups is not None
+
+        dest = tempfile.mkdtemp()
+        assert backup_mod.create_project_from_backup(root, e2["id"], dest) == dest
+        assert storage.project_file(dest).exists()
+        assert Project.open(dest) is not None
+        shutil.rmtree(dest, ignore_errors=True)
+        backup_mod.delete_backup(root, e2["id"])
+
+        win7 = MainWindow()
+        win7.show()
+        assert win7.open_project(root, from_backup=True) is True
+        assert win7.from_backup
+        win7._on_tree_clicked(win7.tree.topLevelItem(0), 0)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            QTest.keyClicks(win7.editor, "XYZ")
+        assert "XYZ" not in storage.read_document(root, win7.current_doc_id)
+        assert win7.backup_save_refused
+        win7.save_all()
+        assert "XYZ" not in storage.read_document(root, win7.current_doc_id)
+
+        win8 = MainWindow()
+        win8.show()
+        assert win8.open_project(root, from_backup=True) is True
+        win8._on_tree_clicked(win8.tree.topLevelItem(0), 0)
+        with patch.object(
+            QMessageBox,
+            "question",
+            side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes],
+        ):
+            QTest.keyClicks(win8.editor, "ABC")
+        assert "ABC" in storage.read_document(root, win8.current_doc_id)
 
     print("smoke OK")
 

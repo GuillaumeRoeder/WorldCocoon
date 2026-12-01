@@ -36,6 +36,9 @@ class MainWindow(QMainWindow):
         self.current_wiki = None
         self.pending_docs = {}
         self.dirty = False
+        self.from_backup = False
+        self.backup_save_warned = False
+        self.backup_save_refused = False
         self._build_ui()
         self._retranslate()
         self.resize(1200, 800)
@@ -173,6 +176,8 @@ class MainWindow(QMainWindow):
     def save_all(self):
         if self.project is None:
             return
+        if not self._confirm_first_save():
+            return
         self._flush_pending_docs()
         self.project.save()
         self.dirty = False
@@ -186,12 +191,40 @@ class MainWindow(QMainWindow):
     def _save_current_document(self):
         if self.project is None or self.current_doc_id is None:
             return
+        if not self._confirm_first_save():
+            return
         html = self.editor.toHtml()
         if self._save_mode() == "auto":
             self.project.save_document(self.current_doc_id, html)
         else:
             self.pending_docs[self.current_doc_id] = html
             self._mark_dirty()
+
+    def _confirm_first_save(self):
+        if not self.from_backup or self.backup_save_warned:
+            return True
+        if self.backup_save_refused:
+            return False
+        answer = QMessageBox.question(
+            self,
+            tr("app_title"),
+            tr("backup_save_warn"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            self.backup_save_refused = True
+            return False
+        answer = QMessageBox.question(
+            self,
+            tr("app_title"),
+            tr("backup_save_sure"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            self.backup_save_refused = True
+            return False
+        self.backup_save_warned = True
+        return True
 
     def _mark_dirty(self):
         self.dirty = True
@@ -220,6 +253,9 @@ class MainWindow(QMainWindow):
         self.current_wiki = None
         self.pending_docs.clear()
         self.dirty = False
+        self.from_backup = False
+        self.backup_save_warned = False
+        self.backup_save_refused = False
         add_recent(folder, name.strip())
         self._reload_tree()
         self._reload_wiki()
@@ -232,12 +268,15 @@ class MainWindow(QMainWindow):
         if folder:
             self.open_project(folder)
 
-    def open_project(self, folder):
+    def open_project(self, folder, from_backup=False):
         project = Project.open(folder)
         if project is None:
             QMessageBox.warning(self, tr("app_title"), tr("not_a_project"))
             return False
         self.project = project
+        self.from_backup = from_backup
+        self.backup_save_warned = False
+        self.backup_save_refused = False
         self.project.autosave = project.get_save_mode() == "auto"
         self._sync_mode_radios()
         self.current_doc_id = None
@@ -552,12 +591,12 @@ class MainWindow(QMainWindow):
         if dest is None:
             return
         QMessageBox.information(self, tr("app_title"), tr("restored").format(dest))
-        self.open_project(dest)
+        self.open_project(dest, from_backup=True)
 
     def _open_backup_from_home(self, root, bid):
         dest = backup.restore_backup(root, bid)
         if dest is not None:
-            self.open_project(dest)
+            self.open_project(dest, from_backup=True)
 
     def _manage_backups(self):
         if not self._ensure_project():
@@ -565,6 +604,7 @@ class MainWindow(QMainWindow):
         self.save_all()
         dialog = BackupDialog(self.project.root, self)
         dialog.openRequested.connect(self._open_backup)
+        dialog.createProjectFromBackupRequested.connect(lambda dest: self.open_project(dest, from_backup=True))
         dialog.exec()
         self._reload_backup_menu()
 

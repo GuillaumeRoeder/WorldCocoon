@@ -23,6 +23,9 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Barre de statut : radios « dynamique / contrôlée » ; en mode « contrôlée », taper du texte n'écrit rien sur disque (indicateur « non sauvegardé »), puis Fichier → Sauvegarder (Ctrl+S) écrit tout ; le mode est mémorisé dans le projet (`project.json`) : fermer/rouvrir conserve le mode, et un nouveau projet démarre en « dynamique »
 - [ ] Bouton « Backup » (barre de statut) : fige le projet dans `backups/` ; Fichier → « Ouvrir un backup » liste les backups ; « Gérer les backups… » ouvre le gestionnaire (clic droit = écraser / supprimer un backup)
 - [ ] Page d'accueil, section « Backups disponibles » : **double-clic** sur un backup l'ouvre en copie de travail (`<projet>-restauration-…`) ; sauvegarder depuis cette copie ne touche pas le backup
+- [ ] Page d'accueil : sélectionner un projet récent → le bouton « Backups du projet ▸ » s'active → clic → menu contextuel des backups de ce projet → choisir un backup = restauration directe
+- [ ] Projet ouvert depuis un backup, puis première sauvegarde (dynamique ou Ctrl+S) → double popup (« écraser l'état du backup ? » puis « Tu es sûr ? ») ; Non = rien n'est écrit (et plus de popup) ; Oui/Oui = écrit
+- [ ] « Gérer les backups… » → « Nouveau projet depuis ce backup… » → dossier vide → nouveau projet ouvert avec le contenu du backup comme état initial
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, supprimer
