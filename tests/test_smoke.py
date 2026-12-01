@@ -11,8 +11,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from unittest.mock import patch
 
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMessageBox, QToolButton
 
 from cocoon.core import storage
 from cocoon.core.exporters import export_docx, export_odt, export_pdf
@@ -193,6 +194,20 @@ def run():
         assert win3.project is None
         assert win3.stack.currentWidget() is win3.home
 
+        winH = MainWindow()
+        winH.show()
+        assert winH.menuBar().cornerWidget(Qt.Corner.TopLeftCorner) is winH.btn_home
+        row_widget = None
+        for i in range(winH.home.recent_list.count()):
+            it = winH.home.recent_list.item(i)
+            w = winH.home.recent_list.itemWidget(it)
+            if w is not None and w.property("recent_path") == root:
+                row_widget = w
+        assert row_widget is not None
+        btn_backups = row_widget.findChild(QToolButton)
+        assert btn_backups is not None and not btn_backups.isEnabled()
+        assert any(lbl.text() == tr("backups") for lbl in row_widget.findChildren(QLabel))
+
         win6 = MainWindow()
         win6.show()
         item = win6.home.recent_list.item(0)
@@ -286,7 +301,57 @@ def run():
         win5._set_save_mode("auto")
         assert Project.open(root).get_save_mode() == "auto"
 
+        winG = MainWindow()
+        winG.show()
+        assert winG.open_project(root) is True
+        winG._set_save_mode("manual")
+        winG._on_tree_clicked(winG.tree.topLevelItem(0), 0)
+        gid = winG.current_doc_id
+        QTest.keyClicks(winG.editor, "ZZZ")
+        assert winG.dirty
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel):
+            winG._go_home()
+        assert winG.project is not None
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard):
+            winG._go_home()
+        assert winG.project is None
+        assert winG.stack.currentWidget() is winG.home
+        assert "ZZZ" not in storage.read_document(root, gid)
+        QSettings("WorldCocoon", "Cocoon").setValue("save_mode", "auto")
+        Project.open(root).set_save_mode("auto")
+
+        eb = backup_mod.create_backup(root, "gohome")
+        winGB = MainWindow()
+        winGB.show()
+        assert winGB.open_project(root, from_backup=True, backup_id=eb["id"]) is True
+        with patch.object(
+            QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes]
+        ) as q_yes:
+            winGB._go_home()
+        assert q_yes.call_count == 2
+        assert winGB.project is None
+        winGB2 = MainWindow()
+        winGB2.show()
+        assert winGB2.open_project(root, from_backup=True, backup_id=eb["id"]) is True
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as q_no:
+            winGB2._go_home()
+        assert q_no.call_count == 1
+        assert winGB2.project is not None
+        winGB2._go_home()
+        assert winGB2.project is None
+        backup_mod.delete_backup(root, eb["id"])
+
         e2 = backup_mod.create_backup(root, "snap2")
+
+        winH2 = MainWindow()
+        winH2.show()
+        row2 = None
+        for i in range(winH2.home.recent_list.count()):
+            it = winH2.home.recent_list.item(i)
+            w = winH2.home.recent_list.itemWidget(it)
+            if w is not None and w.property("recent_path") == root:
+                row2 = w
+        assert row2 is not None and row2.findChild(QToolButton).isEnabled()
 
         win6 = MainWindow()
         win6.show()

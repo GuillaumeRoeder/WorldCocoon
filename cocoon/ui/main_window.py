@@ -1,6 +1,6 @@
 import copy
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QSplitter,
     QStackedWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -26,6 +27,7 @@ from ..core.recents import add_recent
 from .backup_dialog import BackupDialog
 from .editor import Editor
 from .home_page import HomePage
+from .icons import castle_icon
 from .side_panel import SidePanel
 from .sticker_dialog import StickerDialog
 from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
@@ -43,6 +45,7 @@ class MainWindow(QMainWindow):
         self.backup_save_warned = False
         self.backup_save_refused = False
         self._build_ui()
+        self.setWindowIcon(castle_icon(32))
         self._retranslate()
         self.resize(1200, 800)
 
@@ -106,18 +109,22 @@ class MainWindow(QMainWindow):
         self.btn_backup = QPushButton()
         self.btn_backup.clicked.connect(self._do_backup)
         self.statusBar().addPermanentWidget(self.btn_backup)
+        self.btn_home = QToolButton()
+        self.btn_home.setAutoRaise(True)
+        self.btn_home.setIcon(castle_icon(22))
+        self.btn_home.setIconSize(QSize(22, 22))
+        self.btn_home.clicked.connect(self._go_home)
         self._sync_mode_radios()
         self._update_status()
 
     def _build_menus(self):
         self.menuBar().clear()
+        self.menuBar().setCornerWidget(self.btn_home, Qt.Corner.TopLeftCorner)
         menu_file = self.menuBar().addMenu(tr("menu_file"))
         action_new = menu_file.addAction(tr("new_project"))
         action_new.triggered.connect(self.new_project)
         action_open = menu_file.addAction(tr("open_project"))
         action_open.triggered.connect(self.open_project_dialog)
-        action_close = menu_file.addAction(tr("close_project"))
-        action_close.triggered.connect(self.close_project)
         menu_file.addSeparator()
         action_save = menu_file.addAction(tr("save"))
         action_save.setShortcut("Ctrl+S")
@@ -155,6 +162,7 @@ class MainWindow(QMainWindow):
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
         self.btn_backup.setText(tr("backup"))
+        self.btn_home.setToolTip(tr("home_button"))
         self._build_menus()
         self._update_status()
 
@@ -339,6 +347,32 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentWidget(self.home)
         self.setWindowTitle(tr("app_title"))
         self._update_status()
+
+    def _go_home(self):
+        if self.project is None:
+            self.stack.setCurrentWidget(self.home)
+            return
+        if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
+            if not self._confirm_first_save():
+                return
+            self.save_all()
+        elif self.dirty or self.pending_docs:
+            answer = QMessageBox.question(
+                self,
+                tr("app_title"),
+                tr("save_changes_q"),
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                return
+            if answer == QMessageBox.StandardButton.Save:
+                self.save_all()
+            else:
+                self.pending_docs.clear()
+                self.dirty = False
+        self.close_project()
 
     def _find_item(self, item_id):
         return self.tree.find_item(item_id)
