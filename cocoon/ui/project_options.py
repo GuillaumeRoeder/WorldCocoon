@@ -1,7 +1,8 @@
 """Boîte de dialogue « Options du projet » : renommer le projet + régler la tabulation par défaut (retrait manuscrit, en cm)."""
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLineEdit, QSpinBox, QVBoxLayout
 
+from ..core import prefs
 from ..core.fonts import MANUSCRIPT_FONTS
 from ..core.i18n import tr
 from ..core.project import Project
@@ -34,6 +35,10 @@ class ProjectOptionsDialog(QDialog):
             self.font_box.insertItem(0, current_font)
         self.font_box.setCurrentText(current_font)
         form.addRow(tr("font_label"), self.font_box)
+        self.ac_spin = QSpinBox()
+        self.ac_spin.setRange(1, 5)
+        self.ac_spin.setValue(prefs.ac_min_chars())
+        form.addRow(tr("ac_min_chars_label"), self.ac_spin)
         layout.addLayout(form)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self.accept)
@@ -47,6 +52,7 @@ class ProjectOptionsDialog(QDialog):
         self.project.set_tab_stop_cm(self.tab_spin.value())
         self.project.set_enter_indent(self.enter_check.isChecked())
         self.project.set_default_font(self.font_box.currentText())
+        prefs.set_ac_min_chars(self.ac_spin.value())
         return name
 
     def accept(self) -> None:

@@ -26,17 +26,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import backup, stats, storage
+from ..core import backup, prefs, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
-from ..core.manuscript import build_manuscript
+from ..core.manuscript import build_manuscript, iter_nodes
+from ..core.stats import html_to_text
 from ..core.project import DEFAULT_TAB_STOP_CM, Project
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
-from ..core.spell import SpellChecker
+from ..core.spell import SpellChecker, split_words
 from ..core import spell as spell_core
 from ..core.transfer import ARCHIVE_SUFFIX, export_project, import_project
+from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
 from .editor import Editor
 from .format_bar import FormatBar
@@ -67,6 +69,7 @@ class MainWindow(QMainWindow):
         self.backup_save_refused = False
         self._focus_mode = False
         self._focus_sizes: list | None = None
+        self._ac_words_cache: list | None = None
         self._build_ui()
         apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
@@ -107,6 +110,12 @@ class MainWindow(QMainWindow):
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
         self.side.notes_edit.textChanged.connect(self._on_notes_changed)
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
+        self.side.wordAddRequested.connect(self._on_word_add)
+        self.side.wordRemoveRequested.connect(self._on_word_remove)
+        self.autocompleter = WordAutocompleter(
+            self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
+        )
+        self.editor.set_autocompleter(self.autocompleter)
         self.editor_container = QWidget()
         editor_layout = QVBoxLayout(self.editor_container)
         editor_layout.setContentsMargins(0, 0, 0, 0)
@@ -222,6 +231,10 @@ class MainWindow(QMainWindow):
             self._theme_group.addAction(action)
             self._theme_actions[name] = action
         menu_view.addSeparator()
+        self.action_autocomplete = menu_view.addAction(tr("autocomplete_enable"))
+        self.action_autocomplete.setCheckable(True)
+        self.action_autocomplete.setChecked(prefs.ac_enabled())
+        self.action_autocomplete.triggered.connect(lambda checked: prefs.set_ac_enabled(checked))
         self.action_spell = menu_view.addAction(tr("spell_enable"))
         self.action_spell.setCheckable(True)
         self.action_spell.setChecked(spell_core.spell_enabled())
@@ -254,6 +267,7 @@ class MainWindow(QMainWindow):
         self.home.retranslate()
         self.side.setTabText(0, tr("tab_notes"))
         self.side.setTabText(1, tr("tab_wiki"))
+        self.side.setTabText(2, tr("tab_words"))
         self.mode_label.setText(tr("save_mode"))
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
@@ -266,6 +280,7 @@ class MainWindow(QMainWindow):
         self.action_focus.setChecked(self._focus_mode)
         self.action_sounds.setChecked(sounds_enabled())
         self.action_spell.setChecked(spell_core.spell_enabled())
+        self.action_autocomplete.setChecked(prefs.ac_enabled())
         current_spell_lang = self.project.get_spell_lang() if self.project is not None else "fr"
         for lang, action in self._spell_lang_actions.items():
             action.setChecked(lang == current_spell_lang)
@@ -401,6 +416,7 @@ class MainWindow(QMainWindow):
         add_recent(folder, name.strip())
         self._exit_focus()
         self._refresh_spell_checker()
+        self._refresh_glossary()
         self._reload_tree(reveal_id=default_node["id"] if default_node else None)
         self._reload_wiki()
         self._reload_backup_menu()
@@ -470,6 +486,7 @@ class MainWindow(QMainWindow):
         add_recent(folder, project.data.get("name", ""))
         self._exit_focus()
         self._refresh_spell_checker()
+        self._refresh_glossary()
         self._reload_tree()
         self._reload_wiki()
         self._reload_backup_menu()
@@ -501,6 +518,7 @@ class MainWindow(QMainWindow):
         self._reload_wiki()
         self.home.refresh()
         self._refresh_spell_checker()
+        self._refresh_glossary()
         self._load_warmth()
         self._apply_tab_stops()
         self._apply_default_font()
@@ -660,9 +678,44 @@ class MainWindow(QMainWindow):
         self._update_status()
 
     def _on_text_changed(self) -> None:
-        """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
+        """À chaque frappe dans l'éditeur : sauvegarde le document courant, invalide le cache de complétion, met à jour la barre de statut."""
         self._save_current_document()
+        self._ac_words_cache = None
         self._update_status()
+
+    def _autocomplete_words(self) -> list:
+        """Mots proposés à la complétion : glossaire « Mots » du projet (prioritaires) + mots du manuscrit (fréquence ≥ 2, longueur ≥ 3), triés par fréquence desc puis alpha. Mis en cache, invalidé à chaque frappe."""
+        if self.project is None:
+            return []
+        if self._ac_words_cache is None:
+            counts = {}
+            for node in iter_nodes(self.project.data["tree"]):
+                html = self.pending_docs.get(node["id"])
+                if html is None:
+                    html = self.project.load_document(node["id"])
+                for word, _start, _length in split_words(html_to_text(html)):
+                    if len(word) >= 3:
+                        counts[word.lower()] = counts.get(word.lower(), 0) + 1
+            for word in self.project.get_glossary():
+                counts[word.lower()] = counts.get(word.lower(), 0) + 100
+            self._ac_words_cache = sorted(counts, key=lambda w: (-counts[w], w))
+        return self._ac_words_cache
+
+    def _refresh_glossary(self) -> None:
+        """Recharge l'onglet Mots depuis le glossaire du projet et invalide le cache de complétion."""
+        self._ac_words_cache = None
+        self.side.refresh_glossary(self.project.get_glossary() if self.project is not None else [])
+
+    def _on_word_add(self, word: str) -> None:
+        """Ajoute un mot au glossaire du projet (onglet Mots) et rafraîchit la liste + la complétion."""
+        if self.project is not None and self.project.add_glossary_word(word):
+            self._refresh_glossary()
+
+    def _on_word_remove(self, word: str) -> None:
+        """Retire un mot du glossaire du projet (clic droit dans l'onglet Mots)."""
+        if self.project is not None:
+            self.project.remove_glossary_word(word)
+            self._refresh_glossary()
 
     def _on_notes_changed(self) -> None:
         """Enregistre la note (HTML) du node courant à chaque modification."""
