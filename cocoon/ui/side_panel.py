@@ -1,13 +1,5 @@
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QPushButton,
-    QSplitter,
-    QTabWidget,
-    QTextEdit,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtWidgets import QSplitter, QTabWidget, QTextEdit, QVBoxLayout, QWidget
 
 from ..core.i18n import tr
 from .tree_widget import WikiTree
@@ -21,12 +13,7 @@ class SidePanel(QTabWidget):
 
         wiki_widget = QWidget()
         layout = QVBoxLayout(wiki_widget)
-        toolbar = QHBoxLayout()
-        self.btn_delete_wiki = QPushButton(tr("delete"))
-        toolbar.addWidget(self.btn_delete_wiki)
-        toolbar.addStretch(1)
-        layout.addLayout(toolbar)
-
+        layout.setContentsMargins(0, 0, 0, 0)
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.wiki_tree = WikiTree()
         self.wiki_edit = QTextEdit()

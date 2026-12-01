@@ -88,11 +88,7 @@ def run():
         win._on_tree_clicked(trash_item.child(0), 0)
         assert win.current_doc_id == n1["id"]
         tmp2 = win.project.add_node(title="Temp2")
-        win._reload_tree()
-        item_tmp2 = win._find_item(tmp2["id"])
-        win.tree.clearSelection()
-        item_tmp2.setSelected(True)
-        win._delete_selected_nodes()
+        win.project.move_to_trash(tmp2["id"])
         assert win.project.find(tmp2["id"]) is None
         assert len(win.project.data["trash"]) == 2
         win.project.empty_trash()
@@ -107,16 +103,24 @@ def run():
         assert wtrash.data(0, ROLE_TYPE) == "trash"
         assert wtrash.childCount() == 1
         w3 = win.project.add_wikinode(title="Supp")
-        win._reload_wiki()
-        it3 = win.side.wiki_tree.find_item(w3["id"])
-        win.side.wiki_tree.clearSelection()
-        it3.setSelected(True)
-        win._delete_selected_wikinodes()
+        win.project.move_wikinode_to_trash(w3["id"])
         assert win.project.get_wikinode(w3["id"]) is None
         assert len(win.project.data["wiki_trash"]) == 2
         win.project.empty_wiki_trash()
         win._reload_wiki()
         assert win.side.wiki_tree.topLevelItemCount() == 1
+
+        nodes_before = len(list(iter_nodes(win.project.data["tree"])))
+        wiki_before = (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"]))
+        for bad in ("", "   ", "\t\n "):
+            with patch.object(QInputDialog, "getText", return_value=(bad, True)):
+                win._ask_add_node(None)
+                win._ask_add_wikinode(None)
+        with patch.object(QInputDialog, "getText", return_value=("Annulé", False)):
+            win._ask_add_node(None)
+            win._ask_add_wikinode(None)
+        assert len(list(iter_nodes(win.project.data["tree"]))) == nodes_before
+        assert (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"])) == wiki_before
 
         with tempfile.TemporaryDirectory() as rootN:
             winN = MainWindow()

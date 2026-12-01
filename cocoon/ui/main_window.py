@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedWidget,
     QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -62,18 +61,11 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.home)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        tree_container = QWidget()
-        tree_layout = QVBoxLayout(tree_container)
-        tree_layout.setContentsMargins(0, 0, 0, 0)
         self.tree = ProjectTree()
         self.tree.itemClicked.connect(self._on_tree_clicked)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
-        self.btn_delete_node = QPushButton(tr("delete"))
-        self.btn_delete_node.clicked.connect(self._delete_selected_nodes)
-        tree_layout.addWidget(self.tree)
-        tree_layout.addWidget(self.btn_delete_node)
         self.editor = Editor()
         self.editor.textChanged.connect(self._on_text_changed)
         self.side = SidePanel()
@@ -81,10 +73,9 @@ class MainWindow(QMainWindow):
         self.side.wiki_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.side.wiki_tree.customContextMenuRequested.connect(self._on_wiki_context_menu)
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
-        self.side.btn_delete_wiki.clicked.connect(self._delete_selected_wikinodes)
         self.side.notes_edit.textChanged.connect(self._on_notes_changed)
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
-        splitter.addWidget(tree_container)
+        splitter.addWidget(self.tree)
         splitter.addWidget(self.editor)
         splitter.addWidget(self.side)
         splitter.setStretchFactor(0, 1)
@@ -159,8 +150,6 @@ class MainWindow(QMainWindow):
         self.home.retranslate()
         self.side.setTabText(0, tr("tab_notes"))
         self.side.setTabText(1, tr("tab_wiki"))
-        self.btn_delete_node.setText(tr("delete"))
-        self.side.btn_delete_wiki.setText(tr("delete"))
         self.mode_label.setText(tr("save_mode"))
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
@@ -602,23 +591,6 @@ class MainWindow(QMainWindow):
             return False
         return True
 
-    def _delete_selected_nodes(self):
-        if self.project is None:
-            return
-        items = [item for item in self.tree.selectedItems() if not self.tree.is_in_trash(item)]
-        if not items:
-            return
-        for item in items:
-            self.project.move_to_trash(item.data(0, ROLE_ID))
-        self._touch()
-        if self.current_doc_id is not None and self.project.find(self.current_doc_id) is None:
-            self.current_doc_id = None
-            self.editor.blockSignals(True)
-            self.editor.clear()
-            self.editor.blockSignals(False)
-        self._reload_tree()
-        self._update_status()
-
     def _ask_add_wikinode(self, parent_id):
         title, ok = QInputDialog.getText(self, tr("new_wikinode"), tr("node_name"))
         if not ok or not title.strip():
@@ -693,22 +665,6 @@ class MainWindow(QMainWindow):
         if self.project is not None and self.current_wiki is not None:
             self.project.set_wikinode_content(self.current_wiki, self.side.wiki_edit.toPlainText())
             self._touch()
-
-    def _delete_selected_wikinodes(self):
-        if self.project is None:
-            return
-        items = [item for item in self.side.wiki_tree.selectedItems() if not self.side.wiki_tree.is_in_trash(item)]
-        if not items:
-            return
-        for item in items:
-            self.project.move_wikinode_to_trash(item.data(0, ROLE_ID))
-        self._touch()
-        if self.current_wiki is not None and self.project.get_wikinode(self.current_wiki) is None:
-            self.current_wiki = None
-            self.side.wiki_edit.blockSignals(True)
-            self.side.wiki_edit.clear()
-            self.side.wiki_edit.blockSignals(False)
-        self._reload_wiki()
 
     def _on_wiki_order_changed(self):
         if self.project is None:
