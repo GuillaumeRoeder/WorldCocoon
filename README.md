@@ -50,7 +50,9 @@ novelWriter (gratuit, local, multi-OS) couvre déjà l'arborescence, le mode foc
 
 ## Tester la v0 en local (depuis les sources)
 
-Prérequis : **Python 3.11+** (Windows : cochez « Add python.exe to PATH » à l'installation ; Linux : paquets `python3` et `python3-venv`).
+Prérequis : **Python 3.10 ou plus récent** installé (Windows : cochez « Add python.exe to PATH » à l'installation, le lanceur `py` gère plusieurs versions ; Linux : paquets `python3` et `python3-venv`). `run.sh` / `run.bat` choisissent automatiquement un interpréteur compatible, recréent le venv s'il est cassé et mettent pip à jour.
+
+Dépannage : si l'installation échoue (ex. « No matching distribution found » avec un vieux Python 3.8), installez Python 3.11+, supprimez le dossier `.venv`, puis relancez.
 
 - **Linux** : `./run.sh` (ou manuellement : `python3 -m venv .venv`, `. .venv/bin/activate`, `pip install -r requirements.txt`, `python -m cocoon`). Sur une installation minimale, des libs Qt peuvent manquer : `sudo apt install libgl1 libegl1 libxkbcommon0 libdbus-1-3 libfontconfig1` (Debian/Ubuntu).
 - **Windows** : double-clic sur `run.bat` (ou manuellement : `python -m venv .venv`, `.\.venv\Scripts\activate`, `pip install -r requirements.txt`, `python -m cocoon`). Aucune lib système requise.

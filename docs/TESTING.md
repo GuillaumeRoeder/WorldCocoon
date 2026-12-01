@@ -1,5 +1,7 @@
 # Checklist de test — v0 de Cocoon
 
+Prérequis : **Python 3.10+** (voir README). Si un venv `.venv` cassé existe déjà, supprimez-le avant de relancer `run.sh` / `run.bat`.
+
 Lancer l'application depuis les sources (voir README, section « Tester la v0 en local »), puis :
 
 **Fichier → Projet de démonstration…** et choisir un dossier vide → un projet exemple est créé.
