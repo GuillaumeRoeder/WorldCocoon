@@ -1,0 +1,159 @@
+import zipfile
+from xml.sax.saxutils import escape
+
+from PySide6.QtCore import QMarginsF, Qt
+from PySide6.QtGui import QFont, QPageLayout, QPageSize
+from PySide6.QtPrintSupport import QPrinter
+
+from .manuscript import block_runs, iter_blocks
+
+
+def export_pdf(manuscript, path):
+    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+    printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
+    printer.setOutputFileName(path)
+    printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    printer.setPageMargins(QMarginsF(20, 20, 20, 20), QPageLayout.Unit.Millimeter)
+    manuscript.print_(printer)
+
+
+def _is_bold(char_format):
+    return int(char_format.font().weight()) >= int(QFont.Weight.Bold)
+
+
+def _alignment_value(alignment):
+    if alignment & Qt.AlignmentFlag.AlignRight:
+        return "end"
+    if alignment & Qt.AlignmentFlag.AlignHCenter:
+        return "center"
+    if alignment & Qt.AlignmentFlag.AlignJustify:
+        return "justify"
+    return None
+
+
+def export_docx(manuscript, path):
+    from docx import Document
+    from docx.enum.text import WD_ALIGN_PARAGRAPH
+    from docx.shared import Pt
+
+    doc = Document()
+    for block in iter_blocks(manuscript):
+        paragraph = doc.add_paragraph()
+        heading = block.blockFormat().headingLevel()
+        if heading:
+            paragraph.style = doc.styles[f"Heading {heading}"]
+        align = _alignment_value(block.blockFormat().alignment())
+        if align == "end":
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        elif align == "center":
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        elif align == "justify":
+            paragraph.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
+        for text, char_format in block_runs(block):
+            if not text:
+                continue
+            run = paragraph.add_run(text)
+            font = char_format.font()
+            run.bold = _is_bold(char_format)
+            run.italic = font.italic()
+            run.underline = font.underline()
+            if font.family():
+                run.font.name = font.family()
+            if font.pointSizeF():
+                run.font.size = Pt(font.pointSizeF())
+    doc.save(path)
+
+
+ODT_MIMETYPE = "application/vnd.oasis.opendocument.text"
+
+ODT_STYLES = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<office:document-styles xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+    ' xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"'
+    ' xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">'
+    "<office:styles>"
+    '<style:default-style style:family="paragraph"><style:text-properties/></style:default-style>'
+    '<style:style style:name="Standard" style:family="paragraph"><style:paragraph-properties/></style:style>'
+    "</office:styles></office:document-styles>"
+)
+
+ODT_MANIFEST = (
+    '<?xml version="1.0" encoding="UTF-8"?>\n'
+    '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2">'
+    '<manifest:file-entry manifest:full-path="/" manifest:media-type="' + ODT_MIMETYPE + '"/>'
+    '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>'
+    '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>'
+    "</manifest:manifest>"
+)
+
+
+def export_odt(manuscript, path):
+    auto_styles = []
+    body_parts = []
+    paragraph_count = 0
+    text_count = 0
+    for block in iter_blocks(manuscript):
+        block_format = block.blockFormat()
+        paragraph_count += 1
+        style_name = f"P{paragraph_count}"
+        align = _alignment_value(block_format.alignment())
+        if align:
+            auto_styles.append(
+                f'<style:style style:name="{style_name}" style:family="paragraph"'
+                f' style:parent-style-name="Standard">'
+                f'<style:paragraph-properties fo:text-align="{align}"/></style:style>'
+            )
+        heading = block_format.headingLevel()
+        if heading:
+            body_parts.append(
+                f'<text:h text:outline-level="{heading}" text:style-name="{style_name}">'
+                f"{escape(block.text())}</text:h>"
+            )
+            continue
+        spans = []
+        for text, char_format in block_runs(block):
+            if not text:
+                continue
+            if char_format is None:
+                spans.append(escape(text))
+                continue
+            text_count += 1
+            text_style = f"T{text_count}"
+            font = char_format.font()
+            properties = []
+            if _is_bold(char_format):
+                properties.append('fo:font-weight="bold"')
+            if font.italic():
+                properties.append('fo:font-style="italic"')
+            if font.underline():
+                properties.append('text:underline-style="solid"')
+            if font.family():
+                family = font.family().replace('"', "&quot;")
+                properties.append(f'fo:font-family="{family}"')
+            if font.pointSizeF():
+                properties.append(f'fo:font-size="{font.pointSizeF():g}pt"')
+            auto_styles.append(
+                f'<style:style style:name="{text_style}" style:family="text">'
+                f'<style:text-properties {" ".join(properties)}/></style:style>'
+            )
+            spans.append(f'<text:span text:style-name="{text_style}">{escape(text)}</text:span>')
+        body_parts.append(f'<text:p text:style-name="{style_name}">{"".join(spans)}</text:p>')
+
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0"'
+        ' xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"'
+        ' xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"'
+        ' xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:version="1.2">'
+        f'<office:automatic-styles>{"".join(auto_styles)}</office:automatic-styles>'
+        f'<office:body><office:text>{"".join(body_parts)}</office:text></office:body>'
+        "</office:document-content>"
+    )
+
+    with zipfile.ZipFile(path, "w") as archive:
+        info = zipfile.ZipInfo("mimetype")
+        info.compress_type = zipfile.ZIP_STORED
+        archive.writestr(info, ODT_MIMETYPE)
+        archive.writestr("META-INF/manifest.xml", ODT_MANIFEST)
+        archive.writestr("content.xml", content)
+        archive.writestr("styles.xml", ODT_STYLES)

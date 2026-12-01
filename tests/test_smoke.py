@@ -1,0 +1,470 @@
+import os
+import shutil
+import sys
+import tempfile
+import zipfile
+import xml.dom.minidom
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from unittest.mock import patch
+
+from PySide6.QtCore import QSettings, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, QMessageBox, QToolButton
+
+from cocoon.core import storage
+from cocoon.core.exporters import export_docx, export_odt, export_pdf
+from cocoon.core.i18n import tr
+from cocoon.core.manuscript import build_manuscript, iter_nodes
+from cocoon.core.project import Project
+from cocoon.ui.main_window import MainWindow
+from cocoon.ui.tree_widget import ROLE_ID, ROLE_TYPE
+
+EM_DASH = "\u2014"
+
+
+def run():
+    QApplication.instance() or QApplication(sys.argv)
+    with tempfile.TemporaryDirectory() as root:
+        project = Project.create(root, "Test", "fr")
+        assert project.get_save_mode() == "auto"
+        n1 = project.add_node(title="Chapitre 1")
+        n2 = project.add_node(title="Chapitre 2")
+        project.add_node(n1["id"], "Scène 1.1")
+        storage.write_document(root, n2["id"], "<p>Bonjour <b>monde</b> <u>souligné</u></p>")
+
+        win = MainWindow()
+        win.show()
+        win.open_project(root)
+        assert win.project is not None
+
+        top = win.tree.topLevelItem(0)
+        win._on_tree_clicked(top, 0)
+        assert win.current_doc_id == n1["id"]
+
+        QTest.keyClicks(win.editor, "abc---def")
+        text = win.editor.toPlainText()
+        assert f"abc{EM_DASH}def" in text, text
+        assert win.editor.word_count() == 1
+        assert win.editor.char_count() == len(text)
+
+        w1 = win.project.add_wikinode(title="Noms")
+        w2 = win.project.add_wikinode(w1["id"], "Aeliana")
+        win.project.set_wikinode_content(w2["id"], "elfe")
+        win._reload_wiki(reveal_id=w2["id"])
+        assert win.side.wiki_tree.topLevelItemCount() == 1
+        wiki_root_item = win.side.wiki_tree.topLevelItem(0)
+        assert wiki_root_item.childCount() == 1
+        win._on_wiki_clicked(wiki_root_item.child(0), 0)
+        assert win.current_wiki == w2["id"]
+        assert win.side.wiki_edit.toPlainText() == "elfe"
+        QTest.keyClicks(win.side.wiki_edit, "!")
+        w_content = win.project.get_wikinode(w2["id"])["content"]
+        assert "elfe" in w_content and len(w_content) == len("elfe") + 1
+
+        reloaded = Project.open(root)
+        assert EM_DASH in reloaded.load_document(n1["id"])
+        assert len(list(iter_nodes(reloaded.data["tree"]))) == 3
+        assert len(reloaded.data["wiki"]) == 1
+        w_root = reloaded.data["wiki"][0]
+        assert w_root["title"] == "Noms"
+        assert w_root["children"][0]["title"] == "Aeliana"
+        assert "elfe" in w_root["children"][0]["content"] and len(w_root["children"][0]["content"]) == len("elfe") + 1
+        reloaded2 = Project.open(root)
+
+        tmp = win.project.add_node(title="Temporaire")
+        win._reload_tree()
+        assert win.tree.topLevelItemCount() == 3
+        win.project.move_to_trash(tmp["id"])
+        win._reload_tree()
+        assert win.tree.topLevelItemCount() == 3
+        trash_item = win.tree.topLevelItem(2)
+        assert trash_item.data(0, ROLE_TYPE) == "trash"
+        assert trash_item.childCount() == 1
+        assert win.tree.is_in_trash(trash_item.child(0))
+        win._on_tree_clicked(trash_item.child(0), 0)
+        assert win.current_doc_id == n1["id"]
+        tmp2 = win.project.add_node(title="Temp2")
+        win.project.move_to_trash(tmp2["id"])
+        assert win.project.find(tmp2["id"]) is None
+        assert len(win.project.data["trash"]) == 2
+        win.project.empty_trash()
+        win._reload_tree()
+        assert win.tree.topLevelItemCount() == 2
+        assert all(win.tree.topLevelItem(i).data(0, ROLE_TYPE) != "trash" for i in range(2))
+
+        win.project.move_wikinode_to_trash(w2["id"])
+        win._reload_wiki()
+        assert win.side.wiki_tree.topLevelItemCount() == 2
+        wtrash = win.side.wiki_tree.topLevelItem(1)
+        assert wtrash.data(0, ROLE_TYPE) == "trash"
+        assert wtrash.childCount() == 1
+        w3 = win.project.add_wikinode(title="Supp")
+        win.project.move_wikinode_to_trash(w3["id"])
+        assert win.project.get_wikinode(w3["id"]) is None
+        assert len(win.project.data["wiki_trash"]) == 2
+        win.project.empty_wiki_trash()
+        win._reload_wiki()
+        assert win.side.wiki_tree.topLevelItemCount() == 1
+
+        nodes_before = len(list(iter_nodes(win.project.data["tree"])))
+        wiki_before = (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"]))
+        for bad in ("", "   ", "\t\n "):
+            with patch.object(QInputDialog, "getText", return_value=(bad, True)):
+                win._ask_add_node(None)
+                win._ask_add_wikinode(None)
+        with patch.object(QInputDialog, "getText", return_value=("Annulé", False)):
+            win._ask_add_node(None)
+            win._ask_add_wikinode(None)
+        assert len(list(iter_nodes(win.project.data["tree"]))) == nodes_before
+        assert (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"])) == wiki_before
+
+        assert win.project.add_node(title="") is None
+        assert win.project.add_node(title="   ") is None
+        assert win.project.add_wikinode(title="") is None
+        assert win.project.add_wikinode(title=" \t ") is None
+        assert win.project.wrap_in_parent([n1["id"]], "") is None
+        win.project.rename(n1["id"], "   ")
+        assert win.project.find(n1["id"])["title"] == "Chapitre 1"
+        win.project.rename_wikinode(w1["id"], "")
+        assert win.project.get_wikinode(w1["id"])["title"] == "Noms"
+
+        with tempfile.TemporaryDirectory() as rootN:
+            winN = MainWindow()
+            winN.show()
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("ProjetDef", True)
+            ):
+                winN.new_project()
+            assert winN.project is not None
+            new_tree = winN.project.data["tree"]
+            assert len(new_tree) == 1
+            assert new_tree[0]["title"] == tr("default_node")
+            assert winN.tree.topLevelItemCount() == 1
+            assert winN.tree.topLevelItem(0).data(0, ROLE_ID) == new_tree[0]["id"]
+            assert storage.read_document(rootN, new_tree[0]["id"]) == ""
+            winN.close_project()
+            assert winN.project is None
+
+        manuscript = build_manuscript(reloaded2)
+        assert manuscript.blockCount() >= 4
+        assert manuscript.begin().blockFormat().headingLevel() == 1
+        assert manuscript.begin().text() == "Chapitre 1"
+
+        wrap = reloaded2.wrap_in_parent([n1["id"], n2["id"]], "Partie 1")
+        assert wrap is not None
+        tree = reloaded2.data["tree"]
+        assert [n["id"] for n in tree] == [wrap["id"]]
+        assert {c["id"] for c in wrap["children"]} == {n1["id"], n2["id"]}
+        reloaded3 = Project.open(root)
+        assert [n["id"] for n in reloaded3.data["tree"]] == [wrap["id"]]
+
+        exports = os.path.join(root, "exports")
+        os.makedirs(exports, exist_ok=True)
+        pdf_path = os.path.join(exports, "manuscrit.pdf")
+        docx_path = os.path.join(exports, "manuscrit.docx")
+        odt_path = os.path.join(exports, "manuscrit.odt")
+        export_pdf(manuscript, pdf_path)
+        export_docx(manuscript, docx_path)
+        export_odt(manuscript, odt_path)
+
+        with open(pdf_path, "rb") as fh:
+            assert fh.read(5) == b"%PDF-"
+
+        import docx
+
+        docx_doc = docx.Document(docx_path)
+        texts = [p.text for p in docx_doc.paragraphs]
+        assert "Chapitre 1" in texts
+        assert any("monde" in t for t in texts)
+        bold_para = next(p for p in docx_doc.paragraphs if "monde" in p.text)
+        assert any(r.bold for r in bold_para.runs)
+        under_para = next(p for p in docx_doc.paragraphs if "souligné" in p.text)
+        assert any(r.underline for r in under_para.runs)
+
+        assert zipfile.is_zipfile(odt_path)
+        with zipfile.ZipFile(odt_path) as archive:
+            names = archive.namelist()
+            assert "mimetype" in names and "content.xml" in names and "styles.xml" in names
+            assert archive.read("mimetype").decode() == "application/vnd.oasis.opendocument.text"
+            content = archive.read("content.xml").decode("utf-8")
+        xml.dom.minidom.parseString(content)
+        assert "Bonjour" in content
+        assert 'fo:font-weight="bold"' in content
+        assert "Chapitre 1" in content
+
+        from cocoon.core.recents import load_recents
+
+        win3 = MainWindow()
+        win3.show()
+        assert win3.stack.currentWidget() is win3.home
+        assert win3.open_project(root) is True
+        assert win3.stack.currentWidget() is win3.editor_page
+        assert load_recents()[0]["path"] == root
+        win3.close_project()
+        assert win3.project is None
+        assert win3.stack.currentWidget() is win3.home
+
+        winH = MainWindow()
+        winH.show()
+        assert winH.menuBar().cornerWidget(Qt.Corner.TopLeftCorner) is winH.btn_home
+        from cocoon.ui.icons import LOGO_PATH, logo_icon
+
+        assert LOGO_PATH.exists()
+        assert not logo_icon(32).pixmap(32, 32).isNull()
+        assert not winH.btn_home.icon().isNull()
+        assert not winH.windowIcon().isNull()
+        row_widget = None
+        for i in range(winH.home.recent_list.count()):
+            it = winH.home.recent_list.item(i)
+            w = winH.home.recent_list.itemWidget(it)
+            if w is not None and w.property("recent_path") == root:
+                row_widget = w
+        assert row_widget is not None
+        btn_backups = row_widget.findChild(QToolButton)
+        assert btn_backups is not None and not btn_backups.isEnabled()
+        assert any(lbl.text() == tr("backups") for lbl in row_widget.findChildren(QLabel))
+
+        win6 = MainWindow()
+        win6.show()
+        item = win6.home.recent_list.item(0)
+        assert item is not None
+        win6.home.recent_list.itemClicked.emit(item)
+        assert win6.project is None
+        win6.home.recent_list.itemActivated.emit(item)
+        assert win6.project is not None
+        assert win6.stack.currentWidget() is win6.editor_page
+        win6.close_project()
+        assert win6.project is None
+
+        with tempfile.TemporaryDirectory() as root4:
+            p4 = Project.create(root4, "T4", "fr")
+            parent = p4.add_node(title="Parent")
+            p4.add_node(parent["id"], "Enfant 1")
+            win4 = MainWindow()
+            win4.show()
+            win4.open_project(root4)
+            parent_item = win4.tree.topLevelItem(0)
+            parent_item.setExpanded(True)
+            child = p4.add_node(parent["id"], "Enfant 2")
+            win4.project = p4
+            win4._reload_tree(reveal_id=child["id"])
+            new_parent_item = win4.tree.topLevelItem(0)
+            assert new_parent_item.isExpanded()
+            assert new_parent_item.childCount() == 2
+            assert win4._find_item(child["id"]) is not None
+            parent_item2 = win4._find_item(parent["id"])
+            parent_item2.setExpanded(False)
+            win4._reload_tree()
+            assert not win4._find_item(parent["id"]).isExpanded()
+
+        from cocoon.core import backup as backup_mod
+
+        n_backups = len(backup_mod.list_backups(root))
+        entry = backup_mod.create_backup(root, "snap1")
+        assert len(backup_mod.list_backups(root)) == n_backups + 1
+        assert (backup_mod.backups_dir(root) / entry["id"] / "project.json").exists()
+        backup_mod.override_backup(root, entry["id"], "snap1b")
+        assert backup_mod.list_backups(root)[0]["label"] == "snap1b"
+        backup_mod.delete_backup(root, entry["id"])
+        assert len(backup_mod.list_backups(root)) == n_backups
+
+        from PySide6.QtGui import QCloseEvent
+
+        e3 = backup_mod.create_backup(root, "freeze1")
+        p_ren = Project.open(root)
+        p_ren.rename(n1["id"], "Renommé après freeze")
+        assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
+
+        winB = MainWindow()
+        winB.show()
+        assert winB.open_project(root, from_backup=True, backup_id=e3["id"]) is True
+        assert winB.project.find(n1["id"])["title"] == "Chapitre 1"
+        assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            winB.closeEvent(QCloseEvent())
+        assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
+
+        winC = MainWindow()
+        winC.show()
+        assert winC.open_project(root, from_backup=True, backup_id=e3["id"]) is True
+        it = winC._find_item(n1["id"])
+        winC._on_tree_clicked(it, 0)
+        with patch.object(
+            QMessageBox,
+            "question",
+            side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes],
+        ):
+            QTest.keyClicks(winC.editor, "NEW")
+        assert Project.open(root).find(n1["id"])["title"] == "Chapitre 1"
+        assert "NEW" in storage.read_document(root, n1["id"])
+        assert (backup_mod.backups_dir(root) / e3["id"] / "project.json").exists()
+        backup_mod.delete_backup(root, e3["id"])
+        assert len(backup_mod.list_backups(root)) == n_backups
+
+        win5 = MainWindow()
+        win5.show()
+        assert win5.open_project(root) is True
+        win5._set_save_mode("manual")
+        assert Project.open(root).get_save_mode() == "manual"
+        top = win5.tree.topLevelItem(0)
+        win5._on_tree_clicked(top, 0)
+        QTest.keyClicks(win5.editor, "TEXTE_MANUEL")
+        assert "TEXTE_MANUEL" not in storage.read_document(root, win5.current_doc_id)
+        assert win5.dirty
+        win5.save_all()
+        assert "TEXTE_MANUEL" in storage.read_document(root, win5.current_doc_id)
+        assert not win5.dirty
+        win5._set_save_mode("auto")
+        assert Project.open(root).get_save_mode() == "auto"
+
+        winG = MainWindow()
+        winG.show()
+        assert winG.open_project(root) is True
+        winG._set_save_mode("manual")
+        winG._on_tree_clicked(winG.tree.topLevelItem(0), 0)
+        gid = winG.current_doc_id
+        QTest.keyClicks(winG.editor, "ZZZ")
+        assert winG.dirty
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel):
+            winG._go_home()
+        assert winG.project is not None
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard):
+            winG._go_home()
+        assert winG.project is None
+        assert winG.stack.currentWidget() is winG.home
+        assert "ZZZ" not in storage.read_document(root, gid)
+        QSettings("WorldCocoon", "Cocoon").setValue("save_mode", "auto")
+        Project.open(root).set_save_mode("auto")
+
+        eb = backup_mod.create_backup(root, "gohome")
+        winGB = MainWindow()
+        winGB.show()
+        assert winGB.open_project(root, from_backup=True, backup_id=eb["id"]) is True
+        with patch.object(
+            QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes]
+        ) as q_yes:
+            winGB._go_home()
+        assert q_yes.call_count == 2
+        assert winGB.project is None
+        winGB2 = MainWindow()
+        winGB2.show()
+        assert winGB2.open_project(root, from_backup=True, backup_id=eb["id"]) is True
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as q_no:
+            winGB2._go_home()
+        assert q_no.call_count == 1
+        assert winGB2.project is not None
+        winGB2._go_home()
+        assert winGB2.project is None
+        backup_mod.delete_backup(root, eb["id"])
+
+        e2 = backup_mod.create_backup(root, "snap2")
+
+        winH2 = MainWindow()
+        winH2.show()
+        row2 = None
+        for i in range(winH2.home.recent_list.count()):
+            it = winH2.home.recent_list.item(i)
+            w = winH2.home.recent_list.itemWidget(it)
+            if w is not None and w.property("recent_path") == root:
+                row2 = w
+        assert row2 is not None and row2.findChild(QToolButton).isEnabled()
+
+        win6 = MainWindow()
+        win6.show()
+        item = win6.home.recent_list.item(0)
+        assert item is not None
+        assert win6.home.recent_list.itemWidget(item) is not None
+        win6.home.recent_list.itemClicked.emit(item)
+        assert win6.project is None
+        win6.home.recent_list.itemActivated.emit(item)
+        assert win6.project is not None
+        win6.close_project()
+
+        dest = tempfile.mkdtemp()
+        assert backup_mod.create_project_from_backup(root, e2["id"], dest) == dest
+        assert storage.project_file(dest).exists()
+        assert Project.open(dest) is not None
+        shutil.rmtree(dest, ignore_errors=True)
+        backup_mod.delete_backup(root, e2["id"])
+
+        win7 = MainWindow()
+        win7.show()
+        assert win7.open_project(root, from_backup=True) is True
+        assert win7.from_backup
+        win7._on_tree_clicked(win7.tree.topLevelItem(0), 0)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            QTest.keyClicks(win7.editor, "XYZ")
+        assert "XYZ" not in storage.read_document(root, win7.current_doc_id)
+        assert win7.backup_save_refused
+        win7.save_all()
+        assert "XYZ" not in storage.read_document(root, win7.current_doc_id)
+
+        win8 = MainWindow()
+        win8.show()
+        assert win8.open_project(root, from_backup=True) is True
+        win8._on_tree_clicked(win8.tree.topLevelItem(0), 0)
+        with patch.object(
+            QMessageBox,
+            "question",
+            side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes],
+        ):
+            QTest.keyClicks(win8.editor, "ABC")
+        assert "ABC" in storage.read_document(root, win8.current_doc_id)
+
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+
+        from cocoon.ui.sticker_dialog import StickerDialog
+
+        p_st = Project.open(root)
+        st = p_st.add_sticker("#FF0000", "Urgent")
+        p_st.set_node_sticker(n1["id"], st["id"])
+        assert Project.open(root).find(n1["id"])["sticker"] == st["id"]
+        win9 = MainWindow()
+        win9.show()
+        assert win9.open_project(root) is True
+        it = win9._find_item(n1["id"])
+        assert it is not None and not it.icon(0).isNull()
+        with patch.object(QColorDialog, "getColor", return_value=QColor("#00FF00")), patch.object(
+            QInputDialog, "getText", return_value=("Vert", True)
+        ):
+            dlg = StickerDialog(Project.open(root))
+            dlg._on_add()
+        assert any(s["color"] == "#00ff00" for s in Project.open(root).list_stickers())
+        Project.open(root).remove_sticker(st["id"])
+        reloaded_st = Project.open(root)
+        assert reloaded_st.find(n1["id"]).get("sticker") is None
+        assert all(s["id"] != st["id"] for s in reloaded_st.list_stickers())
+
+        from cocoon.core.recents import load_recents as _load_recents
+
+        rootD = tempfile.mkdtemp()
+        try:
+            pD = Project.create(rootD, "ASupprimer", "fr")
+            pD.add_node(title="x")
+            winD = MainWindow()
+            winD.show()
+            assert winD.open_project(rootD) is True
+            winD.close_project()
+            assert storage.project_file(rootD).exists()
+            assert any(r["path"] == rootD for r in _load_recents())
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+                winD._delete_project(rootD)
+            assert storage.project_file(rootD).exists()
+            assert any(r["path"] == rootD for r in _load_recents())
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+                winD._delete_project(rootD)
+            assert not os.path.exists(rootD)
+            assert all(r["path"] != rootD for r in _load_recents())
+        finally:
+            shutil.rmtree(rootD, ignore_errors=True)
+
+    print("smoke OK")
+
+
+if __name__ == "__main__":
+    run()

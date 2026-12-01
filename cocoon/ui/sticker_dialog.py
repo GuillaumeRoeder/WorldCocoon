@@ -1,0 +1,70 @@
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QColorDialog,
+    QDialog,
+    QHBoxLayout,
+    QInputDialog,
+    QListWidget,
+    QListWidgetItem,
+    QMenu,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from ..core.i18n import tr
+from .tree_widget import color_icon
+
+
+class StickerDialog(QDialog):
+    changed = Signal()
+
+    def __init__(self, project, parent=None):
+        super().__init__(parent)
+        self.project = project
+        self.setWindowTitle(tr("stickers_title"))
+        layout = QVBoxLayout(self)
+        self.list = QListWidget()
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._on_context_menu)
+        layout.addWidget(self.list)
+        buttons = QHBoxLayout()
+        self.btn_add = QPushButton(tr("add_sticker_color"))
+        self.btn_add.clicked.connect(self._on_add)
+        self.btn_close = QPushButton(tr("close"))
+        self.btn_close.clicked.connect(self.accept)
+        buttons.addWidget(self.btn_add)
+        buttons.addWidget(self.btn_close)
+        layout.addLayout(buttons)
+        self.refresh()
+
+    def refresh(self):
+        self.list.clear()
+        for sticker in self.project.list_stickers():
+            item = QListWidgetItem(sticker.get("label") or sticker["color"])
+            item.setIcon(color_icon(sticker["color"]))
+            item.setData(Qt.ItemDataRole.UserRole, sticker["id"])
+            self.list.addItem(item)
+
+    def _on_add(self):
+        color = QColorDialog.getColor(parent=self)
+        if not color.isValid():
+            return
+        label, ok = QInputDialog.getText(self, tr("add_sticker_color"), tr("sticker_label"), text=color.name())
+        if not ok:
+            return
+        self.project.add_sticker(color.name(), label.strip() or color.name())
+        self.refresh()
+        self.changed.emit()
+
+    def _on_context_menu(self, pos):
+        item = self.list.itemAt(pos)
+        if item is None:
+            return
+        bid = item.data(Qt.ItemDataRole.UserRole)
+        menu = QMenu(self)
+        action_delete = menu.addAction(tr("delete_sticker"))
+        chosen = menu.exec(self.list.viewport().mapToGlobal(pos))
+        if chosen == action_delete:
+            self.project.remove_sticker(bid)
+            self.refresh()
+            self.changed.emit()
