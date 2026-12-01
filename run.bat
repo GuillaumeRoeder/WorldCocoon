@@ -1,7 +1,7 @@
 @echo off
 cd /d "%~dp0"
 set "PYCMD="
-for %%v in (3.13 3.12 3.11 3.10) do (
+for %%v in (3.15 3.14 3.13 3.12 3.11 3.10) do (
     py -%%v -c "import sys; assert sys.version_info >= (3, 10)" 2>nul && (set "PYCMD=py -%%v" & goto found)
 )
 python -c "import sys; assert sys.version_info >= (3, 10)" 2>nul && set "PYCMD=python"
