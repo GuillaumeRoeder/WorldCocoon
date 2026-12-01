@@ -1,0 +1,58 @@
+# WorldCocoon — Cocoon
+
+Logiciel d'écriture longue façon Scrivener, **100 % local**, pour **Linux et Windows**.
+
+> Créer son monde dans un cocon : chaque projet est un dossier autonome, lisible et versionnable, qui vous appartient entièrement.
+
+## Cible
+
+Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglais, qui veulent organiser chapitres et scènes comme une arborescence de fichiers et dossiers, avec un vrai traitement de texte (gras, souligné, alignements, polices), sans cloud ni abonnement.
+
+## Stack technique et mode d'exécution
+
+| Choix | Valeur |
+|---|---|
+| Langage | Python 3 |
+| Interface | PySide6 (Qt) — édition WYSIWYG native (`QTextEdit` / `QTextDocument`) |
+| Exécution | Application desktop autonome ; aucune donnée n'est transmise |
+| Stockage | Un dossier « cocon » par projet : un fichier `.html` par document + `project.json` |
+| Export | PDF (natif Qt via `QPrinter`), DOCX (python-docx), ODT (XML généré) |
+| Packaging | PyInstaller ; builds Windows (`.exe`) et Linux (AppImage) automatisés par GitHub Actions |
+| Langues d'interface | Français + anglais |
+
+## Fonctionnalités
+
+### v0 — cœur (MVP)
+
+- Arborescence de chapitres/scènes : fichiers et dossiers, réorganisation par glisser-déposer
+- Éditeur WYSIWYG : gras, italique, souligné, alignements, police et taille, vrais paragraphes
+- Panneau latéral droit : notes du document courant + mini-wiki global (catégories → notes), façon mini-arborescence
+- Compteur de mots et de caractères en barre de statut (document courant et projet)
+- Raccourcis typographiques d'écrivain : `---` → tiret cadratin (—) ; un saut de ligne simple crée un nouveau paragraphe
+- Export du manuscrit en PDF, ODT et DOCX
+
+### v1 — confort d'écriture
+
+- Mode sans distraction plein écran
+- Sons de machine à écrire ou de clavier en fond (optionnels ; silence par défaut)
+- Statistiques de complexité de l'écriture par chapitre et sur tout le livre, avec évolution dans le temps (métriques à définir : longueur moyenne des phrases, richesse lexicale, indice de lisibilité adapté au français)
+
+## Différentiel face à novelWriter
+
+novelWriter (gratuit, local, multi-OS) couvre déjà l'arborescence, le mode focus, les compteurs et les exports. Cocoon apporte ce qu'il n'a pas :
+
+1. l'édition WYSIWYG (novelWriter impose le Markdown) ;
+2. les sons de machine à écrire ;
+3. le mini-wiki latéral toujours visible (catégories → notes) ;
+4. la conversion live `---` → — ;
+5. le saut de ligne simple comme nouveau paragraphe ;
+6. les statistiques de complexité/lisibilité avec évolution.
+
+## Installation
+
+Télécharger le dernier exécutable depuis la page **Releases** (builds automatiques CI) : `.exe` pour Windows, AppImage pour Linux. Aucune compilation manuelle.
+
+## Organisation du dépôt
+
+- `docs/SPECIFICATION.md` : spécification fonctionnelle détaillée (modèle de données, écran principal, exports, roadmap)
+- Le code de l'application vivra dans `cocoon/` (paquet Python), empaqueté via PyInstaller
