@@ -5,12 +5,12 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTabWidget,
     QTextEdit,
-    QTreeWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from ..core.i18n import tr
+from .tree_widget import WikiTree
 
 
 class SidePanel(QTabWidget):
@@ -21,16 +21,14 @@ class SidePanel(QTabWidget):
 
         wiki_widget = QWidget()
         layout = QVBoxLayout(wiki_widget)
-        buttons = QHBoxLayout()
-        self.btn_category = QPushButton(tr("new_category"))
-        self.btn_note = QPushButton(tr("new_note"))
-        buttons.addWidget(self.btn_category)
-        buttons.addWidget(self.btn_note)
-        layout.addLayout(buttons)
+        toolbar = QHBoxLayout()
+        self.btn_delete_wiki = QPushButton(tr("delete"))
+        toolbar.addWidget(self.btn_delete_wiki)
+        toolbar.addStretch(1)
+        layout.addLayout(toolbar)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.wiki_tree = QTreeWidget()
-        self.wiki_tree.setHeaderHidden(True)
+        self.wiki_tree = WikiTree()
         self.wiki_edit = QTextEdit()
         splitter.addWidget(self.wiki_tree)
         splitter.addWidget(self.wiki_edit)

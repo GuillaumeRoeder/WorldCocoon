@@ -8,10 +8,42 @@ def new_id():
     return uuid.uuid4().hex[:12]
 
 
+def _normalize(data):
+    data.setdefault("trash", [])
+    data.setdefault("wiki_trash", [])
+    wiki = []
+    for entry in data.setdefault("wiki", []):
+        if "notes" in entry:
+            children = [
+                {
+                    "id": note.get("id") or new_id(),
+                    "type": "wiki",
+                    "title": note.get("title", ""),
+                    "content": note.get("content", ""),
+                    "children": [],
+                }
+                for note in entry.pop("notes")
+            ]
+            wiki.append({
+                "id": entry.get("id") or new_id(),
+                "type": "wiki",
+                "title": entry.get("title", ""),
+                "content": "",
+                "children": children,
+            })
+        else:
+            entry.setdefault("type", "wiki")
+            entry.setdefault("content", "")
+            entry.setdefault("children", [])
+            wiki.append(entry)
+    data["wiki"] = wiki
+    return data
+
+
 class Project:
     def __init__(self, root, data):
         self.root = root
-        self.data = data
+        self.data = _normalize(data)
         self.autosave = True
         self.view_dir = None
 
@@ -30,6 +62,9 @@ class Project:
     def save(self):
         if self.autosave:
             storage.save_project(self.root, self.data)
+
+    def force_save(self):
+        storage.save_project(self.root, self.data)
 
     def get_save_mode(self):
         return self.data.get("save_mode", "auto")
@@ -93,18 +128,25 @@ class Project:
                 return found
         return None
 
-    def remove(self, item_id):
-        def _remove(nodes):
-            for index, node in enumerate(nodes):
-                if node["id"] == item_id:
-                    nodes.pop(index)
-                    return True
-                if _remove(node.get("children", [])):
-                    return True
-            return False
+    def _pop(self, item_id, nodes):
+        for index, node in enumerate(nodes):
+            if node["id"] == item_id:
+                return nodes.pop(index)
+            popped = self._pop(item_id, node.get("children", []))
+            if popped is not None:
+                return popped
+        return None
 
-        _remove(self.data["tree"])
-        self.data["notes"].pop(item_id, None)
+    def move_to_trash(self, item_id):
+        node = self._pop(item_id, self.data["tree"])
+        if node is not None:
+            self.data.setdefault("trash", []).append(node)
+            self.save()
+            return node
+        return None
+
+    def empty_trash(self):
+        self.data["trash"] = []
         self.save()
 
     def rename(self, item_id, title):
@@ -140,9 +182,6 @@ class Project:
             node["sticker"] = sticker_id
             self.save()
 
-    def force_save(self):
-        storage.save_project(self.root, self.data)
-
     def load_document(self, doc_id):
         if self.view_dir is not None:
             overlay = Path(self.view_dir) / "documents" / f"{doc_id}.html"
@@ -160,37 +199,51 @@ class Project:
         self.data["notes"][doc_id] = html
         self.save()
 
-    def add_wiki_category(self, title=""):
-        category = {"id": new_id(), "title": title, "notes": []}
-        self.data["wiki"].append(category)
+    def list_wiki(self):
+        return self.data["wiki"]
+
+    def add_wikinode(self, parent_id=None, title=""):
+        node = {"id": new_id(), "type": "wiki", "title": title, "content": "", "children": []}
+        if parent_id is None:
+            self.data["wiki"].append(node)
+        else:
+            parent = self.get_wikinode(parent_id)
+            if parent is not None:
+                parent["children"].append(node)
         self.save()
-        return category
+        return node
 
-    def add_wiki_note(self, category_id, title=""):
-        note = {"id": new_id(), "title": title, "content": ""}
-        category = self._find_category(category_id)
-        if category is not None:
-            category["notes"].append(note)
-            self.save()
-        return note
-
-    def _find_category(self, category_id):
-        for category in self.data["wiki"]:
-            if category["id"] == category_id:
-                return category
+    def get_wikinode(self, wid, nodes=None):
+        if nodes is None:
+            nodes = self.data["wiki"]
+        for node in nodes:
+            if node["id"] == wid:
+                return node
+            found = self.get_wikinode(wid, node.get("children", []))
+            if found is not None:
+                return found
         return None
 
-    def get_wiki_note(self, category_id, note_id):
-        category = self._find_category(category_id)
-        if category is None:
-            return None
-        for note in category["notes"]:
-            if note["id"] == note_id:
-                return note
+    def rename_wikinode(self, wid, title):
+        node = self.get_wikinode(wid)
+        if node is not None:
+            node["title"] = title
+            self.save()
+
+    def set_wikinode_content(self, wid, content):
+        node = self.get_wikinode(wid)
+        if node is not None:
+            node["content"] = content
+            self.save()
+
+    def move_wikinode_to_trash(self, wid):
+        node = self._pop(wid, self.data["wiki"])
+        if node is not None:
+            self.data.setdefault("wiki_trash", []).append(node)
+            self.save()
+            return node
         return None
 
-    def set_wiki_note(self, category_id, note_id, content):
-        note = self.get_wiki_note(category_id, note_id)
-        if note is not None:
-            note["content"] = content
-            self.save()
+    def empty_wiki_trash(self):
+        self.data["wiki_trash"] = []
+        self.save()

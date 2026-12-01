@@ -11,15 +11,16 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
 from cocoon.core import storage
 from cocoon.core.exporters import export_docx, export_odt, export_pdf
+from cocoon.core.i18n import tr
 from cocoon.core.manuscript import build_manuscript, iter_nodes
 from cocoon.core.project import Project
 from cocoon.ui.main_window import MainWindow
+from cocoon.ui.tree_widget import ROLE_ID, ROLE_TYPE
 
 EM_DASH = "\u2014"
 
@@ -49,26 +50,89 @@ def run():
         assert win.editor.word_count() == 1
         assert win.editor.char_count() == len(text)
 
-        with patch.object(QInputDialog, "getText", return_value=("Aeliana", True)):
-            QTest.mouseClick(win.side.btn_note, Qt.MouseButton.LeftButton)
+        w1 = win.project.add_wikinode(title="Noms")
+        w2 = win.project.add_wikinode(w1["id"], "Aeliana")
+        win.project.set_wikinode_content(w2["id"], "elfe")
+        win._reload_wiki(reveal_id=w2["id"])
         assert win.side.wiki_tree.topLevelItemCount() == 1
-        assert win.side.wiki_tree.topLevelItem(0).childCount() == 1
-        with patch.object(QInputDialog, "getText", return_value=("Noms", True)):
-            QTest.mouseClick(win.side.btn_category, Qt.MouseButton.LeftButton)
-        assert win.side.wiki_tree.topLevelItemCount() == 2
+        wiki_root_item = win.side.wiki_tree.topLevelItem(0)
+        assert wiki_root_item.childCount() == 1
+        win._on_wiki_clicked(wiki_root_item.child(0), 0)
+        assert win.current_wiki == w2["id"]
+        assert win.side.wiki_edit.toPlainText() == "elfe"
+        QTest.keyClicks(win.side.wiki_edit, "!")
+        w_content = win.project.get_wikinode(w2["id"])["content"]
+        assert "elfe" in w_content and len(w_content) == len("elfe") + 1
 
         reloaded = Project.open(root)
         assert EM_DASH in reloaded.load_document(n1["id"])
         assert len(list(iter_nodes(reloaded.data["tree"]))) == 3
-        assert len(reloaded.data["wiki"]) == 2
-        default_cat = reloaded.data["wiki"][0]
-        assert default_cat["title"] == "Général"
-        note = default_cat["notes"][0]
-        assert note["title"] == "Aeliana"
-        reloaded.set_wiki_note(default_cat["id"], note["id"], "elfe")
+        assert len(reloaded.data["wiki"]) == 1
+        w_root = reloaded.data["wiki"][0]
+        assert w_root["title"] == "Noms"
+        assert w_root["children"][0]["title"] == "Aeliana"
+        assert "elfe" in w_root["children"][0]["content"] and len(w_root["children"][0]["content"]) == len("elfe") + 1
         reloaded2 = Project.open(root)
-        found = reloaded2.get_wiki_note(default_cat["id"], note["id"])
-        assert found["content"] == "elfe"
+
+        tmp = win.project.add_node(title="Temporaire")
+        win._reload_tree()
+        assert win.tree.topLevelItemCount() == 3
+        win.project.move_to_trash(tmp["id"])
+        win._reload_tree()
+        assert win.tree.topLevelItemCount() == 3
+        trash_item = win.tree.topLevelItem(2)
+        assert trash_item.data(0, ROLE_TYPE) == "trash"
+        assert trash_item.childCount() == 1
+        assert win.tree.is_in_trash(trash_item.child(0))
+        win._on_tree_clicked(trash_item.child(0), 0)
+        assert win.current_doc_id == n1["id"]
+        tmp2 = win.project.add_node(title="Temp2")
+        win._reload_tree()
+        item_tmp2 = win._find_item(tmp2["id"])
+        win.tree.clearSelection()
+        item_tmp2.setSelected(True)
+        win._delete_selected_nodes()
+        assert win.project.find(tmp2["id"]) is None
+        assert len(win.project.data["trash"]) == 2
+        win.project.empty_trash()
+        win._reload_tree()
+        assert win.tree.topLevelItemCount() == 2
+        assert all(win.tree.topLevelItem(i).data(0, ROLE_TYPE) != "trash" for i in range(2))
+
+        win.project.move_wikinode_to_trash(w2["id"])
+        win._reload_wiki()
+        assert win.side.wiki_tree.topLevelItemCount() == 2
+        wtrash = win.side.wiki_tree.topLevelItem(1)
+        assert wtrash.data(0, ROLE_TYPE) == "trash"
+        assert wtrash.childCount() == 1
+        w3 = win.project.add_wikinode(title="Supp")
+        win._reload_wiki()
+        it3 = win.side.wiki_tree.find_item(w3["id"])
+        win.side.wiki_tree.clearSelection()
+        it3.setSelected(True)
+        win._delete_selected_wikinodes()
+        assert win.project.get_wikinode(w3["id"]) is None
+        assert len(win.project.data["wiki_trash"]) == 2
+        win.project.empty_wiki_trash()
+        win._reload_wiki()
+        assert win.side.wiki_tree.topLevelItemCount() == 1
+
+        with tempfile.TemporaryDirectory() as rootN:
+            winN = MainWindow()
+            winN.show()
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("ProjetDef", True)
+            ):
+                winN.new_project()
+            assert winN.project is not None
+            new_tree = winN.project.data["tree"]
+            assert len(new_tree) == 1
+            assert new_tree[0]["title"] == tr("default_node")
+            assert winN.tree.topLevelItemCount() == 1
+            assert winN.tree.topLevelItem(0).data(0, ROLE_ID) == new_tree[0]["id"]
+            assert storage.read_document(rootN, new_tree[0]["id"]) == ""
+            winN.close_project()
+            assert winN.project is None
 
         manuscript = build_manuscript(reloaded2)
         assert manuscript.blockCount() >= 4

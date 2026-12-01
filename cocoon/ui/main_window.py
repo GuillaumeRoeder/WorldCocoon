@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QSplitter,
     QStackedWidget,
-    QTreeWidgetItem,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -28,7 +28,7 @@ from .editor import Editor
 from .home_page import HomePage
 from .side_panel import SidePanel
 from .sticker_dialog import StickerDialog
-from .tree_widget import ROLE_ID, ROLE_PARENT, ROLE_TYPE, ProjectTree, color_icon
+from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
 
 
 class MainWindow(QMainWindow):
@@ -56,20 +56,29 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.home)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
+        tree_container = QWidget()
+        tree_layout = QVBoxLayout(tree_container)
+        tree_layout.setContentsMargins(0, 0, 0, 0)
         self.tree = ProjectTree()
         self.tree.itemClicked.connect(self._on_tree_clicked)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
+        self.btn_delete_node = QPushButton(tr("delete"))
+        self.btn_delete_node.clicked.connect(self._delete_selected_nodes)
+        tree_layout.addWidget(self.tree)
+        tree_layout.addWidget(self.btn_delete_node)
         self.editor = Editor()
         self.editor.textChanged.connect(self._on_text_changed)
         self.side = SidePanel()
-        self.side.btn_category.clicked.connect(self._on_new_category)
-        self.side.btn_note.clicked.connect(self._on_new_note)
         self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
+        self.side.wiki_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.side.wiki_tree.customContextMenuRequested.connect(self._on_wiki_context_menu)
+        self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
+        self.side.btn_delete_wiki.clicked.connect(self._delete_selected_wikinodes)
         self.side.notes_edit.textChanged.connect(self._on_notes_changed)
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
-        splitter.addWidget(self.tree)
+        splitter.addWidget(tree_container)
         splitter.addWidget(self.editor)
         splitter.addWidget(self.side)
         splitter.setStretchFactor(0, 1)
@@ -140,8 +149,8 @@ class MainWindow(QMainWindow):
         self.home.retranslate()
         self.side.setTabText(0, tr("tab_notes"))
         self.side.setTabText(1, tr("tab_wiki"))
-        self.side.btn_category.setText(tr("new_category"))
-        self.side.btn_note.setText(tr("new_note"))
+        self.btn_delete_node.setText(tr("delete"))
+        self.side.btn_delete_wiki.setText(tr("delete"))
         self.mode_label.setText(tr("save_mode"))
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
@@ -261,8 +270,9 @@ class MainWindow(QMainWindow):
         self.from_backup = False
         self.backup_save_warned = False
         self.backup_save_refused = False
+        default_node = self.project.add_node(title=tr("default_node"))
         add_recent(folder, name.strip())
-        self._reload_tree()
+        self._reload_tree(reveal_id=default_node["id"])
         self._reload_wiki()
         self._reload_backup_menu()
         self.stack.setCurrentWidget(self.editor_page)
@@ -330,18 +340,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(tr("app_title"))
         self._update_status()
 
-    def _find_item(self, item_id, parent_item=None):
-        if parent_item is None:
-            items = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
-        else:
-            items = [parent_item.child(i) for i in range(parent_item.childCount())]
-        for item in items:
-            if item.data(0, ROLE_ID) == item_id:
-                return item
-            found = self._find_item(item_id, item)
-            if found is not None:
-                return found
-        return None
+    def _find_item(self, item_id):
+        return self.tree.find_item(item_id)
 
     def _reload_tree(self, reveal_id=None):
         expanded = set()
@@ -357,7 +357,12 @@ class MainWindow(QMainWindow):
         self.tree.clear()
         if self.project is not None:
             stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
-            self.tree.build(self.project.data["tree"], stickers=stickers)
+            self.tree.build_with_trash(
+                self.project.data["tree"],
+                self.project.data.get("trash", []),
+                tr("trash"),
+                stickers,
+            )
 
         def _apply(item):
             if item.data(0, ROLE_ID) in expanded:
@@ -376,23 +381,27 @@ class MainWindow(QMainWindow):
                     parent = parent.parent()
                 item.setExpanded(True)
 
-    def _reload_wiki(self):
+    def _reload_wiki(self, reveal_id=None):
         self.side.wiki_tree.clear()
         if self.project is None:
             return
-        for category in self.project.data["wiki"]:
-            cat_item = QTreeWidgetItem(self.side.wiki_tree)
-            cat_item.setText(0, category["title"] or tr("untitled"))
-            cat_item.setData(0, ROLE_ID, category["id"])
-            cat_item.setData(0, ROLE_TYPE, "wiki_category")
-            for note in category["notes"]:
-                note_item = QTreeWidgetItem(cat_item)
-                note_item.setText(0, note["title"] or tr("untitled"))
-                note_item.setData(0, ROLE_ID, note["id"])
-                note_item.setData(0, ROLE_TYPE, "wiki_note")
+        self.side.wiki_tree.build_with_trash(
+            self.project.data["wiki"],
+            self.project.data.get("wiki_trash", []),
+            tr("trash"),
+        )
+        if reveal_id is not None:
+            item = self.side.wiki_tree.find_item(reveal_id)
+            if item is not None:
+                parent = item.parent()
+                while parent is not None:
+                    parent.setExpanded(True)
+                    parent = parent.parent()
 
     def _on_tree_clicked(self, item, column):
         if self.project is None or item is None:
+            return
+        if self.tree.is_in_trash(item):
             return
         self._save_current_document()
         doc_id = item.data(0, ROLE_ID)
@@ -450,6 +459,15 @@ class MainWindow(QMainWindow):
         if not self._ensure_project():
             return
         item = self.tree.itemAt(pos)
+        if item is not None and self.tree.is_in_trash(item):
+            menu = QMenu(self)
+            action_empty = menu.addAction(tr("empty_trash"))
+            chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
+            if chosen == action_empty:
+                self.project.empty_trash()
+                self._touch()
+                self._reload_tree()
+            return
         menu = QMenu(self)
         action_add = action_child = action_sibling = action_wrap = None
         action_rename = action_delete = None
@@ -505,9 +523,9 @@ class MainWindow(QMainWindow):
                 self._reload_tree()
         elif chosen == action_delete and item is not None:
             item_id = item.data(0, ROLE_ID)
-            self.project.remove(item_id)
+            self.project.move_to_trash(item_id)
             self._touch()
-            if item_id == self.current_doc_id:
+            if self.current_doc_id is not None and self.project.find(self.current_doc_id) is None:
                 self.current_doc_id = None
                 self.editor.blockSignals(True)
                 self.editor.clear()
@@ -526,55 +544,129 @@ class MainWindow(QMainWindow):
             return False
         return True
 
-    def _on_new_category(self):
-        if not self._ensure_project():
+    def _delete_selected_nodes(self):
+        if self.project is None:
             return
-        title, ok = QInputDialog.getText(self, tr("new_category"), tr("category_name"))
-        if not ok:
+        items = [item for item in self.tree.selectedItems() if not self.tree.is_in_trash(item)]
+        if not items:
             return
-        self.project.add_wiki_category(title.strip())
+        for item in items:
+            self.project.move_to_trash(item.data(0, ROLE_ID))
         self._touch()
-        self._reload_wiki()
+        if self.current_doc_id is not None and self.project.find(self.current_doc_id) is None:
+            self.current_doc_id = None
+            self.editor.blockSignals(True)
+            self.editor.clear()
+            self.editor.blockSignals(False)
+        self._reload_tree()
+        self._update_status()
 
-    def _on_new_note(self):
-        if not self._ensure_project():
+    def _ask_add_wikinode(self, parent_id):
+        title, ok = QInputDialog.getText(self, tr("new_wikinode"), tr("node_name"))
+        if not ok or not title.strip():
             return
-        wiki = self.project.data["wiki"]
-        if not wiki:
-            self.project.add_wiki_category(tr("default_category"))
-            wiki = self.project.data["wiki"]
-        item = self.side.wiki_tree.currentItem()
-        if item is not None and item.data(0, ROLE_TYPE) == "wiki_note":
-            item = item.parent()
-        category_id = item.data(0, ROLE_ID) if item is not None else wiki[0]["id"]
-        title, ok = QInputDialog.getText(self, tr("new_note"), tr("note_title"))
-        if not ok:
-            return
-        self.project.add_wiki_note(category_id, title.strip())
+        node = self.project.add_wikinode(parent_id, title.strip())
         self._touch()
-        self._reload_wiki()
+        self._reload_wiki(reveal_id=node["id"])
+
+    def _on_wiki_context_menu(self, pos):
+        if self.project is None:
+            return
+        item = self.side.wiki_tree.itemAt(pos)
+        if item is not None and self.side.wiki_tree.is_in_trash(item):
+            menu = QMenu(self)
+            action_empty = menu.addAction(tr("empty_trash"))
+            chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+            if chosen == action_empty:
+                self.project.empty_wiki_trash()
+                self._touch()
+                self._reload_wiki()
+            return
+        menu = QMenu(self)
+        action_add = action_child = action_sibling = None
+        action_rename = action_delete = None
+        if item is None:
+            action_add = menu.addAction(tr("new_wikinode"))
+        else:
+            action_child = menu.addAction(tr("wikinode_child"))
+            action_sibling = menu.addAction(tr("wikinode_sibling"))
+            menu.addSeparator()
+            action_rename = menu.addAction(tr("rename"))
+            action_delete = menu.addAction(tr("delete"))
+        chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+        if chosen is None:
+            return
+        if chosen == action_add:
+            self._ask_add_wikinode(None)
+        elif chosen == action_child:
+            self._ask_add_wikinode(item.data(0, ROLE_ID))
+        elif chosen == action_sibling:
+            self._ask_add_wikinode(item.data(0, ROLE_PARENT))
+        elif chosen == action_rename and item is not None:
+            title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
+            if ok and title.strip():
+                self.project.rename_wikinode(item.data(0, ROLE_ID), title.strip())
+                self._touch()
+                self._reload_wiki()
+        elif chosen == action_delete and item is not None:
+            wid = item.data(0, ROLE_ID)
+            self.project.move_wikinode_to_trash(wid)
+            self._touch()
+            if self.current_wiki == wid:
+                self.current_wiki = None
+                self.side.wiki_edit.blockSignals(True)
+                self.side.wiki_edit.clear()
+                self.side.wiki_edit.blockSignals(False)
+            self._reload_wiki()
 
     def _on_wiki_clicked(self, item, column):
-        if self.project is None or item.data(0, ROLE_TYPE) != "wiki_note":
+        if self.project is None or item is None:
             return
-        category_id = item.parent().data(0, ROLE_ID)
-        note_id = item.data(0, ROLE_ID)
-        self.current_wiki = (category_id, note_id)
-        note = self.project.get_wiki_note(category_id, note_id)
+        if self.side.wiki_tree.is_in_trash(item):
+            return
+        wid = item.data(0, ROLE_ID)
+        self.current_wiki = wid
+        node = self.project.get_wikinode(wid)
         self.side.wiki_edit.blockSignals(True)
-        self.side.wiki_edit.setPlainText(note["content"] if note else "")
+        self.side.wiki_edit.setPlainText(node["content"] if node else "")
         self.side.wiki_edit.blockSignals(False)
 
     def _on_wiki_note_changed(self):
         if self.project is not None and self.current_wiki is not None:
-            category_id, note_id = self.current_wiki
-            self.project.set_wiki_note(category_id, note_id, self.side.wiki_edit.toPlainText())
+            self.project.set_wikinode_content(self.current_wiki, self.side.wiki_edit.toPlainText())
             self._touch()
 
-    def _on_tree_order_changed(self):
-        if not self._ensure_project():
+    def _delete_selected_wikinodes(self):
+        if self.project is None:
             return
-        self.project.data["tree"] = self.tree.collect_nodes()
+        items = [item for item in self.side.wiki_tree.selectedItems() if not self.side.wiki_tree.is_in_trash(item)]
+        if not items:
+            return
+        for item in items:
+            self.project.move_wikinode_to_trash(item.data(0, ROLE_ID))
+        self._touch()
+        if self.current_wiki is not None and self.project.get_wikinode(self.current_wiki) is None:
+            self.current_wiki = None
+            self.side.wiki_edit.blockSignals(True)
+            self.side.wiki_edit.clear()
+            self.side.wiki_edit.blockSignals(False)
+        self._reload_wiki()
+
+    def _on_wiki_order_changed(self):
+        if self.project is None:
+            return
+        wiki, wiki_trash = self.side.wiki_tree.collect_with_trash()
+        self.project.data["wiki"] = wiki
+        self.project.data["wiki_trash"] = wiki_trash
+        self.project.save()
+        self._touch()
+
+    def _on_tree_order_changed(self):
+        if self.project is None:
+            return
+        nodes, trash = self.tree.collect_with_trash()
+        self.project.data["tree"] = nodes
+        self.project.data["trash"] = trash
         self.project.save()
         self._touch()
 

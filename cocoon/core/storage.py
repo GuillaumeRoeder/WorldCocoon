@@ -42,8 +42,10 @@ def create_project(root, name, language):
         "save_mode": "auto",
         "stickers": [],
         "tree": [],
+        "trash": [],
         "notes": {},
         "wiki": [],
+        "wiki_trash": [],
     }
     save_project(root, data)
     return data
