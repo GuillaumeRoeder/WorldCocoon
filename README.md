@@ -36,12 +36,12 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - Sauvegarde **dynamique** (par défaut pour tout nouveau projet, à chaque changement) ou **contrôlée** (Ctrl+S manuel) — radios en barre de statut, mode **mémorisé par projet** dans `project.json`, indicateur « non sauvegardé »
 - **Backups** = freezes dans `backups/` : bouton « Backup » fige le projet ; l'ouvrir (menu Fichier ou bouton ▸ sur la ligne du projet à l'accueil) le **charge en mémoire** par-dessus le projet — le disque n'est modifié que si tu sauvegardes (double popup à la 1re) — le backup n'est jamais modifié ; écraser/supprimer uniquement via « Gérer les backups… » (clic droit)
 
-### v1.5 — distribution et correcteur orthographique (prévu)
+### v1.5 — distribution et outils locaux (en cours)
 
 - Packaging PyInstaller (`.exe` Windows + AppImage Linux) + CI GitHub Actions → page Releases (tout `cocoon/resources/` embarqué, dont les dictionnaires)
 - Correcteur orthographique **100 % local** : moteur Hunspell via **spylls** (pur Python, MPL 2.0), dictionnaires embarqués dans `cocoon/resources/dicts/` — `fr_FR` **Dicollecte** (MPL 2.0) par défaut, `en_US`/`en_GB` optionnels ; fautes soulignées en rouge dans l'éditeur, suggestions au clic droit, « ajouter au dictionnaire » (perso, par projet), langue choisie par projet (`spell_lang` dans `project.json`) — **fait** (`vibe/spellcheck-b94b65`)
 - **Export/import de projet** : Fichier → « Exporter le projet… » crée une archive `.cocoon` (zip du cocon : project.json, documents/, stats.json, backups en option) ; « Importer un projet… » la restaure sur une autre machine (dossier vide, vérification + anti zip-slip), puis ouvre le projet
-- **Autocomplétion** façon VS Code : onglet « Mots » sous Notes/Wiki (liste de mots reconnus du projet, éditable, persistée dans `project.json` → `glossary`) ; dès 2 lettres tapées dans l'éditeur, popup de propositions (glossaire + mots déjà utilisés dans le projet, triés par fréquence) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer
+- **Autocomplétion** façon VS Code : onglet « Mots » sous Notes/Wiki (liste de mots reconnus du projet, éditable, persistée dans `project.json` → `glossary`) ; dès 2 lettres tapées dans l'éditeur, popup de propositions (glossaire + mots déjà utilisés dans le projet, triés par fréquence) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer — **fait** (`vibe/autocomplete-b94b65`)
 
 ### v1 — confort d'écriture et mise en forme
 

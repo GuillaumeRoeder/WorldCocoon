@@ -861,6 +861,48 @@ def run() -> None:
         assert spell_core.spell_enabled() is True
         assert "fr" in winE._spell_lang_actions and "en" in winE._spell_lang_actions
 
+        from cocoon.core import prefs
+        from cocoon.ui.autocomplete import WordAutocompleter
+        from cocoon.ui.editor import Editor
+
+        ed = Editor()
+        ed.set_autocompleter(WordAutocompleter(ed, lambda: ["maison", "mairie", "chien"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed, "ma")
+        assert ed._autocompleter.popup.isVisible()
+        items = [ed._autocompleter.popup.item(i).text() for i in range(ed._autocompleter.popup.count())]
+        assert "maison" in items and "mairie" in items and "chien" not in items
+        QTest.keyClick(ed, Qt.Key.Key_Return)
+        assert ed.toPlainText() == "maison"
+        QTest.keyClicks(ed, "zz")
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClick(ed, Qt.Key.Key_Escape)
+        prefs.set_ac_min_chars(3)
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "ma")
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed, "i")
+        assert ed._autocompleter.popup.isVisible()
+        prefs.set_ac_min_chars(2)
+        prefs.set_ac_enabled(False)
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "ma")
+        assert not ed._autocompleter.popup.isVisible()
+        prefs.set_ac_enabled(True)
+
+        assert Project.open(root).get_glossary() == []
+        winE.side.words_edit.setText("Aeliana")
+        winE.side.words_add_btn.click()
+        assert "Aeliana" in Project.open(root).get_glossary()
+        assert winE.side.words_list.count() == 1
+        assert "aeliana" in [w.lower() for w in winE._autocomplete_words()]
+        winE._on_word_remove("Aeliana")
+        assert Project.open(root).get_glossary() == []
+        assert winE.side.words_list.count() == 0
+
+        view_menu3 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
+        assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
+        assert tr("tab_words") in [winE.side.tabText(i) for i in range(winE.side.count())]
+
     print("smoke OK")
 
 

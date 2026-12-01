@@ -123,6 +123,31 @@ class Project:
         self.data["tab_stop_cm"] = round(cm, 2)
         self.save()
 
+    def get_glossary(self) -> list:
+        """Retourne le glossaire « Mots » du projet (liste triée de mots uniques, insensible à la casse)."""
+        words = [str(w) for w in self.data.get("glossary", []) if str(w).strip()]
+        return sorted(set(words), key=str.lower)
+
+    def add_glossary_word(self, word: str) -> bool:
+        """Ajoute un mot au glossaire (persisté dans project.json) ; retourne False si vide ou déjà présent."""
+        word = (word or "").strip()
+        if not word:
+            return False
+        glossary = self.get_glossary()
+        if word.lower() in {w.lower() for w in glossary}:
+            return False
+        glossary.append(word)
+        glossary.sort(key=str.lower)
+        self.data["glossary"] = glossary
+        self.save()
+        return True
+
+    def remove_glossary_word(self, word: str) -> None:
+        """Retire un mot du glossaire (persisté)."""
+        glossary = [w for w in self.get_glossary() if w.lower() != (word or "").lower()]
+        self.data["glossary"] = glossary
+        self.save()
+
     def get_spell_lang(self) -> str:
         """Retourne la langue du correcteur du projet (« fr » par défaut, « en » si disponible)."""
         lang = self.data.get("spell_lang", "fr")

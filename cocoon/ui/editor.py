@@ -18,13 +18,20 @@ class Editor(QTextEdit):
         super().__init__(parent)
         self.setAcceptRichText(True)
         self._enter_indent = True
+        self._autocompleter = None
 
     def set_enter_indent(self, enabled: bool) -> None:
         """Active/désactive l'insertion d'une tabulation en début de nouveau paragraphe à chaque Entrée."""
         self._enter_indent = bool(enabled)
 
+    def set_autocompleter(self, completer) -> None:
+        """Attache un WordAutocompleter (popup de suggestions de mots) à l'éditeur."""
+        self._autocompleter = completer
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        """Gère la frappe : remplace --- par — (tiret cadratin), insère une tab en début de paragraphe sur Entrée, joue un son éventuel."""
+        """Gère la frappe : popup de complétion (↑/↓/Entrée/Échap), --- → — (tiret cadratin), tab en début de paragraphe sur Entrée, son éventuel."""
+        if self._autocompleter is not None and self._autocompleter.handle_key(event):
+            return
         if event.text() == "-":
             cursor = self.textCursor()
             pos = cursor.positionInBlock()
@@ -33,6 +40,8 @@ class Editor(QTextEdit):
                 cursor.movePosition(QTextCursor.MoveOperation.Left, QTextCursor.MoveMode.KeepAnchor, 2)
                 cursor.insertText(EM_DASH)
                 self.setTextCursor(cursor)
+                if self._autocompleter is not None:
+                    self._autocompleter.update()
                 self._play_key(event)
                 return
         is_return = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
@@ -41,6 +50,8 @@ class Editor(QTextEdit):
             cursor = self.textCursor()
             cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
             cursor.insertText("\t")
+        if self._autocompleter is not None:
+            self._autocompleter.update()
         self._play_key(event)
 
     def _play_key(self, event: QKeyEvent) -> None:

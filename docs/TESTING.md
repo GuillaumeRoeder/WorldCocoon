@@ -71,6 +71,10 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
 - [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
 
+- [ ] Onglet **Mots** (panneau droit, sous Notes/Wiki) : champ + bouton d'ajout → le mot apparaît dans la liste, dans `glossary` de `project.json` et dans les sources de l'autocomplétion ; clic droit sur un mot → « Supprimer » → il disparaît
+- [ ] Taper **2 lettres** d'un mot connu (glossaire ou mot fréquent du projet) dans l'éditeur → popup de suggestions sous le curseur ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
+- [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

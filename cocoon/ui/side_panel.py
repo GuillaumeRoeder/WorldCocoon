@@ -1,7 +1,19 @@
-"""Panneau latéral droit : onglet Notes (note du node courant) + onglet Wiki (arbre de wikinodes repliable + éditeur rich text)."""
+"""Panneau latéral droit : onglets Notes (node courant), Wiki (arbre repliable + éditeur rich text) et Mots (glossaire du projet)."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QSplitter, QTabWidget, QTextEdit, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLineEdit,
+    QListWidget,
+    QMenu,
+    QPushButton,
+    QSplitter,
+    QTabWidget,
+    QTextEdit,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ..core.i18n import tr
 from .format_bar import FormatBar
@@ -9,10 +21,13 @@ from .tree_widget import WikiTree
 
 
 class SidePanel(QTabWidget):
-    """Onglets latéraux : notes du document courant et mini-wiki global (wikinodes en rich text, arbre repliable via ◂/▸)."""
+    """Onglets latéraux : Notes, Wiki (arbre repliable ◂/▸ + éditeur rich text) et Mots (glossaire « mots reconnus » du projet)."""
+
+    wordAddRequested = Signal(str)
+    wordRemoveRequested = Signal(str)
 
     def __init__(self, parent=None):
-        """Construit l'onglet Notes (éditeur riche) et l'onglet Wiki (flèche ◂/▸ + arbre + barre de formatage + éditeur rich text)."""
+        """Construit les trois onglets : Notes, Wiki et Mots (champ + bouton d'ajout, liste avec suppression par clic droit)."""
         super().__init__(parent)
         self.notes_edit = QTextEdit()
         self.notes_edit.setAcceptRichText(True)
@@ -52,6 +67,24 @@ class SidePanel(QTabWidget):
         self._wiki_sizes = None
         self.wiki_toggle.setText("◂")
 
+        words_widget = QWidget()
+        words_layout = QVBoxLayout(words_widget)
+        words_layout.setContentsMargins(4, 4, 4, 4)
+        row = QHBoxLayout()
+        self.words_edit = QLineEdit()
+        self.words_edit.setPlaceholderText(tr("words_add_placeholder"))
+        self.words_edit.returnPressed.connect(self._emit_add)
+        self.words_add_btn = QPushButton(tr("words_add"))
+        self.words_add_btn.clicked.connect(self._emit_add)
+        row.addWidget(self.words_edit)
+        row.addWidget(self.words_add_btn)
+        words_layout.addLayout(row)
+        self.words_list = QListWidget()
+        self.words_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.words_list.customContextMenuRequested.connect(self._on_words_context_menu)
+        words_layout.addWidget(self.words_list)
+        self.addTab(words_widget, tr("tab_words"))
+
     def toggle_wiki_tree(self) -> None:
         """Bascule l'affichage de l'arbre wiki : replié sur le côté, la page wiki ouverte prend toute la largeur."""
         self.set_wiki_tree_visible(not self._wiki_tree_visible)
@@ -65,3 +98,25 @@ class SidePanel(QTabWidget):
         self.wiki_toggle.setText("◂" if self._wiki_tree_visible else "▸")
         if self._wiki_tree_visible and self._wiki_sizes:
             self.wiki_splitter.setSizes(self._wiki_sizes)
+
+    def _emit_add(self) -> None:
+        """Émet wordAddRequested avec le mot saisi (et vide le champ)."""
+        text = self.words_edit.text().strip()
+        if text:
+            self.wordAddRequested.emit(text)
+            self.words_edit.clear()
+
+    def _on_words_context_menu(self, pos) -> None:
+        """Clic droit sur un mot du glossaire → « Supprimer ce mot »."""
+        item = self.words_list.itemAt(pos)
+        if item is None:
+            return
+        menu = QMenu(self)
+        action_delete = menu.addAction(tr("words_delete"))
+        if menu.exec(self.words_list.viewport().mapToGlobal(pos)) == action_delete:
+            self.wordRemoveRequested.emit(item.text())
+
+    def refresh_glossary(self, words: list) -> None:
+        """Recrée la liste du glossaire « Mots »."""
+        self.words_list.clear()
+        self.words_list.addItems([str(w) for w in words])
