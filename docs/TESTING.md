@@ -8,6 +8,10 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 
 ## À vérifier
 
+- [ ] Au lancement sans projet : page d'accueil avec « Nouveau projet… », « Ouvrir un projet… » et « Projets récents »
+- [ ] Créer un projet depuis la page d'accueil → l'éditeur s'ouvre et le projet rejoint « Projets récents »
+- [ ] Cliquer un élément de « Projets récents » → le projet se rouvre directement
+- [ ] Fichier → « Fermer le projet » → retour à la page d'accueil
 - [ ] L'arborescence à gauche montre les nodes (chaque node = un fichier éditable)
 - [ ] Cliquer sur un node l'ouvre dans l'éditeur central (contenu visible)
 - [ ] Mise en forme WYSIWYG : sélectionner du texte, `Ctrl+B` gras, `Ctrl+I` italique, `Ctrl+U` souligné, changer la police/taille dans la barre d'outils implicite (ou menu Format si présent), aligner à droite/centrer/justifier

@@ -115,6 +115,18 @@ def run():
         assert 'fo:font-weight="bold"' in content
         assert "Chapitre 1" in content
 
+        from cocoon.recents import load_recents
+
+        win3 = MainWindow()
+        win3.show()
+        assert win3.stack.currentWidget() is win3.home
+        assert win3.open_project(root) is True
+        assert win3.stack.currentWidget() is win3.editor_page
+        assert load_recents()[0]["path"] == root
+        win3.close_project()
+        assert win3.project is None
+        assert win3.stack.currentWidget() is win3.home
+
     print("smoke OK")
 
 

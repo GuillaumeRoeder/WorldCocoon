@@ -7,11 +7,14 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QSplitter,
+    QStackedWidget,
     QTreeWidgetItem,
 )
 
 from . import storage
 from .editor import Editor
+from .home_page import HomePage
+from .recents import add_recent
 from .exporters import export_docx, export_odt, export_pdf
 from .i18n import current_language, set_language, tr
 from .manuscript import build_manuscript
@@ -31,6 +34,13 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
 
     def _build_ui(self):
+        self.stack = QStackedWidget()
+        self.home = HomePage()
+        self.home.newProjectRequested.connect(self.new_project)
+        self.home.openProjectRequested.connect(self.open_project_dialog)
+        self.home.openRecentRequested.connect(self.open_project)
+        self.stack.addWidget(self.home)
+
         splitter = QSplitter(Qt.Orientation.Horizontal)
         self.tree = ProjectTree()
         self.tree.itemClicked.connect(self._on_tree_clicked)
@@ -51,7 +61,10 @@ class MainWindow(QMainWindow):
         splitter.setStretchFactor(0, 1)
         splitter.setStretchFactor(1, 3)
         splitter.setStretchFactor(2, 1)
-        self.setCentralWidget(splitter)
+        self.editor_page = splitter
+        self.stack.addWidget(splitter)
+        self.setCentralWidget(self.stack)
+        self.stack.setCurrentWidget(self.home)
         self.status = QLabel("")
         self.statusBar().addPermanentWidget(self.status)
         self._update_status()
@@ -63,6 +76,8 @@ class MainWindow(QMainWindow):
         action_new.triggered.connect(self.new_project)
         action_open = menu_file.addAction(tr("open_project"))
         action_open.triggered.connect(self.open_project_dialog)
+        action_close = menu_file.addAction(tr("close_project"))
+        action_close.triggered.connect(self.close_project)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -76,7 +91,11 @@ class MainWindow(QMainWindow):
             action.triggered.connect(lambda checked=False, k=kind: self.export_manuscript(k))
 
     def _retranslate(self):
-        self.setWindowTitle(tr("app_title"))
+        if self.project is None:
+            self.setWindowTitle(tr("app_title"))
+        else:
+            self.setWindowTitle(f"{tr('app_title')} — {self.project.data.get('name', '')}")
+        self.home.retranslate()
         self.side.setTabText(0, tr("tab_notes"))
         self.side.setTabText(1, tr("tab_wiki"))
         self.side.btn_category.setText(tr("new_category"))
@@ -101,8 +120,11 @@ class MainWindow(QMainWindow):
         self.project = Project.create(folder, name.strip(), current_language())
         self.current_doc_id = None
         self.current_wiki = None
+        add_recent(folder, name.strip())
         self._reload_tree()
         self._reload_wiki()
+        self.stack.setCurrentWidget(self.editor_page)
+        self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
 
     def open_project_dialog(self):
         folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
@@ -112,7 +134,8 @@ class MainWindow(QMainWindow):
     def open_project(self, folder):
         project = Project.open(folder)
         if project is None:
-            return
+            QMessageBox.warning(self, tr("app_title"), tr("not_a_project"))
+            return False
         self.project = project
         self.current_doc_id = None
         self.current_wiki = None
@@ -122,8 +145,29 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.blockSignals(True)
         self.side.notes_edit.clear()
         self.side.notes_edit.blockSignals(False)
+        add_recent(folder, project.data.get("name", ""))
         self._reload_tree()
         self._reload_wiki()
+        self.stack.setCurrentWidget(self.editor_page)
+        self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
+        self._update_status()
+        return True
+
+    def close_project(self):
+        self._save_current_document()
+        if self.project is not None:
+            self.project.save()
+        self.project = None
+        self.current_doc_id = None
+        self.current_wiki = None
+        self.editor.blockSignals(True)
+        self.editor.clear()
+        self.editor.blockSignals(False)
+        self._reload_tree()
+        self._reload_wiki()
+        self.home.refresh()
+        self.stack.setCurrentWidget(self.home)
+        self.setWindowTitle(tr("app_title"))
         self._update_status()
 
     def _reload_tree(self):
@@ -133,7 +177,7 @@ class MainWindow(QMainWindow):
 
     def _reload_wiki(self):
         self.side.wiki_tree.clear()
-        if not self._ensure_project():
+        if self.project is None:
             return
         for category in self.project.data["wiki"]:
             cat_item = QTreeWidgetItem(self.side.wiki_tree)

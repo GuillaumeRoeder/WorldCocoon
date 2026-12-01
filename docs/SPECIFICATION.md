@@ -21,6 +21,7 @@ mon-projet/
 
 ## 3. Écran principal
 
+- **Page d'accueil** (affichée tant qu'aucun projet n'est ouvert) : « Nouveau projet… », « Ouvrir un projet… », liste des **projets récents** (QSettings local, max 10, clic = réouverture directe). Menu Fichier → « Fermer le projet » ramène à cette page.
 - **Gauche** : arborescence du projet en **nodes** (chaque node est un fichier éditable, avec enfants possibles), réorganisable par glisser-déposer. Clic droit : ajouter un node (racine, enfant, même niveau), créer un node parent pour la sélection, renommer, supprimer.
 - **Centre** : éditeur WYSIWYG.
 - **Droite** : panneau latéral avec deux vues (onglets, extensible à l'empilement) :
