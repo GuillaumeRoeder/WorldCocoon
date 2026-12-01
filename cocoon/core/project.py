@@ -1,14 +1,21 @@
+"""Modèle d'un projet Cocoon : arborescence de nodes, corbeilles, notes, wiki, stickers, modes de sauvegarde.
+
+Aucune widget Qt ici : ce module est testable hors interface.
+"""
+
 import uuid
 from pathlib import Path
 
-from . import storage
+from . import stats, storage
 
 
-def new_id():
+def new_id() -> str:
+    """Génère un identifiant court (12 caractères hexadécimaux) pour un node."""
     return uuid.uuid4().hex[:12]
 
 
-def _normalize(data):
+def _normalize(data: dict) -> dict:
+    """Normalise le dict du projet à l'ouverture : corbeilles par défaut et migration de l'ancien wiki catégories/notes en wikinodes."""
     data.setdefault("trash", [])
     data.setdefault("wiki_trash", [])
     wiki = []
@@ -41,39 +48,78 @@ def _normalize(data):
 
 
 class Project:
-    def __init__(self, root, data):
+    """Un cocon ouvert : racine disque + données en mémoire (`data`), avec autosave optionnel."""
+
+    def __init__(self, root: str | Path, data: dict):
+        """Construit le projet depuis un dossier racine et son dict (déjà normalisé)."""
         self.root = root
         self.data = _normalize(data)
         self.autosave = True
         self.view_dir = None
 
     @classmethod
-    def open(cls, root):
+    def open(cls, root: str | Path) -> "Project | None":
+        """Ouvre un cocon existant ; retourne None si le dossier ne contient pas de project.json."""
         data = storage.load_project(root)
         if data is None:
             return None
         return cls(root, data)
 
     @classmethod
-    def create(cls, root, name, language):
+    def create(cls, root: str | Path, name: str, language: str) -> "Project":
+        """Crée un nouveau cocon sur le disque et le retourne ouvert."""
         data = storage.create_project(root, name, language)
         return cls(root, data)
 
-    def save(self):
+    def save(self) -> None:
+        """Écrit project.json sur le disque si l'autosave est active."""
         if self.autosave:
             storage.save_project(self.root, self.data)
 
-    def force_save(self):
+    def force_save(self) -> None:
+        """Écrit project.json sur le disque même si l'autosave est désactivée."""
         storage.save_project(self.root, self.data)
 
-    def get_save_mode(self):
+    def rename_project(self, name: str) -> str | None:
+        """Renomme le projet (champ `name`) ; retourne le nouveau nom ou None si le nom est vide."""
+        name = (name or "").strip()
+        if name:
+            self.data["name"] = name
+            self.save()
+            return name
+        return None
+
+    def get_editor_warmth(self) -> int:
+        """Retourne la chaleur de page persistée (0–100), 0 par défaut."""
+        try:
+            return max(0, min(100, int(self.data.get("editor_warmth", 0))))
+        except (TypeError, ValueError):
+            return 0
+
+    def set_editor_warmth(self, value: int) -> None:
+        """Persiste la chaleur de page (bornée à 0–100) dans le projet."""
+        try:
+            value = max(0, min(100, int(value)))
+        except (TypeError, ValueError):
+            return
+        self.data["editor_warmth"] = value
+        self.save()
+
+    def total_stats(self, overrides: dict | None = None) -> dict:
+        """Retourne les statistiques de complexité agrégeées sur tout le manuscrit (voir core/stats.py)."""
+        return stats.project_stats(self, overrides)
+
+    def get_save_mode(self) -> str:
+        """Retourne le mode de sauvegarde du projet (« auto » ou « manual »)."""
         return self.data.get("save_mode", "auto")
 
-    def set_save_mode(self, mode):
+    def set_save_mode(self, mode: str) -> None:
+        """Persiste le mode de sauvegarde dans project.json (écrit même en autosave off)."""
         self.data["save_mode"] = mode
         storage.save_project(self.root, self.data)
 
-    def add_node(self, parent_id=None, title=""):
+    def add_node(self, parent_id: str | None = None, title: str = "") -> dict | None:
+        """Ajoute un node (fichier HTML vide créé) ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
@@ -83,7 +129,8 @@ class Project:
         self.save()
         return node
 
-    def _insert(self, parent_id, node):
+    def _insert(self, parent_id: str | None, node: dict) -> None:
+        """Insère un node à la racine ou sous le parent donné."""
         if parent_id is None:
             self.data["tree"].append(node)
             return
@@ -91,7 +138,8 @@ class Project:
         if parent is not None:
             parent["children"].append(node)
 
-    def wrap_in_parent(self, node_ids, title=""):
+    def wrap_in_parent(self, node_ids: list, title: str = "") -> dict | None:
+        """Regroupe les nodes donnés sous un nouveau node parent ; retourne le parent ou None."""
         title = (title or "").strip()
         if not node_ids or not title:
             return None
@@ -102,7 +150,8 @@ class Project:
         self.save()
         return parent_node
 
-    def _wrap_into(self, nodes, node_ids, parent_node):
+    def _wrap_into(self, nodes: list, node_ids: set, parent_node: dict) -> bool:
+        """Recursion interne de wrap_in_parent : déplace les nodes ciblés sous parent_node, in situ."""
         if not any(node["id"] in node_ids for node in nodes):
             for node in nodes:
                 if self._wrap_into(node["children"], node_ids, parent_node):
@@ -121,7 +170,8 @@ class Project:
         nodes[:] = new_nodes
         return True
 
-    def find(self, item_id, nodes=None):
+    def find(self, item_id: str, nodes: list | None = None) -> dict | None:
+        """Recherche un node par id dans l'arborescence (récursif) ; None si absent."""
         if nodes is None:
             nodes = self.data["tree"]
         for node in nodes:
@@ -132,7 +182,8 @@ class Project:
                 return found
         return None
 
-    def _pop(self, item_id, nodes):
+    def _pop(self, item_id: str, nodes: list) -> dict | None:
+        """Retire et retourne le node d'id donné dans la liste (récursif)."""
         for index, node in enumerate(nodes):
             if node["id"] == item_id:
                 return nodes.pop(index)
@@ -141,7 +192,8 @@ class Project:
                 return popped
         return None
 
-    def move_to_trash(self, item_id):
+    def move_to_trash(self, item_id: str) -> dict | None:
+        """Envoie un node (et ses enfants) dans la corbeille ; retourne le node déplacé."""
         node = self._pop(item_id, self.data["tree"])
         if node is not None:
             self.data.setdefault("trash", []).append(node)
@@ -149,30 +201,35 @@ class Project:
             return node
         return None
 
-    def empty_trash(self):
+    def empty_trash(self) -> None:
+        """Vide la corbeille des nodes."""
         self.data["trash"] = []
         self.save()
 
-    def rename(self, item_id, title):
+    def rename(self, item_id: str, title: str) -> None:
+        """Renomme un node (titre vide ignoré)."""
         title = (title or "").strip()
         node = self.find(item_id)
         if node is not None and title:
             node["title"] = title
             self.save()
 
-    def list_stickers(self):
+    def list_stickers(self) -> list:
+        """Retourne la liste des stickers (couleurs nommées) du projet."""
         return self.data.setdefault("stickers", [])
 
-    def add_sticker(self, color, label=""):
+    def add_sticker(self, color: str, label: str = "") -> dict:
+        """Ajoute un sticker (couleur hex + label) et le retourne."""
         sticker = {"id": new_id(), "color": color, "label": label}
         self.data.setdefault("stickers", []).append(sticker)
         self.save()
         return sticker
 
-    def remove_sticker(self, sticker_id):
+    def remove_sticker(self, sticker_id: str) -> None:
+        """Supprime un sticker et le retire de tous les nodes qui l'avaient."""
         self.data["stickers"] = [s for s in self.data.get("stickers", []) if s["id"] != sticker_id]
 
-        def _clear(nodes):
+        def _clear(nodes: list) -> None:
             for node in nodes:
                 if node.get("sticker") == sticker_id:
                     node["sticker"] = None
@@ -181,33 +238,40 @@ class Project:
         _clear(self.data["tree"])
         self.save()
 
-    def set_node_sticker(self, node_id, sticker_id):
+    def set_node_sticker(self, node_id: str, sticker_id: str | None) -> None:
+        """Pose (ou retire, sticker_id=None) un sticker sur un node."""
         node = self.find(node_id)
         if node is not None:
             node["sticker"] = sticker_id
             self.save()
 
-    def load_document(self, doc_id):
+    def load_document(self, doc_id: str) -> str:
+        """Lit le HTML d'un document ; si un backup est chargé en mémoire (view_dir), lit d'abord dans le backup."""
         if self.view_dir is not None:
             overlay = Path(self.view_dir) / "documents" / f"{doc_id}.html"
             if overlay.exists():
                 return overlay.read_text(encoding="utf-8")
         return storage.read_document(self.root, doc_id)
 
-    def save_document(self, doc_id, html):
+    def save_document(self, doc_id: str, html: str) -> None:
+        """Écrit le HTML d'un document dans le projet (jamais dans le backup)."""
         storage.write_document(self.root, doc_id, html)
 
-    def get_notes(self, doc_id):
+    def get_notes(self, doc_id: str) -> str:
+        """Retourne la note (HTML) associée à un node."""
         return self.data["notes"].get(doc_id, "")
 
-    def set_notes(self, doc_id, html):
+    def set_notes(self, doc_id: str, html: str) -> None:
+        """Enregistre la note (HTML) d'un node."""
         self.data["notes"][doc_id] = html
         self.save()
 
-    def list_wiki(self):
+    def list_wiki(self) -> list:
+        """Retourne la liste des wikinodes racine."""
         return self.data["wiki"]
 
-    def add_wikinode(self, parent_id=None, title=""):
+    def add_wikinode(self, parent_id: str | None = None, title: str = "") -> dict | None:
+        """Ajoute un wikinode ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
@@ -221,7 +285,8 @@ class Project:
         self.save()
         return node
 
-    def get_wikinode(self, wid, nodes=None):
+    def get_wikinode(self, wid: str, nodes: list | None = None) -> dict | None:
+        """Recherche un wikinode par id (récursif) ; None si absent."""
         if nodes is None:
             nodes = self.data["wiki"]
         for node in nodes:
@@ -232,20 +297,23 @@ class Project:
                 return found
         return None
 
-    def rename_wikinode(self, wid, title):
+    def rename_wikinode(self, wid: str, title: str) -> None:
+        """Renomme un wikinode (titre vide ignoré)."""
         title = (title or "").strip()
         node = self.get_wikinode(wid)
         if node is not None and title:
             node["title"] = title
             self.save()
 
-    def set_wikinode_content(self, wid, content):
+    def set_wikinode_content(self, wid: str, content: str) -> None:
+        """Enregistre le contenu (rich text HTML) d'un wikinode."""
         node = self.get_wikinode(wid)
         if node is not None:
             node["content"] = content
             self.save()
 
-    def move_wikinode_to_trash(self, wid):
+    def move_wikinode_to_trash(self, wid: str) -> dict | None:
+        """Envoie un wikinode (et ses enfants) dans la corbeille wiki ; retourne le node déplacé."""
         node = self._pop(wid, self.data["wiki"])
         if node is not None:
             self.data.setdefault("wiki_trash", []).append(node)
@@ -253,6 +321,7 @@ class Project:
             return node
         return None
 
-    def empty_wiki_trash(self):
+    def empty_wiki_trash(self) -> None:
+        """Vide la corbeille wiki."""
         self.data["wiki_trash"] = []
         self.save()
