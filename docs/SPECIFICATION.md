@@ -43,7 +43,7 @@ mon-projet/
 
 ## 5. Édition WYSIWYG et raccourcis typographiques
 
-- Gras/italique/souligné (Ctrl+B/I/U), alignements, police, taille, paragraphes.
+- Gras/italique/souligné (Ctrl+B/I/U), alignements, **police** (`QFontComboBox` dans la barre de formatage), taille, paragraphes. **Police par défaut du projet** : presets manuscrit/roman (`core/fonts.py` : Times New Roman, Garamond, Georgia, Cambria, Palatino, Courier New, Calibri, Arial…), choisie dans Projet → Options du projet (`default_font` dans `project.json`), appliquée via `QTextDocument.setDefaultFont` aux trois éditeurs riches.
 - **v1 (implémenté)** : barre d'outils de formatage au-dessus de l'éditeur (`FormatBar`), partagée avec l'éditeur wiki : gras, italique, souligné, taille de police, **couleur de texte** (sélecteur de couleur, `QTextCharFormat` foreground) ; **alignements** gauche/centre/droite/justifié (Ctrl+L/E/R/J) ; **gestion de paragraphe** (menu ¶ : retrait de première ligne ±, interligne simple/1,15/1,5/double via `QTextBlockFormat.setLineHeight`, espace après en pt via `setBottomMargin`). **Tabulation par défaut façon manuscrit** : 1,25 cm (retrait de première ligne), réglable dans Projet → Options du projet (`tab_stop_cm` dans `project.json`, appliquée via `QTextOption.setTabStopDistance` converti en px selon le DPI — PySide6 n'expose pas `QTextDocument.setDefaultTabStop`). Menu **Son** dédié (checkbox sons de machine à écrire).
 - `---` → tiret cadratin — (conversion live dans `Editor.keyPressEvent`).
 - Entrée = nouveau paragraphe (comportement natif QTextEdit, façon traitement de texte). **v1 (implémenté)** : si l'option « Entrée avec retrait » est active (défaut), une **tabulation** est insérée en début du nouveau paragraphe (retrait de première ligne = la tabulation par défaut, 1,25 cm) — option par projet `enter_indent` dans `project.json`, réglable dans Projet → Options du projet.
@@ -134,6 +134,7 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 - **v1 — options du projet et thèmes d'interface (FAIT)** :
   - boîte de dialogue **« Options du projet »** permettant de **renommer le projet** (réécrit `name` dans `project.json`, mis à jour dans le titre de fenêtre et la liste des récents) ;
   - option **« Entrée = nouveau paragraphe avec tabulation (retrait) »** (`enter_indent`, défaut oui) ;
+  - **police par défaut** du projet parmi les presets manuscrit/roman (`default_font`) ;
   - **slider de « chaleur » en bas de la zone d'édition** : fait virer la couleur de la page éditée du blanc vers un **orange chaud (mode soir)**, valeur 0–100 persistée par projet (`editor_warmth` dans `project.json`) ;
   - **thèmes d'UI** : **clair**, **sombre**, et plusieurs palettes de couleurs d'interface (via `QPalette`/stylesheet Qt, choix persisté en QSettings global, appliqué à toute l'interface).
 - **v1.5 — distribution + correcteur orthographique** : packaging PyInstaller (build `.exe` Windows + AppImage Linux → Releases via workflow GitHub Actions ; embarquer tout `cocoon/resources/` dont `dicts/` avec `--add-data`). Prérequis côté compte GitHub : Settings → Actions → General → « Allow all actions » (le token de session ne peut pas le lire/modifier, 403).

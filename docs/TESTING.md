@@ -58,6 +58,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Tant qu'aucun node n'est ouvert : éditeur, barre de formatage, slider de chaleur et Notes **grisés** ; clic sur un node → réactivés ; idem wiki tant qu'aucun wikinode n'est ouvert
 - [ ] Barre de formatage : **alignements** (boutons ←/≡/→/☰ ou Ctrl+L/E/R/J) appliqués au paragraphe ; menu **¶** : retrait de première ligne ±, interligne (simple/1,15/1,5/double), espace après (0/6/12/18 pt)
 - [ ] Tabulation par défaut = **1,25 cm** (retrait manuscrit) ; Projet → Options du projet → modifier la valeur (cm) → appliquée aux éditeurs et persistée (`tab_stop_cm` dans `project.json`)
+- [ ] **Police par défaut** = Times New Roman (preset manuscrit) ; Projet → Options du projet → choisir une autre preset (Garamond, Courier New…) → appliquée aux éditeurs et persistée (`default_font` dans `project.json`)
+- [ ] Barre de formatage : le sélecteur de police (à côté de la taille) liste les polices système et reflète la police courante ; changer la police avec du texte sélectionné → appliqué (`font-family` dans le HTML)
 - [ ] Appuyer sur **Entrée** → nouveau paragraphe qui démarre par une **tabulation** (retrait 1,25 cm) ; Projet → Options du projet → décocher « Entrée avec tabulation » → Entrée = paragraphe simple, sans tab ; option persistée (`enter_indent`)
 - [ ] À l'accueil, le bouton **▸** des backups d'une ligne de récent prend la couleur du thème (et gris quand désactivé)
 

@@ -697,6 +697,30 @@ def run() -> None:
         winE._apply_tab_stops()
         assert winE.editor._enter_indent is True
 
+        from PySide6.QtGui import QFont
+
+        from cocoon.core.fonts import DEFAULT_FONT, MANUSCRIPT_FONTS
+
+        assert DEFAULT_FONT in MANUSCRIPT_FONTS
+        assert Project.open(root).get_default_font() == DEFAULT_FONT
+        dlg_f = ProjectOptionsDialog(winE.project)
+        dlg_f.font_box.setCurrentText("Courier New")
+        dlg_f.name_edit.setText("Test")
+        dlg_f.apply()
+        assert Project.open(root).get_default_font() == "Courier New"
+        winE._apply_default_font()
+        assert winE.editor.document().defaultFont().family() == QFont("Courier New").family()
+        winE.project.set_default_font(DEFAULT_FONT)
+        winE._apply_default_font()
+        assert winE.editor.document().defaultFont().family() == QFont(DEFAULT_FONT).family()
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        cur = winE.editor.textCursor()
+        cur.select(QTextCursor.SelectionType.Document)
+        winE.editor.setTextCursor(cur)
+        winE.format_bar._apply_font(QFont("Georgia"))
+        assert "Georgia" in winE.editor.toHtml()
+
     print("smoke OK")
 
 

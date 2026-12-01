@@ -1,7 +1,8 @@
 """Boîte de dialogue « Options du projet » : renommer le projet + régler la tabulation par défaut (retrait manuscrit, en cm)."""
 
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLineEdit, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLineEdit, QVBoxLayout
 
+from ..core.fonts import MANUSCRIPT_FONTS
 from ..core.i18n import tr
 from ..core.project import Project
 
@@ -26,6 +27,13 @@ class ProjectOptionsDialog(QDialog):
         self.enter_check = QCheckBox(tr("enter_indent_label"))
         self.enter_check.setChecked(project.get_enter_indent())
         form.addRow(self.enter_check)
+        self.font_box = QComboBox()
+        self.font_box.addItems(MANUSCRIPT_FONTS)
+        current_font = project.get_default_font()
+        if current_font not in MANUSCRIPT_FONTS:
+            self.font_box.insertItem(0, current_font)
+        self.font_box.setCurrentText(current_font)
+        form.addRow(tr("font_label"), self.font_box)
         layout.addLayout(form)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self.accept)
@@ -38,6 +46,7 @@ class ProjectOptionsDialog(QDialog):
         name = self.project.rename_project(self.name_edit.text())
         self.project.set_tab_stop_cm(self.tab_spin.value())
         self.project.set_enter_indent(self.enter_check.isChecked())
+        self.project.set_default_font(self.font_box.currentText())
         return name
 
     def accept(self) -> None:

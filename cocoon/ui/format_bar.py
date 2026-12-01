@@ -6,7 +6,7 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QActionGroup, QColor, QFont, QTextBlockFormat, QTextCursor, QTextCharFormat
-from PySide6.QtWidgets import QComboBox, QColorDialog, QMenu, QTextEdit, QToolBar, QToolButton
+from PySide6.QtWidgets import QComboBox, QColorDialog, QFontComboBox, QMenu, QTextEdit, QToolBar, QToolButton
 
 from ..core.i18n import tr
 
@@ -45,6 +45,11 @@ class FormatBar(QToolBar):
         self.btn_underline = self.addAction("U")
         self.btn_underline.setCheckable(True)
         self.btn_underline.triggered.connect(self._toggle_underline)
+
+        self.font_box = QFontComboBox()
+        self.font_box.setMaximumWidth(160)
+        self.font_box.currentFontChanged.connect(self._apply_font)
+        self.addWidget(self.font_box)
 
         self.size_box = QComboBox()
         self.size_box.addItems(FONT_SIZES)
@@ -99,6 +104,7 @@ class FormatBar(QToolBar):
         self.btn_bold.setToolTip(tr("fmt_bold"))
         self.btn_italic.setToolTip(tr("fmt_italic"))
         self.btn_underline.setToolTip(tr("fmt_underline"))
+        self.font_box.setToolTip(tr("fmt_font"))
         self.size_box.setToolTip(tr("fmt_size"))
         self.color_btn.setToolTip(tr("fmt_color"))
         for key, action in self._align_actions.items():
@@ -137,6 +143,10 @@ class FormatBar(QToolBar):
             self.btn_bold.setChecked(int(font.weight()) >= int(QFont.Weight.Bold))
             self.btn_italic.setChecked(font.italic())
             self.btn_underline.setChecked(font.underline())
+            display_font = QFont(font.family())
+            if display_font.pointSizeF() <= 0:
+                display_font.setPointSize(font.pointSizeF() if font.pointSizeF() > 0 else 12)
+            self.font_box.setCurrentFont(display_font)
             size = font.pointSizeF()
             self.size_box.setCurrentText(f"{size:g}" if size else "")
             color = char_format.foreground().color()
@@ -227,6 +237,17 @@ class FormatBar(QToolBar):
         """Bascule le souligné sur la sélection (ou le prochain texte tapé)."""
         fmt = QTextCharFormat()
         fmt.setFontUnderline(checked)
+        self._merge(fmt)
+
+    def _apply_font(self, font: QFont) -> None:
+        """Applique la famille de police choisie à la sélection (ou au prochain texte tapé)."""
+        if self._updating or self._editor is None:
+            return
+        family = font.family()
+        if not family:
+            return
+        fmt = QTextCharFormat()
+        fmt.setFontFamily(family)
         self._merge(fmt)
 
     def _apply_size(self, text: str) -> None:

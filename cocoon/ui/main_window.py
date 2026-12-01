@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
-from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QKeySequence, QShortcut
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from ..core import backup, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
+from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
 from ..core.project import DEFAULT_TAB_STOP_CM, Project
@@ -368,6 +369,7 @@ class MainWindow(QMainWindow):
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
+        self._apply_default_font()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
         self._update_status()
@@ -435,6 +437,7 @@ class MainWindow(QMainWindow):
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
+        self._apply_default_font()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
         self._update_status()
@@ -461,6 +464,7 @@ class MainWindow(QMainWindow):
         self.home.refresh()
         self._load_warmth()
         self._apply_tab_stops()
+        self._apply_default_font()
         self.stack.setCurrentWidget(self.home)
         self.setWindowTitle(tr("app_title"))
         self._update_status()
@@ -634,6 +638,13 @@ class MainWindow(QMainWindow):
             edit.document().setDefaultTextOption(option)
         self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
 
+    def _apply_default_font(self) -> None:
+        """Applique la police par défaut du projet (preset manuscrit/roman) comme police par défaut des trois éditeurs riches."""
+        name = self.project.get_default_font() if self.project is not None else DEFAULT_FONT
+        font = QFont(name)
+        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+            edit.document().setDefaultFont(font)
+
     def _update_status(self) -> None:
         """Met à jour la barre de statut (compteurs, total projet, indicateur non sauvegardé), sa visibilité et l'état grisé des outils d'écriture."""
         self._sync_statusbar()
@@ -731,6 +742,7 @@ class MainWindow(QMainWindow):
             add_recent(self.project.root, name)
             self.setWindowTitle(f"{tr('app_title')} — {name}")
             self._apply_tab_stops()
+            self._apply_default_font()
             self.home.refresh()
 
     def open_stats_dialog(self) -> None:
