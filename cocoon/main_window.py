@@ -1,0 +1,257 @@
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QInputDialog,
+    QLabel,
+    QMainWindow,
+    QMenu,
+    QMessageBox,
+    QSplitter,
+    QTreeWidgetItem,
+)
+
+from . import storage
+from .editor import Editor
+from .i18n import current_language, set_language, tr
+from .project import Project
+from .side_panel import SidePanel
+from .tree_widget import ROLE_ID, ROLE_TYPE, ProjectTree
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.project = None
+        self.current_doc_id = None
+        self.current_wiki = None
+        self._build_ui()
+        self._retranslate()
+        self.resize(1200, 800)
+
+    def _build_ui(self):
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.tree = ProjectTree()
+        self.tree.itemClicked.connect(self._on_tree_clicked)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
+        self.editor = Editor()
+        self.editor.textChanged.connect(self._on_text_changed)
+        self.side = SidePanel()
+        self.side.btn_category.clicked.connect(self._on_new_category)
+        self.side.btn_note.clicked.connect(self._on_new_note)
+        self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
+        self.side.notes_edit.textChanged.connect(self._on_notes_changed)
+        self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
+        splitter.addWidget(self.tree)
+        splitter.addWidget(self.editor)
+        splitter.addWidget(self.side)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 3)
+        splitter.setStretchFactor(2, 1)
+        self.setCentralWidget(splitter)
+        self.status = QLabel("")
+        self.statusBar().addPermanentWidget(self.status)
+        self._update_status()
+
+    def _build_menus(self):
+        self.menuBar().clear()
+        menu_file = self.menuBar().addMenu(tr("menu_file"))
+        action_new = menu_file.addAction(tr("new_project"))
+        action_new.triggered.connect(self.new_project)
+        action_open = menu_file.addAction(tr("open_project"))
+        action_open.triggered.connect(self.open_project_dialog)
+        menu_file.addSeparator()
+        action_quit = menu_file.addAction(tr("quit"))
+        action_quit.triggered.connect(self.close)
+        menu_lang = self.menuBar().addMenu(tr("menu_language"))
+        for lang, label in (("fr", "Français"), ("en", "English")):
+            action = menu_lang.addAction(label)
+            action.triggered.connect(lambda checked=False, value=lang: self.change_language(value))
+
+    def _retranslate(self):
+        self.setWindowTitle(tr("app_title"))
+        self.side.setTabText(0, tr("tab_notes"))
+        self.side.setTabText(1, tr("tab_wiki"))
+        self.side.btn_category.setText(tr("new_category"))
+        self.side.btn_note.setText(tr("new_note"))
+        self._build_menus()
+        self._update_status()
+
+    def change_language(self, lang):
+        set_language(lang)
+        self._retranslate()
+
+    def new_project(self):
+        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
+        if not folder:
+            return
+        if storage.project_file(folder).exists():
+            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+            return
+        name, ok = QInputDialog.getText(self, tr("new_project"), tr("project_name"))
+        if not ok or not name.strip():
+            return
+        self.project = Project.create(folder, name.strip(), current_language())
+        self.current_doc_id = None
+        self.current_wiki = None
+        self._reload_tree()
+        self._reload_wiki()
+
+    def open_project_dialog(self):
+        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
+        if folder:
+            self.open_project(folder)
+
+    def open_project(self, folder):
+        project = Project.open(folder)
+        if project is None:
+            return
+        self.project = project
+        self.current_doc_id = None
+        self.current_wiki = None
+        self.editor.blockSignals(True)
+        self.editor.clear()
+        self.editor.blockSignals(False)
+        self.side.notes_edit.blockSignals(True)
+        self.side.notes_edit.clear()
+        self.side.notes_edit.blockSignals(False)
+        self._reload_tree()
+        self._reload_wiki()
+        self._update_status()
+
+    def _reload_tree(self):
+        self.tree.clear()
+        if self.project is not None:
+            self.tree.build(self.project.data["tree"])
+
+    def _reload_wiki(self):
+        self.side.wiki_tree.clear()
+        if self.project is None:
+            return
+        for category in self.project.data["wiki"]:
+            cat_item = QTreeWidgetItem(self.side.wiki_tree)
+            cat_item.setText(0, category["title"] or tr("untitled"))
+            cat_item.setData(0, ROLE_ID, category["id"])
+            cat_item.setData(0, ROLE_TYPE, "wiki_category")
+            for note in category["notes"]:
+                note_item = QTreeWidgetItem(cat_item)
+                note_item.setText(0, note["title"] or tr("untitled"))
+                note_item.setData(0, ROLE_ID, note["id"])
+                note_item.setData(0, ROLE_TYPE, "wiki_note")
+
+    def _on_tree_clicked(self, item, column):
+        if self.project is None or item.data(0, ROLE_TYPE) != "document":
+            return
+        self._save_current_document()
+        doc_id = item.data(0, ROLE_ID)
+        self.current_doc_id = doc_id
+        self.editor.blockSignals(True)
+        self.editor.setHtml(self.project.load_document(doc_id))
+        self.editor.blockSignals(False)
+        self.side.notes_edit.blockSignals(True)
+        self.side.notes_edit.setHtml(self.project.get_notes(doc_id))
+        self.side.notes_edit.blockSignals(False)
+        self._update_status()
+
+    def _save_current_document(self):
+        if self.project is not None and self.current_doc_id is not None:
+            self.project.save_document(self.current_doc_id, self.editor.toHtml())
+
+    def _on_text_changed(self):
+        self._save_current_document()
+        self._update_status()
+
+    def _on_notes_changed(self):
+        if self.project is not None and self.current_doc_id is not None:
+            self.project.set_notes(self.current_doc_id, self.side.notes_edit.toHtml())
+
+    def _update_status(self):
+        words = self.editor.word_count()
+        chars = self.editor.char_count()
+        self.status.setText(f"{words} {tr('words')} · {chars} {tr('chars')}")
+
+    def _on_tree_context_menu(self, pos):
+        if self.project is None:
+            return
+        item = self.tree.itemAt(pos)
+        menu = QMenu(self)
+        parent_id = None
+        if item is not None and item.data(0, ROLE_TYPE) == "folder":
+            parent_id = item.data(0, ROLE_ID)
+        action_folder = menu.addAction(tr("new_folder"))
+        action_doc = menu.addAction(tr("new_document"))
+        action_rename = None
+        action_delete = None
+        if item is not None:
+            menu.addSeparator()
+            action_rename = menu.addAction(tr("rename"))
+            action_delete = menu.addAction(tr("delete"))
+        chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
+        if chosen == action_folder:
+            self.project.add_folder(parent_id)
+            self._reload_tree()
+        elif chosen == action_doc:
+            self.project.add_document(parent_id)
+            self._reload_tree()
+        elif chosen == action_rename and item is not None:
+            title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
+            if ok and title.strip():
+                self.project.rename(item.data(0, ROLE_ID), title.strip())
+                self._reload_tree()
+        elif chosen == action_delete and item is not None:
+            item_id = item.data(0, ROLE_ID)
+            self.project.remove(item_id)
+            if item_id == self.current_doc_id:
+                self.current_doc_id = None
+                self.editor.blockSignals(True)
+                self.editor.clear()
+                self.editor.blockSignals(False)
+            self._reload_tree()
+            self._update_status()
+
+    def _on_new_category(self):
+        if self.project is None:
+            return
+        title, ok = QInputDialog.getText(self, tr("new_category"), tr("category_name"))
+        if not ok:
+            return
+        self.project.add_wiki_category(title.strip())
+        self._reload_wiki()
+
+    def _on_new_note(self):
+        if self.project is None:
+            return
+        wiki = self.project.data["wiki"]
+        if not wiki:
+            return
+        item = self.side.wiki_tree.currentItem()
+        if item is not None and item.data(0, ROLE_TYPE) == "wiki_note":
+            item = item.parent()
+        category_id = item.data(0, ROLE_ID) if item is not None else wiki[0]["id"]
+        title, ok = QInputDialog.getText(self, tr("new_note"), tr("note_title"))
+        if not ok:
+            return
+        self.project.add_wiki_note(category_id, title.strip())
+        self._reload_wiki()
+
+    def _on_wiki_clicked(self, item, column):
+        if self.project is None or item.data(0, ROLE_TYPE) != "wiki_note":
+            return
+        category_id = item.parent().data(0, ROLE_ID)
+        note_id = item.data(0, ROLE_ID)
+        self.current_wiki = (category_id, note_id)
+        note = self.project.get_wiki_note(category_id, note_id)
+        self.side.wiki_edit.blockSignals(True)
+        self.side.wiki_edit.setPlainText(note["content"] if note else "")
+        self.side.wiki_edit.blockSignals(False)
+
+    def _on_wiki_note_changed(self):
+        if self.project is not None and self.current_wiki is not None:
+            category_id, note_id = self.current_wiki
+            self.project.set_wiki_note(category_id, note_id, self.side.wiki_edit.toPlainText())
+
+    def closeEvent(self, event):
+        self._save_current_document()
+        if self.project is not None:
+            self.project.save()
+        super().closeEvent(event)

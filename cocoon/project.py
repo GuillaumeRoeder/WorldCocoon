@@ -1,0 +1,128 @@
+import uuid
+
+from . import storage
+
+
+def new_id():
+    return uuid.uuid4().hex[:12]
+
+
+class Project:
+    def __init__(self, root, data):
+        self.root = root
+        self.data = data
+
+    @classmethod
+    def open(cls, root):
+        data = storage.load_project(root)
+        if data is None:
+            return None
+        return cls(root, data)
+
+    @classmethod
+    def create(cls, root, name, language):
+        data = storage.create_project(root, name, language)
+        return cls(root, data)
+
+    def save(self):
+        storage.save_project(self.root, self.data)
+
+    def add_folder(self, parent_id=None):
+        node = {"id": new_id(), "type": "folder", "title": "", "children": []}
+        self._insert(parent_id, node)
+        self.save()
+        return node
+
+    def add_document(self, parent_id=None):
+        node = {"id": new_id(), "type": "document", "title": ""}
+        storage.write_document(self.root, node["id"], "")
+        self._insert(parent_id, node)
+        self.save()
+        return node
+
+    def _insert(self, parent_id, node):
+        if parent_id is None:
+            self.data["tree"].append(node)
+            return
+        parent = self.find(parent_id)
+        if parent is not None and parent.get("type") == "folder":
+            parent["children"].append(node)
+
+    def find(self, item_id, nodes=None):
+        if nodes is None:
+            nodes = self.data["tree"]
+        for node in nodes:
+            if node["id"] == item_id:
+                return node
+            found = self.find(item_id, node.get("children", []))
+            if found is not None:
+                return found
+        return None
+
+    def remove(self, item_id):
+        def _remove(nodes):
+            for index, node in enumerate(nodes):
+                if node["id"] == item_id:
+                    nodes.pop(index)
+                    return True
+                if _remove(node.get("children", [])):
+                    return True
+            return False
+
+        _remove(self.data["tree"])
+        self.data["notes"].pop(item_id, None)
+        self.save()
+
+    def rename(self, item_id, title):
+        node = self.find(item_id)
+        if node is not None:
+            node["title"] = title
+            self.save()
+
+    def load_document(self, doc_id):
+        return storage.read_document(self.root, doc_id)
+
+    def save_document(self, doc_id, html):
+        storage.write_document(self.root, doc_id, html)
+
+    def get_notes(self, doc_id):
+        return self.data["notes"].get(doc_id, "")
+
+    def set_notes(self, doc_id, html):
+        self.data["notes"][doc_id] = html
+        self.save()
+
+    def add_wiki_category(self, title=""):
+        category = {"id": new_id(), "title": title, "notes": []}
+        self.data["wiki"].append(category)
+        self.save()
+        return category
+
+    def add_wiki_note(self, category_id, title=""):
+        note = {"id": new_id(), "title": title, "content": ""}
+        category = self._find_category(category_id)
+        if category is not None:
+            category["notes"].append(note)
+            self.save()
+        return note
+
+    def _find_category(self, category_id):
+        for category in self.data["wiki"]:
+            if category["id"] == category_id:
+                return category
+        return None
+
+    def get_wiki_note(self, category_id, note_id):
+        category = self._find_category(category_id)
+        if category is None:
+            return None
+        for note in category["notes"]:
+            if note["id"] == note_id:
+                return note
+        return None
+
+    def set_wiki_note(self, category_id, note_id, content):
+        note = self.get_wiki_note(category_id, note_id)
+        if note is not None:
+            note["content"] = content
+            self.save()

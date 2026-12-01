@@ -1,0 +1,68 @@
+from PySide6.QtCore import QSettings
+
+STRINGS = {
+    "fr": {
+        "app_title": "Cocoon",
+        "menu_file": "&Fichier",
+        "menu_language": "&Langue",
+        "new_project": "Nouveau projet…",
+        "open_project": "Ouvrir un projet…",
+        "quit": "Quitter",
+        "new_folder": "Nouveau dossier",
+        "new_document": "Nouveau document",
+        "rename": "Renommer",
+        "delete": "Supprimer",
+        "tab_notes": "Notes",
+        "tab_wiki": "Wiki",
+        "new_category": "Nouvelle catégorie",
+        "new_note": "Nouvelle note",
+        "words": "mots",
+        "chars": "caractères",
+        "untitled": "Sans titre",
+        "project_name": "Nom du projet :",
+        "item_title": "Titre :",
+        "category_name": "Nom de la catégorie :",
+        "note_title": "Titre de la note :",
+        "choose_folder": "Choisir le dossier du projet",
+        "project_exists": "Un projet existe déjà dans ce dossier.",
+    },
+    "en": {
+        "app_title": "Cocoon",
+        "menu_file": "&File",
+        "menu_language": "&Language",
+        "new_project": "New project…",
+        "open_project": "Open project…",
+        "quit": "Quit",
+        "new_folder": "New folder",
+        "new_document": "New document",
+        "rename": "Rename",
+        "delete": "Delete",
+        "tab_notes": "Notes",
+        "tab_wiki": "Wiki",
+        "new_category": "New category",
+        "new_note": "New note",
+        "words": "words",
+        "chars": "characters",
+        "untitled": "Untitled",
+        "project_name": "Project name:",
+        "item_title": "Title:",
+        "category_name": "Category name:",
+        "note_title": "Note title:",
+        "choose_folder": "Choose the project folder",
+        "project_exists": "A project already exists in this folder.",
+    },
+}
+
+
+def current_language():
+    return QSettings("WorldCocoon", "Cocoon").value("language", "fr")
+
+
+def set_language(lang):
+    QSettings("WorldCocoon", "Cocoon").setValue("language", lang)
+
+
+def tr(key):
+    lang = current_language()
+    table = STRINGS.get(lang, STRINGS["fr"])
+    return table.get(key, STRINGS["fr"].get(key, key))
