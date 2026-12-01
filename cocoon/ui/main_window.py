@@ -272,7 +272,7 @@ class MainWindow(QMainWindow):
         self.backup_save_refused = False
         default_node = self.project.add_node(title=tr("default_node"))
         add_recent(folder, name.strip())
-        self._reload_tree(reveal_id=default_node["id"])
+        self._reload_tree(reveal_id=default_node["id"] if default_node else None)
         self._reload_wiki()
         self._reload_backup_menu()
         self.stack.setCurrentWidget(self.editor_page)
@@ -488,7 +488,8 @@ class MainWindow(QMainWindow):
             return
         node = self.project.add_node(parent_id, title.strip())
         self._touch()
-        self._reload_tree(reveal_id=node["id"])
+        if node is not None:
+            self._reload_tree(reveal_id=node["id"])
 
     def _ask_wrap_selection(self):
         node_ids = [item.data(0, ROLE_ID) for item in self.tree.selectedItems()]
@@ -597,7 +598,8 @@ class MainWindow(QMainWindow):
             return
         node = self.project.add_wikinode(parent_id, title.strip())
         self._touch()
-        self._reload_wiki(reveal_id=node["id"])
+        if node is not None:
+            self._reload_wiki(reveal_id=node["id"])
 
     def _on_wiki_context_menu(self, pos):
         if self.project is None:

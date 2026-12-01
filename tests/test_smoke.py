@@ -122,6 +122,16 @@ def run():
         assert len(list(iter_nodes(win.project.data["tree"]))) == nodes_before
         assert (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"])) == wiki_before
 
+        assert win.project.add_node(title="") is None
+        assert win.project.add_node(title="   ") is None
+        assert win.project.add_wikinode(title="") is None
+        assert win.project.add_wikinode(title=" \t ") is None
+        assert win.project.wrap_in_parent([n1["id"]], "") is None
+        win.project.rename(n1["id"], "   ")
+        assert win.project.find(n1["id"])["title"] == "Chapitre 1"
+        win.project.rename_wikinode(w1["id"], "")
+        assert win.project.get_wikinode(w1["id"])["title"] == "Noms"
+
         with tempfile.TemporaryDirectory() as rootN:
             winN = MainWindow()
             winN.show()

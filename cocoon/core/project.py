@@ -74,6 +74,9 @@ class Project:
         storage.save_project(self.root, self.data)
 
     def add_node(self, parent_id=None, title=""):
+        title = (title or "").strip()
+        if not title:
+            return None
         node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, node["id"], "")
         self._insert(parent_id, node)
@@ -89,7 +92,8 @@ class Project:
             parent["children"].append(node)
 
     def wrap_in_parent(self, node_ids, title=""):
-        if not node_ids:
+        title = (title or "").strip()
+        if not node_ids or not title:
             return None
         parent_node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, parent_node["id"], "")
@@ -150,8 +154,9 @@ class Project:
         self.save()
 
     def rename(self, item_id, title):
+        title = (title or "").strip()
         node = self.find(item_id)
-        if node is not None:
+        if node is not None and title:
             node["title"] = title
             self.save()
 
@@ -203,6 +208,9 @@ class Project:
         return self.data["wiki"]
 
     def add_wikinode(self, parent_id=None, title=""):
+        title = (title or "").strip()
+        if not title:
+            return None
         node = {"id": new_id(), "type": "wiki", "title": title, "content": "", "children": []}
         if parent_id is None:
             self.data["wiki"].append(node)
@@ -225,8 +233,9 @@ class Project:
         return None
 
     def rename_wikinode(self, wid, title):
+        title = (title or "").strip()
         node = self.get_wikinode(wid)
-        if node is not None:
+        if node is not None and title:
             node["title"] = title
             self.save()
 
