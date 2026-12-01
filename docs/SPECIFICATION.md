@@ -1,63 +1,123 @@
-# Spécification fonctionnelle — Cocoon (WorldCocoon)
+# Cahier des charges — Cocoon (WorldCocoon)
+
+Document de référence du projet. Toute session (humaine ou agent) qui reprend le code doit partir de ce fichier + `README.md` + `docs/TESTING.md`.
 
 ## 1. Vision
 
-Cocoon est un logiciel d'écriture longue, 100 % local, pour Linux et Windows. Chaque projet est un « cocon » : un dossier autonome contenant des fichiers texte lisibles, sans cloud, sans compte, sans lock-in. L'interface est disponible en français et en anglais.
+Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local**, pour **Linux et Windows**. Chaque projet est un « cocon » : un dossier autonome contenant des fichiers texte lisibles, sans cloud, sans compte, sans lock-in. Interface en français et en anglais. Cible première : le romancier d'imaginaire (francophone/anglophone), l'auteur lui-même (dogfooding).
 
-## 2. Modèle de données (le « cocon »)
+## 2. Stack et mode d'exécution (décidés)
 
-Un projet est un dossier classique :
+| Choix | Valeur |
+|---|---|
+| Langage | Python 3.10+ |
+| UI | PySide6 (Qt) — WYSIWYG natif via `QTextEdit`/`QTextDocument` |
+| Dépendances runtime | `PySide6>=6.6`, `python-docx>=1.1` (`requirements.txt`) |
+| Exécution | Application desktop autonome ; aucune donnée transmise |
+| Stockage | Dossier « cocon » par projet : `project.json` + `documents/<id>.html` |
+| Exports | PDF (natif Qt `QPrinter`), DOCX (python-docx), ODT (XML généré zippé) |
+| Packaging | PyInstaller onefile → `.exe` Windows x64 + AppImage Linux, builds auto via GitHub Actions → page Releases |
+| Lancement dev | `./run.sh` (Linux) / `run.bat` (Windows) : détecte Python 3.10+, recrée le venv si cassé, upgrade pip, installe, lance |
+
+## 3. Modèle de données (le « cocon »)
 
 ```
 mon-projet/
-  project.json          # métadonnées du projet, arborescence, mini-wiki
+  project.json          # nom, langue, format, arborescence (nodes), notes par node, mini-wiki
   documents/
-    <id>.html           # un node = un fichier HTML éditable
+    <id>.html           # un node = un fichier HTML éditable (QTextDocument toHtml/setHtml)
 ```
 
-- Chaque document est stocké en **HTML minimal** produit/consommé nativement par `QTextDocument` (`toHtml()` / `setHtml()`), donc lisible dans n'importe quel navigateur et éditable à la main.
-- `project.json` contient : nom du projet, langue, version du format, l'arborescence (nodes imbriqués avec ordre ; chaque node possède un fichier HTML), les notes latérales par node, et le mini-wiki global (catégories → notes).
-- Conséquence : le projet reste lisible, diffable et versionnable avec git, même sans Cocoon.
+- **Tout est node** : chaque élément de l'arborescence est un fichier éditable, avec enfants possibles. Le nom du node = le nom du fichier.
+- Le HTML est le format délibéré : lisible dans tout navigateur, round-trip natif Qt, aucun lock-in, versionnable avec git.
+- Projets récents (page d'accueil) : stockés localement via `QSettings("WorldCocoon", "Cocoon")`, max 10.
 
-## 3. Écran principal
+## 4. Écran principal
 
-- **Page d'accueil** (affichée tant qu'aucun projet n'est ouvert) : « Nouveau projet… », « Ouvrir un projet… », liste des **projets récents** (QSettings local, max 10, clic = réouverture directe). Menu Fichier → « Fermer le projet » ramène à cette page.
-- **Gauche** : arborescence du projet en **nodes** (chaque node est un fichier éditable, avec enfants possibles), réorganisable par glisser-déposer. Clic droit : ajouter un node (racine, enfant, même niveau), créer un node parent pour la sélection, renommer, supprimer.
+- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (clic = réouverture directe). Menu Fichier → « Fermer le projet » ramène à cette page.
+- **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / supprimer.
 - **Centre** : éditeur WYSIWYG.
-- **Droite** : panneau latéral avec deux vues (onglets, extensible à l'empilement) :
-  - **Notes** : notes associées au node courant ;
-  - **Wiki** : mini-wiki global, toujours disponible, organisé en catégories → notes (mini-arborescence latérale : ex. étymologies, noms propres, règles du monde) ; boutons « Nouvelle catégorie » / « Nouvelle note » (crée « Général » si aucune catégorie n'existe). Les actions nécessitant un projet affichent un avertissement si aucun projet n'est ouvert.
-- **Bas** : barre de statut avec compteur de mots et de caractères (document courant + total projet).
+- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global : catégories → notes ; « Nouvelle catégorie », « Nouvelle note » avec création auto de « Général » si vide). Actions sans projet ouvert → avertissement explicite.
+- **Bas** : barre de statut, compteur mots/caractères du node courant (total projet : prévu v1).
 
-## 4. Édition WYSIWYG
+## 5. Édition WYSIWYG et raccourcis typographiques
 
-- Gras, italique, souligné, alignements (gauche/centre/droite/justifié), police, taille, interligne, paragraphes.
-- Raccourcis typographiques d'écrivain :
-  - taper trois tirets `---` produit automatiquement le tiret cadratin — ;
-  - un saut de ligne simple (Entrée) crée un nouveau paragraphe (pas besoin de ligne vide, comportement traitement de texte, pas Markdown).
+- Gras/italique/souligné (Ctrl+B/I/U), alignements, police, taille, paragraphes.
+- `---` → tiret cadratin — (conversion live dans `Editor.keyPressEvent`).
+- Entrée = nouveau paragraphe (comportement natif QTextEdit, façon traitement de texte).
 
-## 5. Exports du manuscrit
+## 6. Exports du manuscrit
 
-- **PDF** : impression native Qt (`QPrinter` / `QTextDocument.print`).
-- **DOCX** : génération via python-docx en parcourant le `QTextDocument`.
-- **ODT** : génération du XML OpenDocument (content.xml + styles.xml).
-- L'export assemble les documents dans l'ordre de l'arborescence du projet.
-
-## 6. v1 — confort d'écriture
-
-- **Mode sans distraction** : plein écran, seul l'éditeur reste visible.
-- **Sons** : bruit de machine à écrire ou de clavier en fond, optionnel, désactivé par défaut (mode silence).
-- **Statistiques de complexité** : par document et agrégées sur tout le livre, avec historique de l'évolution. Métriques à définir précisément avant développement (candidats : longueur moyenne des phrases, richesse lexicale type-token, indice de lisibilité adapté au français, proportion de dialogues). Les mesures seront stockées dans le cocon (ex. `stats.json`) pour suivre l'évolution.
+PDF / ODT / DOCX via menu Exporter. Le manuscrit assemble tous les nodes dans l'ordre de l'arborescence (titre du node en Heading 1 / `text:h`, contenu avec mise en forme conservée). Implémentation : `cocoon/manuscript.py` (assemblage, parcours des blocs/runs) + `cocoon/exporters.py`.
 
 ## 7. Internationalisation
 
-Interface en français et en anglais (fichiers de traduction Qt, sélecteur de langue dans les préférences).
+Dictionnaire FR/EN dans `cocoon/i18n.py` (`tr(key)`), langue choisie dans le menu Langue, persistée via QSettings. Toute chaîne UI doit passer par `tr()`.
 
-## 8. Build et distribution
+## 8. Architecture du code
 
-- Packaging **PyInstaller** (onefile) : `.exe` Windows x64, AppImage Linux.
-- **GitHub Actions** sur le dépôt : build automatique des deux installateurs à chaque release, publiés dans la page Releases. L'utilisateur télécharge et exécute, aucune tâche manuelle.
+```
+cocoon/
+  __main__.py       # point d'entrée : python -m cocoon
+  main_window.py    # fenêtre principale : QStackedWidget (home/éditeur), menus, contexte, signaux
+  home_page.py      # page d'accueil (nouveau/ouvrir/récent)
+  recents.py        # projets récents (QSettings)
+  tree_widget.py    # arborescence nodes (rôles Qt, drag&drop, collecte)
+  editor.py         # QTextEdit WYSIWYG + conversion --- → — + compteurs
+  side_panel.py     # panneau droit : onglets Notes / Wiki
+  project.py        # modèle projet : nodes, wrap_in_parent, notes, wiki
+  storage.py        # lecture/écriture project.json + documents/*.html
+  manuscript.py     # assemblage du manuscrit (QTextDocument) + parcours blocs/runs
+  exporters.py      # export_pdf / export_docx / export_odt
+  i18n.py           # chaînes FR/EN + langue courante
+tests/test_smoke.py # test offscreen de bout en bout
+run.sh / run.bat    # lanceurs dev (venv auto)
+```
 
-## 9. Hors scope de la v0
+## 9. État d'avancement
 
-Cloud, synchronisation, collaboration multi-utilisateurs, corkboard, recherche plein texte avancée, correcteur orthographique intégré (hors correcteur système éventuel), import de projets externes.
+- **v0 (implémenté et testé)** : page d'accueil + récents, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/supprimer), éditeur WYSIWYG + `---` → —, panneau Notes/Wiki, compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat.
+- Branche de travail : `vibe/cocoon-scaffold-b94b65`, PR draft : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1 (base `main`).
+- `main` = cadrage (README, spec, .gitignore). Fusion de la PR = fin de v0.
+
+## 10. Tests et qualité
+
+- Test de bout en bout offscreen : `QT_QPA_PLATFORM=offscreen python3 tests/test_smoke.py` → doit afficher `smoke OK` (couvre : création/ouverture projet, nodes + wrap, édition + `---` → —, boutons wiki par clics, persistance, exports PDF/DOCX/ODT valides, page d'accueil + récents).
+- Lint : `python3 -m pyflakes cocoon/ tests/` doit être silencieux.
+- Dans un sandbox Linux minimal, PySide6 a besoin de libs système absentes (libGL, libEGL, libxkbcommon, libdbus, libfontconfig, libfreetype, libpng, libX11…) : les extraire de .deb Debian dans un dossier local et lancer avec `LD_LIBRARY_PATH=<dir>/usr/lib/x86_64-linux-gnu`.
+- **Piège connu** : ne jamais ouvrir de boîte de dialogue modale (`QMessageBox`, `QInputDialog`) dans un chemin de code appelé par les tests offscreen — ça bloque à l'infini. Les garder uniquement dans les actions utilisateur directes.
+- CI (à mettre en place) : job test (pyflakes + smoke offscreen, `ubuntu-latest`) sur chaque PR.
+
+## 11. Conventions de développement
+
+- Branches `vibe/<sujet>-b94b65`, PR **draft** vers `main`, jamais de push direct sur `main`, jamais de force-push.
+- Commits conventionnels courts (`feat:`, `fix:`, `refactor:`, `docs:`). Dans ce sandbox, signer est cassé : commiter avec `git -c commit.gpgsign=false commit …`.
+- Pas de secrets dans le dépôt (clés, tokens). Ne jamais imprimer de credentials.
+- Pas de dépendances ajoutées sans raison ; rester sur PySide6 + stdlib + python-docx.
+- Toute chaîne UI via `tr()` ; tout texte utilisateur en français dans les docs.
+- Changements de comportement = mettre à jour `docs/TESTING.md` + le smoke test.
+
+## 12. Roadmap
+
+- **v1 — confort d'écriture** : mode sans distraction plein écran ; sons de machine à écrire/clavier optionnels (silence par défaut) ; statistiques de complexité par node et sur tout le livre avec historique (`stats.json` dans le cocon). **Métriques de complexité à définir avant codage** (candidats : longueur moyenne des phrases, richesse lexicale type-token, indice de lisibilité adapté au français, proportion de dialogues). Compteur total projet en barre de statut.
+- **v1.5 — distribution** : packaging PyInstaller + workflow GitHub Actions (build `.exe` Windows + AppImage Linux → Releases). Prérequis côté compte GitHub : Settings → Actions → General → « Allow all actions » (le token de session ne peut pas le lire/modifier, 403).
+- **v2 (hors scope v0/v1)** : cloud/synchro, collaboration, corkboard, recherche plein texte avancée, correcteur intégré, import de projets externes.
+
+## 13. Différentiel acté vs novelWriter
+
+novelWriter couvre arborescence, focus mode, compteurs, exports, UI FR — mais pas : édition WYSIWYG (Markdown imposé), sons de machine à écrire, mini-wiki latéral toujours visible (catégories → notes), conversion live `---` → —, Entrée = nouveau paragraphe, statistiques de complexité/lisibilité avec évolution.
+
+## 14. Reprise du projet dans une nouvelle session
+
+1. Attacher le dépôt `GuillaumeRoeder/WorldCocoon` à la nouvelle session (liste des repos autorisés ; sinon les push sont refusés avec « not in this session »).
+2. `git pull` sur `main` (ou cloner), lire `README.md`, ce fichier, `docs/TESTING.md`.
+3. Lancer : `./run.sh` (Linux) / `run.bat` (Windows). Tests : voir section 10.
+4. Reprendre le travail sur une branche `vibe/<sujet>-b94b65` + PR draft vers `main`.
+5. Si le nom du dépôt a été renommé côté GitHub, les anciennes URL redirigent automatiquement.
+
+## 15. Risques connus
+
+- Différentiel étroit vs novelWriter/FocusWriter : le risque est l'exécution, pas l'idée.
+- Export ODT/DOCX = génération manuelle (testée, mais à surveiller sur de gros manuscrits).
+- La métrique de « complexité » n'est pas encore définie : à trancher avant la v1.
+- Sessions longues : le contexte d'une session se dégrade — d'où la section 14 (le dépôt est la source de vérité, pas la session).
