@@ -47,7 +47,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Statistiques…** : onglets « Document courant » et « Projet entier » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
 - [ ] Barre de statut : compteur du document courant **+ total du projet** (mots)
 - [ ] Barre de formatage au-dessus de l'éditeur : sélectionner du texte → B/I/U appliquent gras/italique/souligné, la combo applique la taille, le bouton « A » ouvre le sélecteur de couleur et applique la couleur de texte (persistée dans le HTML du document)
-- [ ] Onglet **Wiki** : barre de formatage identique au-dessus de l'éditeur wiki ; la note wiki s'enregistre en HTML (gras etc. conservés au rechargement ; ancien texte brut relu tel quel)
+- [ ] Onglet **Wiki** : barre de formatage au-dessus de l'éditeur wiki en mode **caractères uniquement** (gras/italique/souligné/police/taille/couleur — pas d'alignements ni de menu ¶) ; la note wiki s'enregistre en HTML (gras etc. conservés au rechargement ; ancien texte brut relu tel quel)
 - [ ] Menu **Projet → Options du projet…** : renommer le projet → `name` mis à jour dans `project.json`, titre de fenêtre et ligne des récents mis à jour
 - [ ] Slider **Chaleur** en bas de l'éditeur : 0 = page blanche, 100 = orange chaud ; la valeur persiste par projet (`editor_warmth` dans `project.json`) au rechargement
 - [ ] Menu **Affichage → Thème** : Clair / Sombre / Sépia / Océan → toute l'interface (palette + menus + tooltips) change ; le choix persiste au redémarrage (QSettings global)
@@ -59,7 +59,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Barre de formatage : **alignements** (boutons ←/≡/→/☰ ou Ctrl+L/E/R/J) appliqués au paragraphe ; menu **¶** : retrait de première ligne ±, interligne (simple/1,15/1,5/double), espace après (0/6/12/18 pt)
 - [ ] Tabulation par défaut = **1,25 cm** (retrait manuscrit) ; Projet → Options du projet → modifier la valeur (cm) → appliquée aux éditeurs et persistée (`tab_stop_cm` dans `project.json`)
 - [ ] **Police par défaut** = Times New Roman (preset manuscrit) ; Projet → Options du projet → choisir une autre preset (Garamond, Courier New…) → appliquée aux éditeurs et persistée (`default_font` dans `project.json`)
-- [ ] Barre de formatage : le sélecteur de police (à côté de la taille) liste les polices système et reflète la police courante ; changer la police avec du texte sélectionné → appliqué (`font-family` dans le HTML)
+- [ ] Barre de formatage : le sélecteur de police (à côté de la taille) liste les polices système, reflète la police courante et est **recherchable en tapant** (champ éditable + compléteur par sous-chaîne, ex. « garam » → Garamond) ; changer la police avec du texte sélectionné → appliqué (`font-family` dans le HTML)
 - [ ] Appuyer sur **Entrée** → nouveau paragraphe qui démarre par une **tabulation** (retrait 1,25 cm) ; Projet → Options du projet → décocher « Entrée avec tabulation » → Entrée = paragraphe simple, sans tab ; option persistée (`enter_indent`)
 - [ ] À l'accueil, le bouton **▸** des backups d'une ligne de récent prend la couleur du thème (et gris quand désactivé)
 

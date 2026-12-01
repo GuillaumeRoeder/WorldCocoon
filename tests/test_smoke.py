@@ -721,6 +721,21 @@ def run() -> None:
         winE.format_bar._apply_font(QFont("Georgia"))
         assert "Georgia" in winE.editor.toHtml()
 
+        assert winE.format_bar.with_paragraph is True
+        assert winE.format_bar.para_btn is not None and len(winE.format_bar._align_actions) == 4
+        assert winE.side.wiki_format_bar.with_paragraph is False
+        assert winE.side.wiki_format_bar.para_btn is None
+        assert winE.side.wiki_format_bar._align_actions == {}
+        assert winE.side.wiki_format_bar.btn_bold is not None
+
+        fb = winE.format_bar.font_box
+        assert fb.isEditable()
+        comp = fb.completer()
+        assert comp is not None
+        assert comp.filterMode() == Qt.MatchFlag.MatchContains
+        assert comp.caseSensitivity() == Qt.CaseSensitivity.CaseInsensitive
+        assert "Times New Roman" in comp.model().stringList() or len(comp.model().stringList()) > 0
+
     print("smoke OK")
 
 

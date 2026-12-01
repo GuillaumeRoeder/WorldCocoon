@@ -25,7 +25,7 @@ class SidePanel(QTabWidget):
         self.wiki_tree = WikiTree()
         self.wiki_edit = QTextEdit()
         self.wiki_edit.setAcceptRichText(True)
-        self.wiki_format_bar = FormatBar()
+        self.wiki_format_bar = FormatBar(with_paragraph=False)
         self.wiki_format_bar.set_editor(self.wiki_edit)
         wiki_edit_container = QWidget()
         wiki_edit_layout = QVBoxLayout(wiki_edit_container)
