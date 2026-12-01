@@ -1,7 +1,7 @@
 # Passation à une nouvelle session de code — Cocoon (WorldCocoon)
 
 ## État actuel
-- v0 finalisée (version `1.0.0`) sur la branche `vibe/cocoon-scaffold-b94b65`, PR #1 (draft) : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1
+- v0 finalisée (version `1.0.0`) sur la branche `vibe/cocoon-scaffold-b94b65`, PR #1 (ready for review) : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1
 - `main` = cadrage (README, cahier des charges, .gitignore).
 - **Fusion manuelle requise** (le merge via CLI est bloqué dans le sandbox agent : « Merging pull requests via CLI is not allowed ») : ouvrir la PR #1 → « Ready for review » → « Merge pull request » (squash conseillé). Ensuite `main` contient la v0 ; la branche `vibe/...` peut être supprimée.
 
