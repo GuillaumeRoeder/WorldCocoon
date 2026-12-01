@@ -40,6 +40,7 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 
 - Packaging PyInstaller (`.exe` Windows + AppImage Linux) + CI GitHub Actions → page Releases (tout `cocoon/resources/` embarqué, dont les dictionnaires)
 - Correcteur orthographique **100 % local** : moteur Hunspell via **spylls** (pur Python, MPL 2.0), dictionnaires embarqués dans `cocoon/resources/dicts/` — `fr_FR` **Dicollecte** (MPL 2.0) par défaut, `en_US`/`en_GB` optionnels ; fautes soulignées en rouge dans l'éditeur, suggestions au clic droit, « ajouter au dictionnaire » (perso, par projet), langue choisie par projet (`spell_lang` dans `project.json`)
+- **Export/import de projet** : Fichier → « Exporter le projet… » crée une archive `.cocoon` (zip du cocon : project.json, documents/, stats.json, backups en option) ; « Importer un projet… » la restaure sur une autre machine (dossier vide, vérification + anti zip-slip), puis ouvre le projet
 - **Autocomplétion** façon VS Code : onglet « Mots » sous Notes/Wiki (liste de mots reconnus du projet, éditable, persistée dans `project.json` → `glossary`) ; dès 2 lettres tapées dans l'éditeur, popup de propositions (glossaire + mots déjà utilisés dans le projet, triés par fréquence) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer
 
 ### v1 — confort d'écriture et mise en forme
@@ -55,6 +56,7 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - **Thèmes d'interface** (menu Affichage → Thème) : clair, sombre, sépia, océan — `QPalette` appliquée à toute l'interface, choix persisté globalement (QSettings)
 - Barre de formatage étendue : **alignements** (gauche/centre/droite/justifié, Ctrl+L/E/R/J) et **gestion de paragraphe** (retrait de première ligne, interligne simple/1,15/1,5/double, espace après le paragraphe) en plus de gras/italique/souligné/taille/couleur
 - **Tabulation par défaut façon manuscrit** (retrait de première ligne 1,25 cm), réglable dans Projet → Options du projet (`tab_stop_cm` dans `project.json`, appliquée aux éditeurs en px selon le DPI)
+- **Entrée = nouveau paragraphe avec tabulation** (retrait de première ligne) : option activée par défaut, désactivable dans Projet → Options du projet (`enter_indent` dans `project.json`)
 - Menu **Son** dédié avec checkbox « Sons de machine à écrire » (hors du menu Affichage)
 - **Page d'accueil façon VS Code** : contenu centré, gros boutons « Nouveau projet… / Ouvrir un projet… », récents avec gros titres + chemin en petit (styles dans `resources/styles/*.qss`) ; **barre de statut masquée à l'accueil** (compteurs, sauvegarde, backup uniquement avec un projet ouvert)
 - Tant qu'aucun node (resp. wikinode) n'est ouvert : éditeur, barre de formatage, slider de chaleur et notes (resp. éditeur wiki) **grisés** ; l'arbre reste actif

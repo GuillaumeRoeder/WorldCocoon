@@ -46,9 +46,12 @@ mon-projet/
 - Gras/italique/souligné (Ctrl+B/I/U), alignements, police, taille, paragraphes.
 - **v1 (implémenté)** : barre d'outils de formatage au-dessus de l'éditeur (`FormatBar`), partagée avec l'éditeur wiki : gras, italique, souligné, taille de police, **couleur de texte** (sélecteur de couleur, `QTextCharFormat` foreground) ; **alignements** gauche/centre/droite/justifié (Ctrl+L/E/R/J) ; **gestion de paragraphe** (menu ¶ : retrait de première ligne ±, interligne simple/1,15/1,5/double via `QTextBlockFormat.setLineHeight`, espace après en pt via `setBottomMargin`). **Tabulation par défaut façon manuscrit** : 1,25 cm (retrait de première ligne), réglable dans Projet → Options du projet (`tab_stop_cm` dans `project.json`, appliquée via `QTextOption.setTabStopDistance` converti en px selon le DPI — PySide6 n'expose pas `QTextDocument.setDefaultTabStop`). Menu **Son** dédié (checkbox sons de machine à écrire).
 - `---` → tiret cadratin — (conversion live dans `Editor.keyPressEvent`).
-- Entrée = nouveau paragraphe (comportement natif QTextEdit, façon traitement de texte).
+- Entrée = nouveau paragraphe (comportement natif QTextEdit, façon traitement de texte). **v1 (implémenté)** : si l'option « Entrée avec retrait » est active (défaut), une **tabulation** est insérée en début du nouveau paragraphe (retrait de première ligne = la tabulation par défaut, 1,25 cm) — option par projet `enter_indent` dans `project.json`, réglable dans Projet → Options du projet.
 
-## 6. Exports du manuscrit
+## 6. Exports du manuscrit et du projet
+
+- Manuscrit : PDF / ODT / DOCX via menu Exporter (voir ci-dessous).
+- **Projet entier (v1.5, pour passer sur une autre machine)** : Fichier → « Exporter le projet… » crée une archive **`.cocoon`** (zip du cocon : `project.json`, `documents/`, `stats.json` ; `backups/` exclu par défaut, option « inclure les backups ») ; Fichier → « Importer un projet… » choisit le `.cocoon` puis le dossier de destination (vide), extrait avec **protection zip-slip** (chemins membres validés), vérifie `project.json` (champ `format`), ouvre le projet et l'ajoute aux récents. Backend prévu : `core/transfer.py` (`export_project(root, path, include_backups=False)`, `import_project(archive, dest) -> root | None`) — testable hors UI, aucune boîte de dialogue modale.
 
 PDF / ODT / DOCX via menu Exporter. Le manuscrit assemble tous les nodes dans l'ordre de l'arborescence (titre du node en Heading 1 / `text:h`, contenu avec mise en forme conservée). Implémentation : `cocoon/manuscript.py` (assemblage, parcours des blocs/runs) + `cocoon/exporters.py`.
 
@@ -74,6 +77,7 @@ cocoon/
     manuscript.py     # assemblage du manuscrit (QTextDocument) + parcours blocs/runs
     exporters.py      # export_pdf / export_docx / export_odt
     backup.py         # backups : create/override/delete + chargement en mémoire (read_backup_data/view_dir) + nouveau projet depuis backup
+    transfer.py       # export/import du projet entier en archive .cocoon (zip, anti zip-slip) — prévu v1.5
     recents.py        # projets récents (QSettings)
     i18n.py           # chaînes FR/EN + langue courante (QSettings)
   ui/                 # INTERFACE : widgets Qt uniquement
@@ -129,10 +133,12 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 - **v1 — mise en forme (FAIT)** : **couleur de texte** dans l'éditeur de nodes (sélecteur de couleur) ; barre d'outils de formatage commune (gras, italique, souligné, taille de police, couleur) pour l'éditeur de nodes **et** l'éditeur wiki ; notes wiki en **rich text HTML**.
 - **v1 — options du projet et thèmes d'interface (FAIT)** :
   - boîte de dialogue **« Options du projet »** permettant de **renommer le projet** (réécrit `name` dans `project.json`, mis à jour dans le titre de fenêtre et la liste des récents) ;
+  - option **« Entrée = nouveau paragraphe avec tabulation (retrait) »** (`enter_indent`, défaut oui) ;
   - **slider de « chaleur » en bas de la zone d'édition** : fait virer la couleur de la page éditée du blanc vers un **orange chaud (mode soir)**, valeur 0–100 persistée par projet (`editor_warmth` dans `project.json`) ;
   - **thèmes d'UI** : **clair**, **sombre**, et plusieurs palettes de couleurs d'interface (via `QPalette`/stylesheet Qt, choix persisté en QSettings global, appliqué à toute l'interface).
 - **v1.5 — distribution + correcteur orthographique** : packaging PyInstaller (build `.exe` Windows + AppImage Linux → Releases via workflow GitHub Actions ; embarquer tout `cocoon/resources/` dont `dicts/` avec `--add-data`). Prérequis côté compte GitHub : Settings → Actions → General → « Allow all actions » (le token de session ne peut pas le lire/modifier, 403).
   - **Correcteur 100 % local** (décision actée) : moteur **spylls** (port pur Python de Hunspell, MPL 2.0 — seule dépendance pip ajoutée) + dictionnaires embarqués dans `cocoon/resources/dicts/` : `fr_FR` **Dicollecte** (MPL 2.0, variante modern/comprehensive) par défaut, `en_US`/`en_GB` optionnels. Implémentation prévue : `core/spell.py` (check/suggest, testable hors UI) ; soulignement ondulé rouge des fautes via `QSyntaxHighlighter` sur l'éditeur ; clic droit → suggestions + « Ajouter au dictionnaire » (dictionnaire perso par projet, `user.dic` dans le cocon) ; activation + langue (FR défaut, EN option) dans le menu Affichage, persistées par projet (`spell_lang` dans `project.json`). Fallback zéro-dépendance envisagé si besoin : pyspellchecker (MIT), qualité inférieure — non retenu pour le français. LanguageTool exclu (serveur Java, hors « 100 % local »).
+  - **Export/import de projet (demande utilisateur, v1.5)** : archive `.cocoon` (zip) du cocon complet pour le transférer sur une autre machine — voir §6. Fichier → « Exporter le projet… » / « Importer un projet… », `core/transfer.py`, testable hors UI (round-trip export → import), anti zip-slip à l'extraction.
   - **Autocomplétion façon éditeur de code (demande utilisateur, v1.5)** : dès **2 caractères** tapés dans l'éditeur, popup de suggestions sous le curseur (implémentation : popup custom sur le `QTextEdit` — `QCompleter` ne cible que QLineEdit/QComboBox — ~100 lignes, aucune dépendance). Sources : (1) le glossaire « Mots » du projet, (2) les mots déjà utilisés dans le manuscrit (fréquence ≥ 2, longueur ≥ 3), triés par fréquence puis alpha, matching insensible à la casse sur le préfixe. ↑/↓ pour naviguer, Entrée/Tab pour insérer (remplace le préfixe courant), Échap pour fermer ; seuil de 2 lettres paramétrable ; désactivable dans le menu Affichage. Stockage : `glossary` dans `project.json` ; lien avec le correcteur : « Ajouter aux mots » au clic droit d'un mot souligné.
 - **v2 (hors scope v0/v1/v1.5)** : cloud/synchro, collaboration, corkboard, recherche plein texte avancée. **Bonus v2 (demande utilisateur)** : import d'un vault **Obsidian** — réaliste : un vault = dossier de `.md` ; parcours récursif, conversion `.md` → HTML via `QTextDocument.setMarkdown`, arborescence de dossiers conservée en nodes, texte uniquement (pièces jointes ignorées en v1 de l'import).
 
