@@ -11,15 +11,15 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from unittest.mock import patch
 
-from PySide6.QtCore import QSettings, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog
 
-from cocoon import storage
-from cocoon.exporters import export_docx, export_odt, export_pdf
-from cocoon.main_window import MainWindow
-from cocoon.manuscript import build_manuscript, iter_nodes
-from cocoon.project import Project
+from cocoon.core import storage
+from cocoon.core.exporters import export_docx, export_odt, export_pdf
+from cocoon.core.manuscript import build_manuscript, iter_nodes
+from cocoon.core.project import Project
+from cocoon.ui.main_window import MainWindow
 
 EM_DASH = "\u2014"
 
@@ -28,6 +28,7 @@ def run():
     QApplication.instance() or QApplication(sys.argv)
     with tempfile.TemporaryDirectory() as root:
         project = Project.create(root, "Test", "fr")
+        assert project.get_save_mode() == "auto"
         n1 = project.add_node(title="Chapitre 1")
         n2 = project.add_node(title="Chapitre 2")
         project.add_node(n1["id"], "Scène 1.1")
@@ -116,7 +117,7 @@ def run():
         assert 'fo:font-weight="bold"' in content
         assert "Chapitre 1" in content
 
-        from cocoon.recents import load_recents
+        from cocoon.core.recents import load_recents
 
         win3 = MainWindow()
         win3.show()
@@ -149,7 +150,7 @@ def run():
             win4._reload_tree()
             assert not win4._find_item(parent["id"]).isExpanded()
 
-        from cocoon import backup as backup_mod
+        from cocoon.core import backup as backup_mod
 
         n_backups = len(backup_mod.list_backups(root))
         entry = backup_mod.create_backup(root, "snap1")
@@ -163,11 +164,11 @@ def run():
         assert len(backup_mod.list_backups(root)) == n_backups
         shutil.rmtree(restored, ignore_errors=True)
 
-        settings = QSettings("WorldCocoon", "Cocoon")
-        settings.setValue("save_mode", "manual")
         win5 = MainWindow()
         win5.show()
         assert win5.open_project(root) is True
+        win5._set_save_mode("manual")
+        assert Project.open(root).get_save_mode() == "manual"
         top = win5.tree.topLevelItem(0)
         win5._on_tree_clicked(top, 0)
         QTest.keyClicks(win5.editor, "TEXTE_MANUEL")
@@ -176,7 +177,8 @@ def run():
         win5.save_all()
         assert "TEXTE_MANUEL" in storage.read_document(root, win5.current_doc_id)
         assert not win5.dirty
-        settings.setValue("save_mode", "auto")
+        win5._set_save_mode("auto")
+        assert Project.open(root).get_save_mode() == "auto"
 
     print("smoke OK")
 

@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .i18n import tr
+from ..core.i18n import tr
 
 
 class SidePanel(QTabWidget):

@@ -15,15 +15,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import backup, storage
+from ..core import backup, storage
+from ..core.exporters import export_docx, export_odt, export_pdf
+from ..core.i18n import current_language, set_language, tr
+from ..core.manuscript import build_manuscript
+from ..core.project import Project
+from ..core.recents import add_recent
 from .backup_dialog import BackupDialog
 from .editor import Editor
-from .exporters import export_docx, export_odt, export_pdf
 from .home_page import HomePage
-from .i18n import current_language, set_language, tr
-from .manuscript import build_manuscript
-from .project import Project
-from .recents import add_recent
 from .side_panel import SidePanel
 from .tree_widget import ROLE_ID, ROLE_PARENT, ROLE_TYPE, ProjectTree
 
@@ -148,13 +148,16 @@ class MainWindow(QMainWindow):
         self._retranslate()
 
     def _save_mode(self):
+        if self.project is not None:
+            return self.project.get_save_mode()
         return QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto")
 
     def _set_save_mode(self, mode):
         QSettings("WorldCocoon", "Cocoon").setValue("save_mode", mode)
-        self._sync_mode_radios()
         if self.project is not None:
+            self.project.set_save_mode(mode)
             self.project.autosave = mode == "auto"
+        self._sync_mode_radios()
         if mode == "auto":
             self.save_all()
 
@@ -209,7 +212,10 @@ class MainWindow(QMainWindow):
         if not ok or not name.strip():
             return
         self.project = Project.create(folder, name.strip(), current_language())
-        self.project.autosave = self._save_mode() == "auto"
+        default_mode = str(QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto"))
+        self.project.set_save_mode(default_mode)
+        self.project.autosave = default_mode == "auto"
+        self._sync_mode_radios()
         self.current_doc_id = None
         self.current_wiki = None
         self.pending_docs.clear()
@@ -232,7 +238,8 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("app_title"), tr("not_a_project"))
             return False
         self.project = project
-        self.project.autosave = self._save_mode() == "auto"
+        self.project.autosave = project.get_save_mode() == "auto"
+        self._sync_mode_radios()
         self.current_doc_id = None
         self.current_wiki = None
         self.pending_docs.clear()

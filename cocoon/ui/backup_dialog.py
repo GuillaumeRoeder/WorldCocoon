@@ -10,8 +10,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from . import backup
-from .i18n import tr
+from ..core import backup
+from ..core.i18n import tr
 
 
 class BackupDialog(QDialog):

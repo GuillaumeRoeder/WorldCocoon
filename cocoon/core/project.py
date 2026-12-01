@@ -29,6 +29,13 @@ class Project:
         if self.autosave:
             storage.save_project(self.root, self.data)
 
+    def get_save_mode(self):
+        return self.data.get("save_mode", "auto")
+
+    def set_save_mode(self, mode):
+        self.data["save_mode"] = mode
+        storage.save_project(self.root, self.data)
+
     def add_node(self, parent_id=None, title=""):
         node = {"id": new_id(), "type": "node", "title": title, "children": []}
         storage.write_document(self.root, node["id"], "")

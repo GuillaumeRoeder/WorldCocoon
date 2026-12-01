@@ -1,9 +1,9 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
-from .backup import list_backups
-from .i18n import tr
-from .recents import load_recents
+from ..core.backup import list_backups
+from ..core.i18n import tr
+from ..core.recents import load_recents
 
 
 class HomePage(QWidget):

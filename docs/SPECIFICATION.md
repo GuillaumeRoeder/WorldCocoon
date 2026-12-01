@@ -54,25 +54,31 @@ PDF / ODT / DOCX via menu Exporter. Le manuscrit assemble tous les nodes dans l'
 
 Dictionnaire FR/EN dans `cocoon/i18n.py` (`tr(key)`), langue choisie dans le menu Langue, persistée via QSettings. Toute chaîne UI doit passer par `tr()`.
 
-## 8. Architecture du code
+## 8. Architecture du code — backend (`core/`) séparé de l'interface (`ui/`)
 
 ```
 cocoon/
-  __main__.py       # point d'entrée : python -m cocoon
-  main_window.py    # fenêtre principale : QStackedWidget (home/éditeur), menus, contexte, signaux
-  home_page.py      # page d'accueil (nouveau/ouvrir/récent)
-  recents.py        # projets récents (QSettings)
-  tree_widget.py    # arborescence nodes (rôles Qt, drag&drop, collecte)
-  editor.py         # QTextEdit WYSIWYG + conversion --- → — + compteurs
-  side_panel.py     # panneau droit : onglets Notes / Wiki
-  project.py        # modèle projet : nodes, wrap_in_parent, notes, wiki
-  storage.py        # lecture/écriture project.json + documents/*.html
-  manuscript.py     # assemblage du manuscrit (QTextDocument) + parcours blocs/runs
-  exporters.py      # export_pdf / export_docx / export_odt
-  i18n.py           # chaînes FR/EN + langue courante
-tests/test_smoke.py # test offscreen de bout en bout
-run.sh / run.bat    # lanceurs dev (venv auto)
+  __main__.py         # point d'entrée : python -m cocoon
+  core/               # BACKEND : aucune widget Qt, testable hors UI
+    storage.py        # lecture/écriture project.json + documents/*.html
+    project.py        # modèle projet : nodes, wrap_in_parent, notes, wiki, mode de sauvegarde
+    manuscript.py     # assemblage du manuscrit (QTextDocument) + parcours blocs/runs
+    exporters.py      # export_pdf / export_docx / export_odt
+    backup.py         # backups : create/override/delete/restore (copie de travail)
+    recents.py        # projets récents (QSettings)
+    i18n.py           # chaînes FR/EN + langue courante (QSettings)
+  ui/                 # INTERFACE : widgets Qt uniquement
+    main_window.py    # fenêtre principale : QStackedWidget (accueil/éditeur), menus, signaux
+    home_page.py      # page d'accueil (nouveau/ouvrir/récent/backups)
+    tree_widget.py    # arborescence nodes (rôles Qt, drag&drop, collecte)
+    editor.py         # QTextEdit WYSIWYG + conversion --- → — + compteurs
+    side_panel.py     # panneau droit : onglets Notes / Wiki
+    backup_dialog.py  # gestionnaire de backups (liste + menu contextuel écraser/supprimer)
+tests/test_smoke.py   # test offscreen de bout en bout
+run.sh / run.bat      # lanceurs dev (venv auto)
 ```
+
+Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core...`.
 
 ## 9. État d'avancement
 
@@ -114,10 +120,11 @@ novelWriter couvre arborescence, focus mode, compteurs, exports, UI FR — mais 
 3. Lancer : `./run.sh` (Linux) / `run.bat` (Windows). Tests : voir section 10.
 4. Reprendre le travail sur une branche `vibe/<sujet>-b94b65` + PR draft vers `main`.
 5. Si le nom du dépôt a été renommé côté GitHub, les anciennes URL redirigent automatiquement.
+6. Voir `docs/HANDOVER.md` pour la checklist opérationnelle détaillée (merge manuel de la PR #1, pièges connus, commandes de test).
 
 ## 16. Modes de sauvegarde et backups
 
-- **Deux modes** (QSettings `save_mode`, radios en barre de statut) : `auto` = dynamique (chaque changement écrit immédiatement, défaut) ; `manual` = contrôlée (rien n'est écrit, indicateur « non sauvegardé » en barre de statut, Fichier → Sauvegarder / Ctrl+S écrit tout ; à la fermeture, demande sauvegarder/ignorer/annuler). En mode manuel, les documents modifiés restent en mémoire (`pending_docs`) et sont visibles au rechargement d'un node ; l'export les inclut sans écrire.
+- **Deux modes** (radios en barre de statut), **persistés dans le projet** (`project.json` → `save_mode`) : `auto` = dynamique, **défaut de tout nouveau projet**, chaque changement est écrit immédiatement ; `manual` = contrôlée (rien n'est écrit, indicateur « non sauvegardé », Fichier → Sauvegarder / Ctrl+S écrit tout ; à la fermeture, demande sauvegarder/ignorer/annuler). La valeur globale QSettings ne sert que de défaut aux nouveaux projets. En mode manuel, les documents modifiés restent en mémoire (`pending_docs`), visibles au rechargement d'un node, et inclus à l'export sans écrire.
 - **Backups** : bouton « Backup » (barre de statut) ou Fichier → « Nouveau backup… » fige le projet (après sauvegarde) dans `backups/<id>/` (copie de `project.json` + `documents/`) avec index `backups/index.json`. Ouvrir un backup (menu « Ouvrir un backup », ou page d'accueil « Backups disponibles ») restaure une **copie de travail** à côté du projet (`<projet>-restauration-<ts>/`) : sauvegarder depuis un backup restauré ne modifie jamais le backup. Écraser/supprimer un backup : uniquement via le menu contextuel du gestionnaire « Gérer les backups… ».
 
 ## 15. Risques connus

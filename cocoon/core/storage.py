@@ -39,6 +39,7 @@ def create_project(root, name, language):
     data = {
         "name": name,
         "language": language,
+        "save_mode": "auto",
         "tree": [],
         "notes": {},
         "wiki": [],
