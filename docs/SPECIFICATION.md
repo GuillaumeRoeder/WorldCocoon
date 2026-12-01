@@ -23,7 +23,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local**, pou
 
 ```
 mon-projet/
-  project.json          # nom, langue, format, arborescence (nodes), notes par node, mini-wiki
+  project.json          # nom, langue, format, arborescence (nodes) + corbeille, notes par node, wiki (wikinodes) + corbeille wiki
   documents/
     <id>.html           # un node = un fichier HTML éditable (QTextDocument toHtml/setHtml)
 ```
@@ -34,10 +34,10 @@ mon-projet/
 
 ## 4. Écran principal
 
-- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic sur la ligne = réouverture) ; **chaque ligne de projet a un bouton ▸ aligné à droite** qui ouvre un menu contextuel listant les backups de ce projet (clic = ramène ce freeze dans le projet). Menu Fichier → « Fermer le projet » ramène à cette page.
-- **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / supprimer / **sous-menu « Sticker ▸ »** : coche la couleur active sur le node (pastille colorée sur son titre dans l'arbre) + « Gérer les stickers… » en tête (ouvre le gestionnaire : ajout d'une couleur via sélecteur de couleur, suppression via menu contextuel — retirée de **tous** les nodes qui l'avaient).
+- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic sur la ligne = réouverture) ; **chaque ligne de projet a un petit label « Backups » puis un bouton ▸ aligné à droite** (grisé/désactivé quand le projet n'a aucun backup) qui ouvre un menu contextuel listant les backups de ce projet (clic = ramène ce freeze dans le projet). **Bouton château en coin supérieur gauche de la barre de menu** (icône du logiciel, aussi icône de fenêtre) → retour à cette page, avec popup Sauvegarder/Ignorer/Annuler si des modifications non sauvegardées (depuis un backup : seul le double popup de confirmation backup s'affiche, pas de doublon).
+- **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / **supprimer (envoie dans la corbeille)** / **sous-menu « Sticker ▸ »** : coche la couleur active sur le node (pastille colorée sur son titre dans l'arbre) + « Gérer les stickers… » en tête (ouvre le gestionnaire : ajout d'une couleur via sélecteur de couleur, suppression via menu contextuel — retirée de **tous** les nodes qui l'avaient). **En bas de l'arbre : dossier « Corbeille »** (clic droit → « Vider la corbeille ») + **bouton « Supprimer »** sous l'arbre (sélection multiple → corbeille). **Nouveau projet** : un node « Première note » est créé automatiquement.
 - **Centre** : éditeur WYSIWYG.
-- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global : catégories → notes ; « Nouvelle catégorie », « Nouvelle note » avec création auto de « Général » si vide). Actions sans projet ouvert → avertissement explicite. **v1** : édition riche des notes wiki — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (rich text ; migration douce, `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune pour l'éditeur wiki.
+- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global en **wikinodes** : arborescence de nodes créée par clics droits — racine / enfant / même niveau, renommer, supprimer — **sans stickers** ici, juste des nodes ; contenu texte brut par wikinode ; **corbeille wiki en bas** (clic droit → « Vider la corbeille ») + **bouton « Supprimer »** au-dessus de l'arbre wiki). Ancien format catégories/notes migré automatiquement vers des wikinodes. Actions sans projet ouvert → avertissement explicite. **v1** : édition riche des notes wiki — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (rich text ; migration douce, `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune pour l'éditeur wiki.
 - **Bas** : barre de statut, compteur mots/caractères du node courant (total projet : prévu v1).
 
 ## 5. Édition WYSIWYG et raccourcis typographiques
@@ -71,9 +71,11 @@ cocoon/
   ui/                 # INTERFACE : widgets Qt uniquement
     main_window.py    # fenêtre principale : QStackedWidget (accueil/éditeur), menus, signaux
     home_page.py      # page d'accueil (nouveau/ouvrir/récent/backups)
-    tree_widget.py    # arborescence nodes (rôles Qt, drag&drop, collecte)
+    base_tree.py      # classe mère des arborescences : rôles, build avec corbeille, collecte, is_in_trash, find_item
+    tree_widget.py    # ProjectTree / WikiTree (dérivent de BaseTree)
+    icons.py          # icône château (symbole du logiciel, dessinée en QPainter)
     editor.py         # QTextEdit WYSIWYG + conversion --- → — + compteurs
-    side_panel.py     # panneau droit : onglets Notes / Wiki
+    side_panel.py     # panneau droit : onglets Notes / Wiki (arbre wikinodes + éditeur)
     backup_dialog.py  # gestionnaire de backups (liste + menu contextuel écraser/supprimer)
 tests/test_smoke.py   # test offscreen de bout en bout
 run.sh / run.bat      # lanceurs dev (venv auto)
@@ -83,13 +85,13 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 
 ## 9. État d'avancement
 
-- **v0 finalisée (version 1.0.0)** : page d'accueil + récents, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/supprimer, **expansion préservée à l'ajout d'un node**), éditeur WYSIWYG + `---` → —, panneau Notes/Wiki, compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat, **stickers de couleur sur les nodes** (sous-menu Sticker avec coche, pastille sur le titre, gestionnaire à sélecteur de couleur, suppression en cascade).
+- **v0 finalisée (version 1.0.0)** : page d'accueil + récents (label « Backups » + ▸ grisé sans backup), **bouton château** retour accueil en barre de menu, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/**supprimer→corbeille**, **expansion préservée à l'ajout d'un node**, **corbeille en bas + bouton Supprimer**), **note « Première note » créée par défaut** dans tout nouveau projet, éditeur WYSIWYG + `---` → —, panneau Notes + **Wiki en wikinodes** (clics droits, corbeille wiki, bouton Supprimer), compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat, **stickers de couleur sur les nodes** (sous-menu Sticker avec coche, pastille sur le titre, gestionnaire à sélecteur de couleur, suppression en cascade), **BaseTree** classe mère des deux arborescences.
 - Branche de travail : `vibe/cocoon-scaffold-b94b65`, PR : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1 (base `main`) — à fusionner dans `main` pour figer la v0.
 - `main` = cadrage (README, spec, .gitignore) puis v0 fusionnée.
 
 ## 10. Tests et qualité
 
-- Test de bout en bout offscreen : `QT_QPA_PLATFORM=offscreen python3 tests/test_smoke.py` → doit afficher `smoke OK` (couvre : création/ouverture projet, nodes + wrap, édition + `---` → —, boutons wiki par clics, persistance, exports PDF/DOCX/ODT valides, page d'accueil + récents).
+- Test de bout en bout offscreen : `QT_QPA_PLATFORM=offscreen python3 tests/test_smoke.py` → doit afficher `smoke OK` (couvre : création/ouverture projet + note par défaut, nodes + wrap + corbeille + bouton Supprimer, édition + `---` → —, wikinodes + corbeille wiki, persistance, exports PDF/DOCX/ODT valides, page d'accueil + récents + label Backups grisé, bouton château + retour accueil avec popup, backups, modes de sauvegarde, stickers).
 - Lint : `python3 -m pyflakes cocoon/ tests/` doit être silencieux.
 - Dans un sandbox Linux minimal, PySide6 a besoin de libs système absentes (libGL, libEGL, libxkbcommon, libdbus, libfontconfig, libfreetype, libpng, libX11…) : les extraire de .deb Debian dans un dossier local et lancer avec `LD_LIBRARY_PATH=<dir>/usr/lib/x86_64-linux-gnu`.
 - **Piège connu** : ne jamais ouvrir de boîte de dialogue modale (`QMessageBox`, `QInputDialog`) dans un chemin de code appelé par les tests offscreen — ça bloque à l'infini. Les garder uniquement dans les actions utilisateur directes.
@@ -131,7 +133,7 @@ novelWriter couvre arborescence, focus mode, compteurs, exports, UI FR — mais 
 ## 16. Modes de sauvegarde et backups
 
 - **Deux modes** (radios en barre de statut), **persistés dans le projet** (`project.json` → `save_mode`) : `auto` = dynamique, **défaut de tout nouveau projet**, chaque changement est écrit immédiatement ; `manual` = contrôlée (rien n'est écrit, indicateur « non sauvegardé », Fichier → Sauvegarder / Ctrl+S écrit tout ; à la fermeture, demande sauvegarder/ignorer/annuler). La valeur globale QSettings ne sert que de défaut aux nouveaux projets. En mode manuel, les documents modifiés restent en mémoire (`pending_docs`), visibles au rechargement d'un node, et inclus à l'export sans écrire.
-- **Backups** : bouton « Backup » (barre de statut) ou Fichier → « Nouveau backup… » fige le projet (après sauvegarde) dans `backups/<id>/` (copie de `project.json` + `documents/`) avec index `backups/index.json`. Ouvrir un backup (menu « Ouvrir un backup », ou bouton ▸ sur la ligne du projet récent à l'accueil) est **chargé en mémoire au-dessus du projet** (`view_dir` = dossier du backup : les documents sont lus depuis le backup, les écritures vont toujours dans le projet) — **le disque du projet n'est jamais touché au chargement** ; il ne l'est que sur sauvegarde (1re sauvegarde = double popup), qui fait de l'état du backup la nouvelle « dernière sauvegarde » ; fermer sans sauvegarder laisse l'ancienne dernière sauvegarde intacte. Le backup lui-même n'est jamais modifié. Écraser/supprimer un backup : uniquement via le menu contextuel du gestionnaire « Gérer les backups… » ; le gestionnaire permet aussi « Nouveau projet depuis ce backup… » (crée un nouveau projet ayant le backup sélectionné comme état initial). **Première sauvegarde dans un projet ouvert depuis un backup** : double popup de sécurité (« écraser la dernière sauvegarde du projet ? » puis « Tu es sûr ? ») — répondre Non bloque la sauvegarde sans redemander ; Oui/Oui autorise et n'affiche plus rien pour cette session.
+- **Backups** : bouton « Backup » (barre de statut) ou Fichier → « Nouveau backup… » fige le projet (après sauvegarde) dans `backups/<id>/` (copie de `project.json` + `documents/`) avec index `backups/index.json`. Ouvrir un backup (menu « Ouvrir un backup », ou label « Backups » + bouton ▸ sur la ligne du projet récent à l'accueil, grisé si aucun backup) est **chargé en mémoire au-dessus du projet** (`view_dir` = dossier du backup : les documents sont lus depuis le backup, les écritures vont toujours dans le projet) — **le disque du projet n'est jamais touché au chargement** ; il ne l'est que sur sauvegarde (1re sauvegarde = double popup), qui fait de l'état du backup la nouvelle « dernière sauvegarde » ; fermer sans sauvegarder laisse l'ancienne dernière sauvegarde intacte. Le backup lui-même n'est jamais modifié. Écraser/supprimer un backup : uniquement via le menu contextuel du gestionnaire « Gérer les backups… » ; le gestionnaire permet aussi « Nouveau projet depuis ce backup… » (crée un nouveau projet ayant le backup sélectionné comme état initial). **Première sauvegarde dans un projet ouvert depuis un backup** : double popup de sécurité (« écraser la dernière sauvegarde du projet ? » puis « Tu es sûr ? ») — répondre Non bloque la sauvegarde sans redemander ; Oui/Oui autorise et n'affiche plus rien pour cette session.
 
 ## 15. Risques connus
 

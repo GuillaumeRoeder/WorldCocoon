@@ -24,10 +24,10 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 
 ### v0 — cœur (MVP)
 
-- Page d'accueil au lancement : créer un nouveau projet, ouvrir un projet, liste des projets récents (stockée en local)
-- Arborescence en **nodes** : chaque node est un fichier éditable pouvant contenir des nodes enfants ; ajout de node racine / enfant / même niveau, création d'un node parent pour une sélection, réorganisation par glisser-déposer
+- Page d'accueil au lancement : créer un nouveau projet, ouvrir un projet, liste des projets récents (stockée en local) avec label « Backups » + bouton ▸ par ligne (grisé sans backup) ; **bouton château** en barre de menu pour revenir à l'accueil (popup de sauvegarde si besoin)
+- Arborescence en **nodes** : chaque node est un fichier éditable pouvant contenir des nodes enfants ; ajout de node racine / enfant / même niveau, création d'un node parent pour une sélection, réorganisation par glisser-déposer ; **corbeille en bas de l'arbre** + **bouton Supprimer** ; tout nouveau projet démarre avec un node **« Première note »**
 - Éditeur WYSIWYG : gras, italique, souligné, alignements, police et taille, vrais paragraphes
-- Panneau latéral droit : notes du document courant + mini-wiki global (catégories → notes), façon mini-arborescence
+- Panneau latéral droit : notes du document courant + **mini-wiki global en wikinodes** (création par clics droits, corbeille dédiée, bouton Supprimer), façon mini-arborescence
 - Compteur de mots et de caractères en barre de statut (document courant et projet)
 - Raccourcis typographiques d'écrivain : `---` → tiret cadratin (—) ; un saut de ligne simple crée un nouveau paragraphe
 - Export du manuscrit en PDF, ODT et DOCX
