@@ -28,7 +28,7 @@ from ..core.recents import add_recent, load_recents, remove_recent
 from .backup_dialog import BackupDialog
 from .editor import Editor
 from .home_page import HomePage
-from .icons import castle_icon
+from .icons import logo_icon
 from .side_panel import SidePanel
 from .sticker_dialog import StickerDialog
 from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
@@ -46,7 +46,7 @@ class MainWindow(QMainWindow):
         self.backup_save_warned = False
         self.backup_save_refused = False
         self._build_ui()
-        self.setWindowIcon(castle_icon(32))
+        self.setWindowIcon(logo_icon(32))
         self._retranslate()
         self.resize(1200, 800)
 
@@ -105,8 +105,8 @@ class MainWindow(QMainWindow):
         self.statusBar().addPermanentWidget(self.btn_backup)
         self.btn_home = QToolButton()
         self.btn_home.setAutoRaise(True)
-        self.btn_home.setIcon(castle_icon(22))
-        self.btn_home.setIconSize(QSize(22, 22))
+        self.btn_home.setIcon(logo_icon(26))
+        self.btn_home.setIconSize(QSize(26, 26))
         self.btn_home.clicked.connect(self._go_home)
         self._sync_mode_radios()
         self._update_status()

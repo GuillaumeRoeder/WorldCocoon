@@ -34,7 +34,7 @@ mon-projet/
 
 ## 4. Écran principal
 
-- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic sur la ligne = réouverture) ; **chaque ligne de projet a un petit label « Backups » puis un bouton ▸ aligné à droite** (grisé/désactivé quand le projet n'a aucun backup) qui ouvre un menu contextuel listant les backups de ce projet (clic = ramène ce freeze dans le projet). **Clic droit sur une ligne → « Supprimer ce projet… »** : popup de confirmation (bouton par défaut = Non), supprime le dossier du projet du disque et retire la ligne des récents. **Bouton château en coin supérieur gauche de la barre de menu** (icône du logiciel, aussi icône de fenêtre) → retour à cette page, avec popup Sauvegarder/Ignorer/Annuler si des modifications non sauvegardées (depuis un backup : seul le double popup de confirmation backup s'affiche, pas de doublon).
+- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic sur la ligne = réouverture) ; **chaque ligne de projet a un petit label « Backups » puis un bouton ▸ aligné à droite** (grisé/désactivé quand le projet n'a aucun backup) qui ouvre un menu contextuel listant les backups de ce projet (clic = ramène ce freeze dans le projet). **Clic droit sur une ligne → « Supprimer ce projet… »** : popup de confirmation (bouton par défaut = Non), supprime le dossier du projet du disque et retire la ligne des récents. **Bouton logo (château) en coin supérieur gauche de la barre de menu** (`cocoon/resources/logo.png`, château dessiné en secours si le fichier manque ; aussi icône de fenêtre) → retour à cette page, avec popup Sauvegarder/Ignorer/Annuler si des modifications non sauvegardées (depuis un backup : seul le double popup de confirmation backup s'affiche, pas de doublon).
 - **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / **supprimer (envoie dans la corbeille)** / **sous-menu « Sticker ▸ »** : coche la couleur active sur le node (pastille colorée sur son titre dans l'arbre) + « Gérer les stickers… » en tête (ouvre le gestionnaire : ajout d'une couleur via sélecteur de couleur, suppression via menu contextuel — retirée de **tous** les nodes qui l'avaient). **En bas de l'arbre : dossier « Corbeille »** (clic droit → « Vider la corbeille ») ; suppression par clic droit → « Supprimer » (sélection multiple → toute la sélection part en corbeille). **Nom vide ou composé uniquement d'espaces → le node/wikinode n'est pas créé** (règle appliquée dans l'UI et dans le modèle `Project`). **Nouveau projet** : un node « Première note » est créé automatiquement.
 - **Centre** : éditeur WYSIWYG.
 - **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global en **wikinodes** : arborescence de nodes créée par clics droits — racine / enfant / même niveau, renommer, supprimer — **sans stickers** ici, juste des nodes ; contenu texte brut par wikinode ; **corbeille wiki en bas** (clic droit → « Vider la corbeille ») ; suppression par clic droit → « Supprimer »). Ancien format catégories/notes migré automatiquement vers des wikinodes. Actions sans projet ouvert → avertissement explicite. **v1** : édition riche des notes wiki — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (rich text ; migration douce, `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune pour l'éditeur wiki.
@@ -60,6 +60,7 @@ Dictionnaire FR/EN dans `cocoon/i18n.py` (`tr(key)`), langue choisie dans le men
 ```
 cocoon/
   __main__.py         # point d'entrée : python -m cocoon
+  resources/logo.png  # logo du logiciel (bouton accueil + icône de fenêtre)
   core/               # BACKEND : aucune widget Qt, testable hors UI
     storage.py        # lecture/écriture project.json + documents/*.html
     project.py        # modèle projet : nodes, wrap_in_parent, notes, wiki, mode de sauvegarde
@@ -73,7 +74,7 @@ cocoon/
     home_page.py      # page d'accueil (nouveau/ouvrir/récent/backups)
     base_tree.py      # classe mère des arborescences : rôles, build avec corbeille, collecte, is_in_trash, find_item
     tree_widget.py    # ProjectTree / WikiTree (dérivent de BaseTree)
-    icons.py          # icône château (symbole du logiciel, dessinée en QPainter)
+    icons.py          # logo (cocoon/resources/logo.png) + château de secours dessiné en QPainter
     editor.py         # QTextEdit WYSIWYG + conversion --- → — + compteurs
     side_panel.py     # panneau droit : onglets Notes / Wiki (arbre wikinodes + éditeur)
     backup_dialog.py  # gestionnaire de backups (liste + menu contextuel écraser/supprimer)
@@ -82,6 +83,7 @@ run.sh / run.bat      # lanceurs dev (venv auto)
 ```
 
 Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core...`.
+- Le logo (`cocoon/resources/logo.png`) est chargé via `Path(__file__)` ; au packaging PyInstaller (v1.5), l'embarquer avec `--add-data` — sinon `icons.py` retombe automatiquement sur le château dessiné en QPainter.
 
 ## 9. État d'avancement
 

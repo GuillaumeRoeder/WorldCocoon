@@ -1,5 +1,7 @@
 # WorldCocoon — Cocoon
 
+![Logo Cocoon](cocoon/resources/logo.png)
+
 Logiciel d'écriture longue façon Scrivener, **100 % local**, pour **Linux et Windows**.
 
 > Créer son monde dans un cocon : chaque projet est un dossier autonome, lisible et versionnable, qui vous appartient entièrement.
@@ -24,7 +26,7 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 
 ### v0 — cœur (MVP)
 
-- Page d'accueil au lancement : créer un nouveau projet, ouvrir un projet, liste des projets récents (stockée en local) avec label « Backups » + bouton ▸ par ligne (grisé sans backup) et **clic droit → supprimer le projet** (popup de confirmation, dossier supprimé du disque) ; **bouton château** en barre de menu pour revenir à l'accueil (popup de sauvegarde si besoin)
+- Page d'accueil au lancement : créer un nouveau projet, ouvrir un projet, liste des projets récents (stockée en local) avec label « Backups » + bouton ▸ par ligne (grisé sans backup) et **clic droit → supprimer le projet** (popup de confirmation, dossier supprimé du disque) ; **bouton logo château** en barre de menu pour revenir à l'accueil (popup de sauvegarde si besoin)
 - Arborescence en **nodes** : chaque node est un fichier éditable pouvant contenir des nodes enfants ; ajout de node racine / enfant / même niveau, création d'un node parent pour une sélection, réorganisation par glisser-déposer ; **corbeille en bas de l'arbre** (suppression par clic droit) ; tout nouveau projet démarre avec un node **« Première note »**
 - Éditeur WYSIWYG : gras, italique, souligné, alignements, police et taille, vrais paragraphes
 - Panneau latéral droit : notes du document courant + **mini-wiki global en wikinodes** (création par clics droits, corbeille dédiée), façon mini-arborescence

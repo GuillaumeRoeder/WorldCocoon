@@ -211,6 +211,12 @@ def run():
         winH = MainWindow()
         winH.show()
         assert winH.menuBar().cornerWidget(Qt.Corner.TopLeftCorner) is winH.btn_home
+        from cocoon.ui.icons import LOGO_PATH, logo_icon
+
+        assert LOGO_PATH.exists()
+        assert not logo_icon(32).pixmap(32, 32).isNull()
+        assert not winH.btn_home.icon().isNull()
+        assert not winH.windowIcon().isNull()
         row_widget = None
         for i in range(winH.home.recent_list.count()):
             it = winH.home.recent_list.item(i)

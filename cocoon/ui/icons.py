@@ -1,5 +1,9 @@
-from PySide6.QtCore import QPoint, Qt
+from pathlib import Path
+
+from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QPolygon
+
+LOGO_PATH = Path(__file__).resolve().parent.parent / "resources" / "logo.png"
 
 BLUE = QColor("#3a6ea5")
 BLUE_DARK = QColor("#2a4f7a")
@@ -43,3 +47,16 @@ def castle_icon(size=32):
     painter.drawRoundedRect(int(s * 0.30), int(s * 0.70), int(s * 0.13), int(s * 0.22), 3, 3)
     painter.end()
     return QIcon(pixmap)
+
+
+def logo_icon(size=32):
+    if LOGO_PATH.exists():
+        pixmap = QPixmap(str(LOGO_PATH))
+        if not pixmap.isNull():
+            scaled = pixmap.scaled(
+                QSize(size, size),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            return QIcon(scaled)
+    return castle_icon(size)
