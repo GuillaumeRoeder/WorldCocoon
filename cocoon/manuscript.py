@@ -19,11 +19,15 @@ def body_html(html):
     return body.replace("<!--StartFragment-->", "").replace("<!--EndFragment-->", "")
 
 
-def build_manuscript(project):
+def build_manuscript(project, overrides=None):
+    overrides = overrides or {}
     parts = []
     for node in iter_nodes(project.data["tree"]):
         parts.append(f"<h1>{escape(node.get('title') or '')}</h1>")
-        parts.append(body_html(project.load_document(node["id"])))
+        html = overrides.get(node["id"])
+        if html is None:
+            html = project.load_document(node["id"])
+        parts.append(body_html(html))
     manuscript = QTextDocument()
     manuscript.setHtml("".join(parts))
     return manuscript

@@ -11,6 +11,7 @@ class Project:
     def __init__(self, root, data):
         self.root = root
         self.data = data
+        self.autosave = True
 
     @classmethod
     def open(cls, root):
@@ -25,7 +26,8 @@ class Project:
         return cls(root, data)
 
     def save(self):
-        storage.save_project(self.root, self.data)
+        if self.autosave:
+            storage.save_project(self.root, self.data)
 
     def add_node(self, parent_id=None, title=""):
         node = {"id": new_id(), "type": "node", "title": title, "children": []}

@@ -31,6 +31,8 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - Compteur de mots et de caractères en barre de statut (document courant et projet)
 - Raccourcis typographiques d'écrivain : `---` → tiret cadratin (—) ; un saut de ligne simple crée un nouveau paragraphe
 - Export du manuscrit en PDF, ODT et DOCX
+- Sauvegarde **dynamique** (par défaut, à chaque changement) ou **contrôlée** (Ctrl+S manuel) — radios en barre de statut avec indicateur « non sauvegardé »
+- **Backups** : bouton « Backup » fige le projet dans `backups/` ; ouverture depuis le menu Fichier ou la page d'accueil (restauration en copie de travail, le backup n'est jamais modifié) ; écraser/supprimer uniquement via « Gérer les backups… » (clic droit)
 
 ### v1 — confort d'écriture
 

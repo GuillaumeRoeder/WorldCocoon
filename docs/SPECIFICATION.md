@@ -115,6 +115,11 @@ novelWriter couvre arborescence, focus mode, compteurs, exports, UI FR — mais 
 4. Reprendre le travail sur une branche `vibe/<sujet>-b94b65` + PR draft vers `main`.
 5. Si le nom du dépôt a été renommé côté GitHub, les anciennes URL redirigent automatiquement.
 
+## 16. Modes de sauvegarde et backups
+
+- **Deux modes** (QSettings `save_mode`, radios en barre de statut) : `auto` = dynamique (chaque changement écrit immédiatement, défaut) ; `manual` = contrôlée (rien n'est écrit, indicateur « non sauvegardé » en barre de statut, Fichier → Sauvegarder / Ctrl+S écrit tout ; à la fermeture, demande sauvegarder/ignorer/annuler). En mode manuel, les documents modifiés restent en mémoire (`pending_docs`) et sont visibles au rechargement d'un node ; l'export les inclut sans écrire.
+- **Backups** : bouton « Backup » (barre de statut) ou Fichier → « Nouveau backup… » fige le projet (après sauvegarde) dans `backups/<id>/` (copie de `project.json` + `documents/`) avec index `backups/index.json`. Ouvrir un backup (menu « Ouvrir un backup », ou page d'accueil « Backups disponibles ») restaure une **copie de travail** à côté du projet (`<projet>-restauration-<ts>/`) : sauvegarder depuis un backup restauré ne modifie jamais le backup. Écraser/supprimer un backup : uniquement via le menu contextuel du gestionnaire « Gérer les backups… ».
+
 ## 15. Risques connus
 
 - Différentiel étroit vs novelWriter/FocusWriter : le risque est l'exécution, pas l'idée.

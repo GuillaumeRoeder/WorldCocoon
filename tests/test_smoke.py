@@ -1,4 +1,5 @@
 import os
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -10,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from unittest.mock import patch
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog
 
@@ -147,6 +148,35 @@ def run():
             parent_item2.setExpanded(False)
             win4._reload_tree()
             assert not win4._find_item(parent["id"]).isExpanded()
+
+        from cocoon import backup as backup_mod
+
+        n_backups = len(backup_mod.list_backups(root))
+        entry = backup_mod.create_backup(root, "snap1")
+        assert len(backup_mod.list_backups(root)) == n_backups + 1
+        assert (backup_mod.backups_dir(root) / entry["id"] / "project.json").exists()
+        restored = backup_mod.restore_backup(root, entry["id"])
+        assert restored and os.path.exists(os.path.join(restored, "project.json"))
+        backup_mod.override_backup(root, entry["id"], "snap1b")
+        assert backup_mod.list_backups(root)[0]["label"] == "snap1b"
+        backup_mod.delete_backup(root, entry["id"])
+        assert len(backup_mod.list_backups(root)) == n_backups
+        shutil.rmtree(restored, ignore_errors=True)
+
+        settings = QSettings("WorldCocoon", "Cocoon")
+        settings.setValue("save_mode", "manual")
+        win5 = MainWindow()
+        win5.show()
+        assert win5.open_project(root) is True
+        top = win5.tree.topLevelItem(0)
+        win5._on_tree_clicked(top, 0)
+        QTest.keyClicks(win5.editor, "TEXTE_MANUEL")
+        assert "TEXTE_MANUEL" not in storage.read_document(root, win5.current_doc_id)
+        assert win5.dirty
+        win5.save_all()
+        assert "TEXTE_MANUEL" in storage.read_document(root, win5.current_doc_id)
+        assert not win5.dirty
+        settings.setValue("save_mode", "auto")
 
     print("smoke OK")
 

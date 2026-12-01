@@ -1,24 +1,29 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
     QFileDialog,
+    QHBoxLayout,
     QInputDialog,
     QLabel,
     QMainWindow,
     QMenu,
     QMessageBox,
+    QPushButton,
+    QRadioButton,
     QSplitter,
     QStackedWidget,
     QTreeWidgetItem,
+    QWidget,
 )
 
-from . import storage
+from . import backup, storage
+from .backup_dialog import BackupDialog
 from .editor import Editor
-from .home_page import HomePage
-from .recents import add_recent
 from .exporters import export_docx, export_odt, export_pdf
+from .home_page import HomePage
 from .i18n import current_language, set_language, tr
 from .manuscript import build_manuscript
 from .project import Project
+from .recents import add_recent
 from .side_panel import SidePanel
 from .tree_widget import ROLE_ID, ROLE_PARENT, ROLE_TYPE, ProjectTree
 
@@ -29,6 +34,8 @@ class MainWindow(QMainWindow):
         self.project = None
         self.current_doc_id = None
         self.current_wiki = None
+        self.pending_docs = {}
+        self.dirty = False
         self._build_ui()
         self._retranslate()
         self.resize(1200, 800)
@@ -39,6 +46,7 @@ class MainWindow(QMainWindow):
         self.home.newProjectRequested.connect(self.new_project)
         self.home.openProjectRequested.connect(self.open_project_dialog)
         self.home.openRecentRequested.connect(self.open_project)
+        self.home.openBackupRequested.connect(self._open_backup_from_home)
         self.stack.addWidget(self.home)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -65,8 +73,25 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(splitter)
         self.setCentralWidget(self.stack)
         self.stack.setCurrentWidget(self.home)
+
         self.status = QLabel("")
         self.statusBar().addPermanentWidget(self.status)
+        mode_widget = QWidget()
+        mode_layout = QHBoxLayout(mode_widget)
+        mode_layout.setContentsMargins(6, 0, 6, 0)
+        self.mode_label = QLabel()
+        self.radio_auto = QRadioButton()
+        self.radio_manual = QRadioButton()
+        self.radio_auto.toggled.connect(lambda checked: checked and self._set_save_mode("auto"))
+        self.radio_manual.toggled.connect(lambda checked: checked and self._set_save_mode("manual"))
+        mode_layout.addWidget(self.mode_label)
+        mode_layout.addWidget(self.radio_auto)
+        mode_layout.addWidget(self.radio_manual)
+        self.statusBar().addPermanentWidget(mode_widget)
+        self.btn_backup = QPushButton()
+        self.btn_backup.clicked.connect(self._do_backup)
+        self.statusBar().addPermanentWidget(self.btn_backup)
+        self._sync_mode_radios()
         self._update_status()
 
     def _build_menus(self):
@@ -78,6 +103,17 @@ class MainWindow(QMainWindow):
         action_open.triggered.connect(self.open_project_dialog)
         action_close = menu_file.addAction(tr("close_project"))
         action_close.triggered.connect(self.close_project)
+        menu_file.addSeparator()
+        action_save = menu_file.addAction(tr("save"))
+        action_save.setShortcut("Ctrl+S")
+        action_save.triggered.connect(self.save_all)
+        menu_file.addSeparator()
+        action_backup = menu_file.addAction(tr("new_backup"))
+        action_backup.triggered.connect(self._do_backup)
+        self.backup_open_menu = menu_file.addMenu(tr("open_backup_menu"))
+        self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
+        action_manage = menu_file.addAction(tr("manage_backups"))
+        action_manage.triggered.connect(self._manage_backups)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -100,12 +136,67 @@ class MainWindow(QMainWindow):
         self.side.setTabText(1, tr("tab_wiki"))
         self.side.btn_category.setText(tr("new_category"))
         self.side.btn_note.setText(tr("new_note"))
+        self.mode_label.setText(tr("save_mode"))
+        self.radio_auto.setText(tr("mode_auto"))
+        self.radio_manual.setText(tr("mode_manual"))
+        self.btn_backup.setText(tr("backup"))
         self._build_menus()
         self._update_status()
 
     def change_language(self, lang):
         set_language(lang)
         self._retranslate()
+
+    def _save_mode(self):
+        return QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto")
+
+    def _set_save_mode(self, mode):
+        QSettings("WorldCocoon", "Cocoon").setValue("save_mode", mode)
+        self._sync_mode_radios()
+        if self.project is not None:
+            self.project.autosave = mode == "auto"
+        if mode == "auto":
+            self.save_all()
+
+    def _sync_mode_radios(self):
+        mode = self._save_mode()
+        self.radio_auto.blockSignals(True)
+        self.radio_manual.blockSignals(True)
+        self.radio_auto.setChecked(mode == "auto")
+        self.radio_manual.setChecked(mode != "auto")
+        self.radio_auto.blockSignals(False)
+        self.radio_manual.blockSignals(False)
+
+    def save_all(self):
+        if self.project is None:
+            return
+        self._flush_pending_docs()
+        self.project.save()
+        self.dirty = False
+        self._update_status()
+
+    def _flush_pending_docs(self):
+        for doc_id, html in self.pending_docs.items():
+            self.project.save_document(doc_id, html)
+        self.pending_docs.clear()
+
+    def _save_current_document(self):
+        if self.project is None or self.current_doc_id is None:
+            return
+        html = self.editor.toHtml()
+        if self._save_mode() == "auto":
+            self.project.save_document(self.current_doc_id, html)
+        else:
+            self.pending_docs[self.current_doc_id] = html
+            self._mark_dirty()
+
+    def _mark_dirty(self):
+        self.dirty = True
+        self._update_status()
+
+    def _touch(self):
+        if self._save_mode() == "manual":
+            self._mark_dirty()
 
     def new_project(self):
         folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
@@ -118,11 +209,15 @@ class MainWindow(QMainWindow):
         if not ok or not name.strip():
             return
         self.project = Project.create(folder, name.strip(), current_language())
+        self.project.autosave = self._save_mode() == "auto"
         self.current_doc_id = None
         self.current_wiki = None
+        self.pending_docs.clear()
+        self.dirty = False
         add_recent(folder, name.strip())
         self._reload_tree()
         self._reload_wiki()
+        self._reload_backup_menu()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
 
@@ -137,8 +232,11 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("app_title"), tr("not_a_project"))
             return False
         self.project = project
+        self.project.autosave = self._save_mode() == "auto"
         self.current_doc_id = None
         self.current_wiki = None
+        self.pending_docs.clear()
+        self.dirty = False
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -148,18 +246,23 @@ class MainWindow(QMainWindow):
         add_recent(folder, project.data.get("name", ""))
         self._reload_tree()
         self._reload_wiki()
+        self._reload_backup_menu()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
         self._update_status()
         return True
 
     def close_project(self):
-        self._save_current_document()
-        if self.project is not None:
+        if self.dirty:
+            self.save_all()
+        elif self.project is not None:
+            self._save_current_document()
             self.project.save()
         self.project = None
         self.current_doc_id = None
         self.current_wiki = None
+        self.pending_docs.clear()
+        self.dirty = False
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -236,17 +339,17 @@ class MainWindow(QMainWindow):
         self._save_current_document()
         doc_id = item.data(0, ROLE_ID)
         self.current_doc_id = doc_id
+        if doc_id in self.pending_docs:
+            html = self.pending_docs[doc_id]
+        else:
+            html = self.project.load_document(doc_id)
         self.editor.blockSignals(True)
-        self.editor.setHtml(self.project.load_document(doc_id))
+        self.editor.setHtml(html)
         self.editor.blockSignals(False)
         self.side.notes_edit.blockSignals(True)
         self.side.notes_edit.setHtml(self.project.get_notes(doc_id))
         self.side.notes_edit.blockSignals(False)
         self._update_status()
-
-    def _save_current_document(self):
-        if self.project is not None and self.current_doc_id is not None:
-            self.project.save_document(self.current_doc_id, self.editor.toHtml())
 
     def _on_text_changed(self):
         self._save_current_document()
@@ -255,17 +358,22 @@ class MainWindow(QMainWindow):
     def _on_notes_changed(self):
         if self.project is not None and self.current_doc_id is not None:
             self.project.set_notes(self.current_doc_id, self.side.notes_edit.toHtml())
+            self._touch()
 
     def _update_status(self):
         words = self.editor.word_count()
         chars = self.editor.char_count()
-        self.status.setText(f"{words} {tr('words')} · {chars} {tr('chars')}")
+        text = f"{words} {tr('words')} · {chars} {tr('chars')}"
+        if self.dirty:
+            text += f"  ● {tr('unsaved_changes')}"
+        self.status.setText(text)
 
     def _ask_add_node(self, parent_id):
         title, ok = QInputDialog.getText(self, tr("add_node"), tr("node_name"))
         if not ok or not title.strip():
             return
         node = self.project.add_node(parent_id, title.strip())
+        self._touch()
         self._reload_tree(reveal_id=node["id"])
 
     def _ask_wrap_selection(self):
@@ -276,6 +384,7 @@ class MainWindow(QMainWindow):
         if not ok or not title.strip():
             return
         parent = self.project.wrap_in_parent(node_ids, title.strip())
+        self._touch()
         if parent is not None:
             self._reload_tree(reveal_id=parent["id"])
 
@@ -311,10 +420,12 @@ class MainWindow(QMainWindow):
             title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
             if ok and title.strip():
                 self.project.rename(item.data(0, ROLE_ID), title.strip())
+                self._touch()
                 self._reload_tree()
         elif chosen == action_delete and item is not None:
             item_id = item.data(0, ROLE_ID)
             self.project.remove(item_id)
+            self._touch()
             if item_id == self.current_doc_id:
                 self.current_doc_id = None
                 self.editor.blockSignals(True)
@@ -336,6 +447,7 @@ class MainWindow(QMainWindow):
         if not ok:
             return
         self.project.add_wiki_category(title.strip())
+        self._touch()
         self._reload_wiki()
 
     def _on_new_note(self):
@@ -353,6 +465,7 @@ class MainWindow(QMainWindow):
         if not ok:
             return
         self.project.add_wiki_note(category_id, title.strip())
+        self._touch()
         self._reload_wiki()
 
     def _on_wiki_clicked(self, item, column):
@@ -370,12 +483,14 @@ class MainWindow(QMainWindow):
         if self.project is not None and self.current_wiki is not None:
             category_id, note_id = self.current_wiki
             self.project.set_wiki_note(category_id, note_id, self.side.wiki_edit.toPlainText())
+            self._touch()
 
     def _on_tree_order_changed(self):
         if not self._ensure_project():
             return
         self.project.data["tree"] = self.tree.collect_nodes()
         self.project.save()
+        self._touch()
 
     def export_manuscript(self, kind):
         if not self._ensure_project():
@@ -386,7 +501,7 @@ class MainWindow(QMainWindow):
         path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind])
         if not path:
             return
-        manuscript = build_manuscript(self.project)
+        manuscript = build_manuscript(self.project, self.pending_docs)
         try:
             if kind == "pdf":
                 export_pdf(manuscript, path)
@@ -399,8 +514,70 @@ class MainWindow(QMainWindow):
             return
         QMessageBox.information(self, tr("app_title"), tr("export_done").format(path))
 
+    def _reload_backup_menu(self):
+        menu = getattr(self, "backup_open_menu", None)
+        if menu is None:
+            return
+        menu.clear()
+        if self.project is None:
+            return
+        for entry in backup.list_backups(self.project.root):
+            label = f"{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
+            action = menu.addAction(label)
+            action.triggered.connect(lambda checked=False, bid=entry["id"]: self._open_backup(bid))
+
+    def _do_backup(self):
+        if not self._ensure_project():
+            return
+        self.save_all()
+        label, ok = QInputDialog.getText(self, tr("new_backup"), tr("backup_label"))
+        if not ok:
+            return
+        entry = backup.create_backup(self.project.root, label.strip())
+        self._reload_backup_menu()
+        QMessageBox.information(self, tr("app_title"), tr("backup_done").format(entry.get("label", entry["id"])))
+
+    def _open_backup(self, bid):
+        if not self._ensure_project():
+            return
+        self.save_all()
+        dest = backup.restore_backup(self.project.root, bid)
+        if dest is None:
+            return
+        QMessageBox.information(self, tr("app_title"), tr("restored").format(dest))
+        self.open_project(dest)
+
+    def _open_backup_from_home(self, root, bid):
+        dest = backup.restore_backup(root, bid)
+        if dest is not None:
+            self.open_project(dest)
+
+    def _manage_backups(self):
+        if not self._ensure_project():
+            return
+        self.save_all()
+        dialog = BackupDialog(self.project.root, self)
+        dialog.openRequested.connect(self._open_backup)
+        dialog.exec()
+        self._reload_backup_menu()
+
     def closeEvent(self, event):
-        self._save_current_document()
-        if self.project is not None:
-            self.project.save()
+        if self.dirty:
+            answer = QMessageBox.question(
+                self,
+                tr("app_title"),
+                tr("save_changes_q"),
+                QMessageBox.StandardButton.Save
+                | QMessageBox.StandardButton.Discard
+                | QMessageBox.StandardButton.Cancel,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                event.ignore()
+                return
+            if answer == QMessageBox.StandardButton.Save:
+                self.save_all()
+        else:
+            self._save_current_document()
+            if self.project is not None:
+                self.project.save()
         super().closeEvent(event)
