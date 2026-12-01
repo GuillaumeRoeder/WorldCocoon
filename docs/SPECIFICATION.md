@@ -34,7 +34,7 @@ mon-projet/
 
 ## 4. Écran principal
 
-- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (clic = réouverture directe). Menu Fichier → « Fermer le projet » ramène à cette page.
+- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic/Entrée = réouverture ; simple clic = sélection seule) + « Backups disponibles » (double-clic = restauration en copie de travail). Menu Fichier → « Fermer le projet » ramène à cette page.
 - **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / supprimer.
 - **Centre** : éditeur WYSIWYG.
 - **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global : catégories → notes ; « Nouvelle catégorie », « Nouvelle note » avec création auto de « Général » si vide). Actions sans projet ouvert → avertissement explicite.

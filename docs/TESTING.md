@@ -10,7 +10,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 
 - [ ] Au lancement sans projet : page d'accueil avec « Nouveau projet… », « Ouvrir un projet… » et « Projets récents »
 - [ ] Créer un projet depuis la page d'accueil → l'éditeur s'ouvre et le projet rejoint « Projets récents »
-- [ ] Cliquer un élément de « Projets récents » → le projet se rouvre directement
+- [ ] Simple clic sur un élément de « Projets récents » → sélection seule ; **double-clic (ou Entrée)** → le projet se rouvre
 - [ ] Fichier → « Fermer le projet » → retour à la page d'accueil
 - [ ] L'arborescence à gauche montre les nodes (chaque node = un fichier éditable)
 - [ ] Cliquer sur un node l'ouvre dans l'éditeur central (contenu visible)
@@ -22,7 +22,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Sans projet ouvert, les boutons et menus affichent un avertissement au lieu de ne rien faire
 - [ ] Barre de statut : radios « dynamique / contrôlée » ; en mode « contrôlée », taper du texte n'écrit rien sur disque (indicateur « non sauvegardé »), puis Fichier → Sauvegarder (Ctrl+S) écrit tout ; le mode est mémorisé dans le projet (`project.json`) : fermer/rouvrir conserve le mode, et un nouveau projet démarre en « dynamique »
 - [ ] Bouton « Backup » (barre de statut) : fige le projet dans `backups/` ; Fichier → « Ouvrir un backup » liste les backups ; « Gérer les backups… » ouvre le gestionnaire (clic droit = écraser / supprimer un backup)
-- [ ] Page d'accueil, section « Backups disponibles » : cliquer un backup l'ouvre en copie de travail (`<projet>-restauration-…`) ; sauvegarder depuis cette copie ne touche pas le backup
+- [ ] Page d'accueil, section « Backups disponibles » : **double-clic** sur un backup l'ouvre en copie de travail (`<projet>-restauration-…`) ; sauvegarder depuis cette copie ne touche pas le backup
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, supprimer

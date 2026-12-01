@@ -129,6 +129,18 @@ def run():
         assert win3.project is None
         assert win3.stack.currentWidget() is win3.home
 
+        win6 = MainWindow()
+        win6.show()
+        item = win6.home.recent_list.item(0)
+        assert item is not None
+        win6.home.recent_list.itemClicked.emit(item)
+        assert win6.project is None
+        win6.home.recent_list.itemActivated.emit(item)
+        assert win6.project is not None
+        assert win6.stack.currentWidget() is win6.editor_page
+        win6.close_project()
+        assert win6.project is None
+
         with tempfile.TemporaryDirectory() as root4:
             p4 = Project.create(root4, "T4", "fr")
             parent = p4.add_node(title="Parent")
