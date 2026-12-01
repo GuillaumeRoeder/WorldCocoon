@@ -1,6 +1,6 @@
 # WorldCocoon — Cocoon
 
-![Logo Cocoon](cocoon/resources/logo.png)
+![Logo Cocoon](cocoon/resources/logos/logo.png)
 
 Logiciel d'écriture longue façon Scrivener, **100 % local**, pour **Linux et Windows**.
 
@@ -36,11 +36,31 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - Sauvegarde **dynamique** (par défaut pour tout nouveau projet, à chaque changement) ou **contrôlée** (Ctrl+S manuel) — radios en barre de statut, mode **mémorisé par projet** dans `project.json`, indicateur « non sauvegardé »
 - **Backups** = freezes dans `backups/` : bouton « Backup » fige le projet ; l'ouvrir (menu Fichier ou bouton ▸ sur la ligne du projet à l'accueil) le **charge en mémoire** par-dessus le projet — le disque n'est modifié que si tu sauvegardes (double popup à la 1re) — le backup n'est jamais modifié ; écraser/supprimer uniquement via « Gérer les backups… » (clic droit)
 
-### v1 — confort d'écriture
+### v1.5 — distribution et correcteur orthographique (prévu)
 
-- Mode sans distraction plein écran
-- Sons de machine à écrire ou de clavier en fond (optionnels ; silence par défaut)
-- Statistiques de complexité de l'écriture par chapitre et sur tout le livre, avec évolution dans le temps (métriques à définir : longueur moyenne des phrases, richesse lexicale, indice de lisibilité adapté au français)
+- Packaging PyInstaller (`.exe` Windows + AppImage Linux) + CI GitHub Actions → page Releases (tout `cocoon/resources/` embarqué, dont les dictionnaires)
+- Correcteur orthographique **100 % local** : moteur Hunspell via **spylls** (pur Python, MPL 2.0), dictionnaires embarqués dans `cocoon/resources/dicts/` — `fr_FR` **Dicollecte** (MPL 2.0) par défaut, `en_US`/`en_GB` optionnels ; fautes soulignées en rouge dans l'éditeur, suggestions au clic droit, « ajouter au dictionnaire » (perso, par projet), langue choisie par projet (`spell_lang` dans `project.json`)
+- **Export/import de projet** : Fichier → « Exporter le projet… » crée une archive `.cocoon` (zip du cocon : project.json, documents/, stats.json, backups en option) ; « Importer un projet… » la restaure sur une autre machine (dossier vide, vérification + anti zip-slip), puis ouvre le projet
+- **Autocomplétion** façon VS Code : onglet « Mots » sous Notes/Wiki (liste de mots reconnus du projet, éditable, persistée dans `project.json` → `glossary`) ; dès 2 lettres tapées dans l'éditeur, popup de propositions (glossaire + mots déjà utilisés dans le projet, triés par fréquence) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer
+
+### v1 — confort d'écriture et mise en forme
+
+- **Mode sans distraction** plein écran (F11 ou menu Affichage, Échap pour sortir) : arbre, panneau latéral, barres et menus masqués, seul l'éditeur reste visible
+- **Sons de machine à écrire** optionnels (silence par défaut ; menu Affichage) : clics synthétisés (touche / espace / retour chariot) joués à chaque frappe
+- **Statistiques de complexité** par document et sur tout le projet (menu Affichage → Statistiques…) : mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale (types/mots), indice de lisibilité adapté au français (Flesch 207 − 1,015×mots/phrase − 84,6×syllabes/mot, borné 0–100, syllabes comptées en français), proportion de dialogues ; **historique horodaté** dans `stats.json` à la racine du cocon (snapshot à chaque sauvegarde, au plus un par minute)
+- **Compteur total du projet** (mots) ajouté à la barre de statut à côté du compteur du document courant
+- **Barre de formatage** commune à l'éditeur de nodes et à l'éditeur wiki : gras, italique, souligné, taille de police, **couleur de texte** (sélecteur de couleur, `QTextCharFormat` foreground)
+- **Wiki en rich text** : les notes wiki sont désormais stockées en HTML (gras, italique, souligné, taille, couleur) — l'ancien texte brut est relu tel quel à l'ouverture
+- **Options du projet** (menu Projet) : renommer le projet (réécrit `name` dans `project.json`, met à jour le titre de fenêtre et la liste des récents)
+- **Slider de « chaleur »** en bas de la zone d'édition : la page vire du blanc vers un orange chaud (mode soir), valeur 0–100 persistée par projet (`editor_warmth` dans `project.json`)
+- **Thèmes d'interface** (menu Affichage → Thème) : clair, sombre, sépia, océan — `QPalette` appliquée à toute l'interface, choix persisté globalement (QSettings)
+- Barre de formatage étendue : **alignements** (gauche/centre/droite/justifié, Ctrl+L/E/R/J) et **gestion de paragraphe** (retrait de première ligne, interligne simple/1,15/1,5/double, espace après le paragraphe) en plus de gras/italique/souligné/taille/couleur
+- **Tabulation par défaut façon manuscrit** (retrait de première ligne 1,25 cm), réglable dans Projet → Options du projet (`tab_stop_cm` dans `project.json`, appliquée aux éditeurs en px selon le DPI)
+- **Entrée = nouveau paragraphe avec tabulation** (retrait de première ligne) : option activée par défaut, désactivable dans Projet → Options du projet (`enter_indent` dans `project.json`)
+- Menu **Son** dédié avec checkbox « Sons de machine à écrire » (hors du menu Affichage)
+- **Page d'accueil façon VS Code** : contenu centré, gros boutons « Nouveau projet… / Ouvrir un projet… », récents avec gros titres + chemin en petit (styles dans `resources/styles/*.qss`) ; **barre de statut masquée à l'accueil** (compteurs, sauvegarde, backup uniquement avec un projet ouvert)
+- Tant qu'aucun node (resp. wikinode) n'est ouvert : éditeur, barre de formatage, slider de chaleur et notes (resp. éditeur wiki) **grisés** ; l'arbre reste actif
+- Menu Fichier → « Ouvrir un backup » **grisé** quand le projet n'a aucun backup
 
 ## Différentiel face à novelWriter
 
@@ -71,4 +91,10 @@ Télécharger le dernier exécutable depuis la page **Releases** (builds automat
 ## Organisation du dépôt
 
 - `docs/SPECIFICATION.md` : cahier des charges complet ; `docs/TESTING.md` : checklist de test manuel ; `docs/HANDOVER.md` : passation à une nouvelle session
-- Code dans `cocoon/`, séparé en **backend** `cocoon/core/` (stockage, projet, manuscrit, exports, backups — aucune widget Qt) et **interface** `cocoon/ui/` (fenêtres, arbre, éditeur, dialogues) ; empaqueté via PyInstaller
+- Code dans `cocoon/`, séparé en **backend** `cocoon/core/` (stockage, projet, manuscrit, stats, sons, exports, backups — aucune widget Qt) et **interface** `cocoon/ui/` (fenêtres, arbre, éditeur, dialogues, thèmes) ; empaqueté via PyInstaller
+- Ressources statiques dans `cocoon/resources/` : `logos/` (logo), `icons/` (icônes), `images/` (illustrations), `styles/` (feuilles QSS par thème) — voir `cocoon/resources/README.md` ; au packaging PyInstaller, embarquer tout le dossier avec `--add-data`
+
+## Conventions de code
+
+- Toute méthode a une **docstring en français** et une **signature typée** (Python 3.10+, `X | None` pour l'optionnel) : le code doit se lire seul
+- Docstrings des modules en tête de fichier ; backend `core/` testable hors UI ; toute chaîne UI passe par `tr()`

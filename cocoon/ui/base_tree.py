@@ -1,3 +1,5 @@
+"""Classe mère des arborescences (projet + wiki) : rôles de données, construction avec corbeille, collecte, recherche."""
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QTreeWidget, QTreeWidgetItem
@@ -11,7 +13,8 @@ ROLE_CONTENT = Qt.ItemDataRole.UserRole + 4
 TRASH_ID = "__trash__"
 
 
-def color_icon(hex_color, size=14):
+def color_icon(hex_color: str, size: int = 14) -> QIcon:
+    """Dessine une pastille colorée (icône de sticker) à partir d'une couleur hex."""
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -24,15 +27,19 @@ def color_icon(hex_color, size=14):
 
 
 class BaseTree(QTreeWidget):
+    """QTreeWidget de base pour les arbres de nodes : drag&drop interne persisté via le signal orderChanged."""
+
     orderChanged = Signal()
 
     def __init__(self, parent=None):
+        """Configure l'arbre : en-tête caché, drag&drop interne, sélection multiple."""
         super().__init__(parent)
         self.setHeaderHidden(True)
         self.setDragDropMode(QTreeWidget.DragDropMode.InternalMove)
         self.setSelectionMode(QTreeWidget.SelectionMode.ExtendedSelection)
 
-    def build(self, nodes, parent_item=None, parent_id=None, stickers=None):
+    def build(self, nodes: list, parent_item=None, parent_id: str | None = None, stickers: dict | None = None) -> None:
+        """Construit récursivement les items de l'arbre depuis la liste de nodes (avec pastilles de stickers)."""
         stickers = stickers or {}
         if parent_item is None:
             parent_item = self.invisibleRootItem()
@@ -50,7 +57,8 @@ class BaseTree(QTreeWidget):
                 item.setIcon(0, color_icon(stickers[sticker_id]))
             self.build(node.get("children", []), item, node["id"], stickers)
 
-    def build_with_trash(self, nodes, trash, trash_title, stickers=None):
+    def build_with_trash(self, nodes: list, trash: list, trash_title: str, stickers: dict | None = None) -> None:
+        """Construit l'arbre puis ajoute la corbeille (item racine « 🗑 trash ») si elle contient des nodes."""
         self.build(nodes, stickers=stickers)
         if trash:
             trash_item = QTreeWidgetItem(self.invisibleRootItem())
@@ -59,11 +67,13 @@ class BaseTree(QTreeWidget):
             trash_item.setData(0, ROLE_TYPE, "trash")
             self.build(trash, trash_item, TRASH_ID, stickers)
 
-    def dropEvent(self, event):
+    def dropEvent(self, event) -> None:
+        """Après un glisser-déposer interne, émet orderChanged pour persister le nouvel ordre."""
         super().dropEvent(event)
         self.orderChanged.emit()
 
-    def node_from_item(self, item):
+    def node_from_item(self, item: QTreeWidgetItem) -> dict:
+        """Convertit un item (et ses enfants) en dict de node."""
         return {
             "id": item.data(0, ROLE_ID),
             "type": item.data(0, ROLE_TYPE),
@@ -72,14 +82,16 @@ class BaseTree(QTreeWidget):
             "children": self.collect_nodes(item),
         }
 
-    def collect_nodes(self, parent_item=None):
+    def collect_nodes(self, parent_item=None) -> list:
+        """Collecte les dicts de tous les items sous parent_item (ou racine)."""
         if parent_item is None:
             items = [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
         else:
             items = [parent_item.child(i) for i in range(parent_item.childCount())]
         return [self.node_from_item(item) for item in items]
 
-    def collect_with_trash(self):
+    def collect_with_trash(self) -> tuple:
+        """Retourne (nodes, trash) : les items racine hors corbeille, puis le contenu de la corbeille."""
         nodes, trash = [], []
         for index in range(self.topLevelItemCount()):
             item = self.topLevelItem(index)
@@ -89,7 +101,8 @@ class BaseTree(QTreeWidget):
                 nodes.append(self.node_from_item(item))
         return nodes, trash
 
-    def find_item(self, item_id, parent_item=None):
+    def find_item(self, item_id: str, parent_item=None) -> QTreeWidgetItem | None:
+        """Recherche récursivement l'item portant l'id donné ; None si absent."""
         if parent_item is None:
             items = [self.topLevelItem(i) for i in range(self.topLevelItemCount())]
         else:
@@ -102,7 +115,8 @@ class BaseTree(QTreeWidget):
                 return found
         return None
 
-    def is_in_trash(self, item):
+    def is_in_trash(self, item: QTreeWidgetItem | None) -> bool:
+        """True si l'item (ou l'un de ses parents) est dans la corbeille."""
         while item is not None:
             if item.data(0, ROLE_TYPE) == "trash":
                 return True

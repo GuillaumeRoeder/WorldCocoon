@@ -1,9 +1,13 @@
+"""Fenêtre principale de Cocoon : QStackedWidget (accueil / éditeur), menus, barre de statut, mode sans distraction."""
+
 import copy
 import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QApplication,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -13,44 +17,59 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QRadioButton,
+    QSlider,
     QSplitter,
     QStackedWidget,
     QToolButton,
+    QTreeWidgetItem,
+    QVBoxLayout,
     QWidget,
 )
 
-from ..core import backup, storage
+from ..core import backup, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
-from ..core.project import Project
+from ..core.project import DEFAULT_TAB_STOP_CM, Project
 from ..core.recents import add_recent, load_recents, remove_recent
+from ..core.sound import set_sounds_enabled, sounds_enabled
 from .backup_dialog import BackupDialog
 from .editor import Editor
+from .format_bar import FormatBar
 from .home_page import HomePage
 from .icons import logo_icon
+from .project_options import ProjectOptionsDialog
 from .side_panel import SidePanel
+from .stats_dialog import StatsDialog
 from .sticker_dialog import StickerDialog
+from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
 
 
 class MainWindow(QMainWindow):
+    """Fenêtre principale : page d'accueil ou éditeur (arbre de nodes + éditeur WYSIWYG + panneau latéral)."""
+
     def __init__(self):
+        """Construit l'interface, applique le thème persisté, et part sur la page d'accueil."""
         super().__init__()
-        self.project = None
-        self.current_doc_id = None
-        self.current_wiki = None
-        self.pending_docs = {}
+        self.project: Project | None = None
+        self.current_doc_id: str | None = None
+        self.current_wiki: str | None = None
+        self.pending_docs: dict = {}
         self.dirty = False
         self.from_backup = False
         self.backup_save_warned = False
         self.backup_save_refused = False
+        self._focus_mode = False
+        self._focus_sizes: list | None = None
         self._build_ui()
+        apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
         self._retranslate()
         self.resize(1200, 800)
 
-    def _build_ui(self):
+    def _build_ui(self) -> None:
+        """Construit le QStackedWidget (accueil + page éditeur), la barre de statut et les raccourcis."""
         self.stack = QStackedWidget()
         self.home = HomePage()
         self.home.newProjectRequested.connect(self.new_project)
@@ -60,7 +79,7 @@ class MainWindow(QMainWindow):
         self.home.deleteProjectRequested.connect(self._delete_project)
         self.stack.addWidget(self.home)
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.tree = ProjectTree()
         self.tree.itemClicked.connect(self._on_tree_clicked)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -75,16 +94,37 @@ class MainWindow(QMainWindow):
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
         self.side.notes_edit.textChanged.connect(self._on_notes_changed)
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
-        splitter.addWidget(self.tree)
-        splitter.addWidget(self.editor)
-        splitter.addWidget(self.side)
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 3)
-        splitter.setStretchFactor(2, 1)
-        self.editor_page = splitter
-        self.stack.addWidget(splitter)
+        self.editor_container = QWidget()
+        editor_layout = QVBoxLayout(self.editor_container)
+        editor_layout.setContentsMargins(0, 0, 0, 0)
+        self.format_bar = FormatBar()
+        self.format_bar.set_editor(self.editor)
+        editor_layout.addWidget(self.format_bar)
+        editor_layout.addWidget(self.editor)
+        self.warmth_bar = QWidget()
+        warmth_layout = QHBoxLayout(self.warmth_bar)
+        warmth_layout.setContentsMargins(6, 0, 6, 0)
+        self.warmth_label = QLabel()
+        self.warmth_slider = QSlider(Qt.Orientation.Horizontal)
+        self.warmth_slider.setRange(0, 100)
+        self.warmth_slider.setMaximumWidth(220)
+        self.warmth_slider.valueChanged.connect(self._on_warmth_changed)
+        warmth_layout.addWidget(self.warmth_label)
+        warmth_layout.addWidget(self.warmth_slider)
+        warmth_layout.addStretch(1)
+        editor_layout.addWidget(self.warmth_bar)
+        self.splitter.addWidget(self.tree)
+        self.splitter.addWidget(self.editor_container)
+        self.splitter.addWidget(self.side)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 3)
+        self.splitter.setStretchFactor(2, 1)
+        self.editor_page = self.splitter
+        self.stack.addWidget(self.splitter)
         self.setCentralWidget(self.stack)
         self.stack.setCurrentWidget(self.home)
+        self._esc_shortcut = QShortcut(QKeySequence("Esc"), self)
+        self._esc_shortcut.activated.connect(self._exit_focus_if_active)
 
         self.status = QLabel("")
         self.statusBar().addPermanentWidget(self.status)
@@ -111,10 +151,13 @@ class MainWindow(QMainWindow):
         self._sync_mode_radios()
         self._update_status()
 
-    def _build_menus(self):
+    def _build_menus(self) -> None:
+        """Reconstruit la barre de menus (Fichier, Projet, Langue, Exporter, Affichage) avec le bouton logo en coin."""
         self.menuBar().clear()
         self.menuBar().setCornerWidget(self.btn_home, Qt.Corner.TopLeftCorner)
         menu_file = self.menuBar().addMenu(tr("menu_file"))
+        self.menu_file = menu_file
+        menu_file.aboutToShow.connect(self._reload_backup_menu)
         action_new = menu_file.addAction(tr("new_project"))
         action_new.triggered.connect(self.new_project)
         action_open = menu_file.addAction(tr("open_project"))
@@ -127,12 +170,16 @@ class MainWindow(QMainWindow):
         action_backup = menu_file.addAction(tr("new_backup"))
         action_backup.triggered.connect(self._do_backup)
         self.backup_open_menu = menu_file.addMenu(tr("open_backup_menu"))
+        self.backup_open_menu.setEnabled(False)
         self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
         action_manage = menu_file.addAction(tr("manage_backups"))
         action_manage.triggered.connect(self._manage_backups)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
+        menu_project = self.menuBar().addMenu(tr("menu_project"))
+        action_options = menu_project.addAction(tr("project_options"))
+        action_options.triggered.connect(self.open_project_options)
         menu_lang = self.menuBar().addMenu(tr("menu_language"))
         for lang, label in (("fr", "Français"), ("en", "English")):
             action = menu_lang.addAction(label)
@@ -141,8 +188,32 @@ class MainWindow(QMainWindow):
         for kind, key in (("pdf", "export_pdf"), ("odt", "export_odt"), ("docx", "export_docx")):
             action = menu_export.addAction(tr(key))
             action.triggered.connect(lambda checked=False, k=kind: self.export_manuscript(k))
+        menu_view = self.menuBar().addMenu(tr("menu_view"))
+        self.action_focus = menu_view.addAction(tr("focus_mode"))
+        self.action_focus.setCheckable(True)
+        self.action_focus.setShortcut("F11")
+        self.action_focus.triggered.connect(lambda checked=False: self.toggle_focus())
+        menu_theme = menu_view.addMenu(tr("theme_menu"))
+        self._theme_group = QActionGroup(self)
+        self._theme_actions = {}
+        for name in THEMES:
+            action = menu_theme.addAction(tr("theme_" + name))
+            action.setCheckable(True)
+            action.setChecked(name == current_theme())
+            action.triggered.connect(lambda checked=False, value=name: set_theme(value))
+            self._theme_group.addAction(action)
+            self._theme_actions[name] = action
+        menu_view.addSeparator()
+        action_stats = menu_view.addAction(tr("stats_menu"))
+        action_stats.triggered.connect(self.open_stats_dialog)
+        menu_sound = self.menuBar().addMenu(tr("menu_sound"))
+        self.action_sounds = menu_sound.addAction(tr("typewriter_sounds"))
+        self.action_sounds.setCheckable(True)
+        self.action_sounds.setChecked(sounds_enabled())
+        self.action_sounds.triggered.connect(lambda checked: set_sounds_enabled(checked))
 
-    def _retranslate(self):
+    def _retranslate(self) -> None:
+        """Met à jour tous les textes traduits (titre, onglets, barre de statut) et reconstruit les menus."""
         if self.project is None:
             self.setWindowTitle(tr("app_title"))
         else:
@@ -155,19 +226,29 @@ class MainWindow(QMainWindow):
         self.radio_manual.setText(tr("mode_manual"))
         self.btn_backup.setText(tr("backup"))
         self.btn_home.setToolTip(tr("home_button"))
+        self.warmth_label.setText(tr("warmth"))
+        self.format_bar.retranslate()
+        self.side.wiki_format_bar.retranslate()
         self._build_menus()
+        self.action_focus.setChecked(self._focus_mode)
+        self.action_sounds.setChecked(sounds_enabled())
+        for name, action in self._theme_actions.items():
+            action.setChecked(name == current_theme())
         self._update_status()
 
-    def change_language(self, lang):
+    def change_language(self, lang: str) -> None:
+        """Change la langue de l'interface (persistée) et retraduit toute la fenêtre."""
         set_language(lang)
         self._retranslate()
 
-    def _save_mode(self):
+    def _save_mode(self) -> str:
+        """Mode de sauvegarde courant : celui du projet ouvert, sinon le réglage global (défaut de nouveaux projets)."""
         if self.project is not None:
             return self.project.get_save_mode()
         return QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto")
 
-    def _set_save_mode(self, mode):
+    def _set_save_mode(self, mode: str) -> None:
+        """Change le mode de sauvegarde (persisté globalement + dans le projet) ; « auto » déclenche une sauvegarde."""
         QSettings("WorldCocoon", "Cocoon").setValue("save_mode", mode)
         if self.project is not None:
             self.project.set_save_mode(mode)
@@ -176,7 +257,8 @@ class MainWindow(QMainWindow):
         if mode == "auto":
             self.save_all()
 
-    def _sync_mode_radios(self):
+    def _sync_mode_radios(self) -> None:
+        """Synchronise les radios dynamique/contrôlée de la barre de statut avec le mode courant (sans émettre)."""
         mode = self._save_mode()
         self.radio_auto.blockSignals(True)
         self.radio_manual.blockSignals(True)
@@ -185,22 +267,26 @@ class MainWindow(QMainWindow):
         self.radio_auto.blockSignals(False)
         self.radio_manual.blockSignals(False)
 
-    def save_all(self):
+    def save_all(self) -> None:
+        """Sauvegarde tout (documents en attente + project.json) et enregistre un snapshot de statistiques."""
         if self.project is None:
             return
         if not self._confirm_first_save():
             return
         self._flush_pending_docs()
         self.project.save()
+        stats.record_snapshot(self.project.root, self.project.total_stats())
         self.dirty = False
         self._update_status()
 
-    def _flush_pending_docs(self):
+    def _flush_pending_docs(self) -> None:
+        """Écrit sur disque tous les documents modifiés restés en mémoire (mode manuel)."""
         for doc_id, html in self.pending_docs.items():
             self.project.save_document(doc_id, html)
         self.pending_docs.clear()
 
-    def _save_current_document(self):
+    def _save_current_document(self) -> None:
+        """Sauvegarde le document courant : disque en mode auto, mémoire (pending_docs) en mode manuel."""
         if self.project is None or self.current_doc_id is None:
             return
         if not self._confirm_first_save():
@@ -212,7 +298,8 @@ class MainWindow(QMainWindow):
             self.pending_docs[self.current_doc_id] = html
             self._mark_dirty()
 
-    def _confirm_first_save(self):
+    def _confirm_first_save(self) -> bool:
+        """Double popup de sécurité à la première sauvegarde d'un projet ouvert depuis un backup ; retourne si on peut écrire."""
         if not self.from_backup or self.backup_save_warned:
             return True
         if self.backup_save_refused:
@@ -240,15 +327,18 @@ class MainWindow(QMainWindow):
             self.project.force_save()
         return True
 
-    def _mark_dirty(self):
+    def _mark_dirty(self) -> None:
+        """Marque la fenêtre comme ayant des modifications non sauvegardées (indicateur barre de statut)."""
         self.dirty = True
         self._update_status()
 
-    def _touch(self):
+    def _touch(self) -> None:
+        """Marque dirty uniquement en mode de sauvegarde manuel (en auto, tout est déjà écrit)."""
         if self._save_mode() == "manual":
             self._mark_dirty()
 
-    def new_project(self):
+    def new_project(self) -> None:
+        """Crée un nouveau projet (dossier vide + nom) avec un node « Première note » par défaut."""
         folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
         if not folder:
             return
@@ -272,18 +362,24 @@ class MainWindow(QMainWindow):
         self.backup_save_refused = False
         default_node = self.project.add_node(title=tr("default_node"))
         add_recent(folder, name.strip())
+        self._exit_focus()
         self._reload_tree(reveal_id=default_node["id"] if default_node else None)
         self._reload_wiki()
         self._reload_backup_menu()
+        self._load_warmth()
+        self._apply_tab_stops()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
+        self._update_status()
 
-    def open_project_dialog(self):
+    def open_project_dialog(self) -> None:
+        """Ouvre un projet existant via le sélecteur de dossier."""
         folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
         if folder:
             self.open_project(folder)
 
-    def _delete_project(self, path):
+    def _delete_project(self, path: str) -> None:
+        """Supprime définitivement un projet (popup de confirmation, dossier supprimé du disque, retiré des récents)."""
         name = Path(path).name
         for recent in load_recents():
             if recent.get("path") == path and recent.get("name"):
@@ -304,7 +400,8 @@ class MainWindow(QMainWindow):
         remove_recent(path)
         self.home.refresh()
 
-    def open_project(self, folder, from_backup=False, backup_id=None):
+    def open_project(self, folder: str, from_backup: bool = False, backup_id: str | None = None) -> bool:
+        """Ouvre un cocon ; avec backup_id, charge le backup en mémoire par-dessus (view_dir) sans toucher au disque."""
         project = Project.open(folder)
         if project is None:
             QMessageBox.warning(self, tr("app_title"), tr("not_a_project"))
@@ -332,15 +429,20 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.clear()
         self.side.notes_edit.blockSignals(False)
         add_recent(folder, project.data.get("name", ""))
+        self._exit_focus()
         self._reload_tree()
         self._reload_wiki()
         self._reload_backup_menu()
+        self._load_warmth()
+        self._apply_tab_stops()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
         self._update_status()
         return True
 
-    def close_project(self):
+    def close_project(self) -> None:
+        """Ferme le projet courant (sauvegarde si besoin) et retourne à la page d'accueil."""
+        self._exit_focus()
         if self.dirty:
             self.save_all()
         elif self.project is not None:
@@ -357,11 +459,14 @@ class MainWindow(QMainWindow):
         self._reload_tree()
         self._reload_wiki()
         self.home.refresh()
+        self._load_warmth()
+        self._apply_tab_stops()
         self.stack.setCurrentWidget(self.home)
         self.setWindowTitle(tr("app_title"))
         self._update_status()
 
-    def _go_home(self):
+    def _go_home(self) -> None:
+        """Retour à la page d'accueil (bouton château) avec popup Sauvegarder/Ignorer/Annuler si besoin."""
         if self.project is None:
             self.stack.setCurrentWidget(self.home)
             return
@@ -387,13 +492,15 @@ class MainWindow(QMainWindow):
                 self.dirty = False
         self.close_project()
 
-    def _find_item(self, item_id):
+    def _find_item(self, item_id: str) -> QTreeWidgetItem | None:
+        """Retourne l'item de l'arbre de projet portant l'id donné."""
         return self.tree.find_item(item_id)
 
-    def _reload_tree(self, reveal_id=None):
+    def _reload_tree(self, reveal_id: str | None = None) -> None:
+        """Reconstruit l'arbre des nodes (avec corbeille), en préservant l'état déplié et en révélant reveal_id."""
         expanded = set()
 
-        def _collect(item):
+        def _collect(item: QTreeWidgetItem) -> None:
             if item.isExpanded():
                 expanded.add(item.data(0, ROLE_ID))
             for index in range(item.childCount()):
@@ -411,7 +518,7 @@ class MainWindow(QMainWindow):
                 stickers,
             )
 
-        def _apply(item):
+        def _apply(item: QTreeWidgetItem) -> None:
             if item.data(0, ROLE_ID) in expanded:
                 item.setExpanded(True)
             for index in range(item.childCount()):
@@ -428,7 +535,8 @@ class MainWindow(QMainWindow):
                     parent = parent.parent()
                 item.setExpanded(True)
 
-    def _reload_wiki(self, reveal_id=None):
+    def _reload_wiki(self, reveal_id: str | None = None) -> None:
+        """Reconstruit l'arbre des wikinodes (avec corbeille wiki) et révèle reveal_id si fourni."""
         self.side.wiki_tree.clear()
         if self.project is None:
             return
@@ -445,7 +553,8 @@ class MainWindow(QMainWindow):
                     parent.setExpanded(True)
                     parent = parent.parent()
 
-    def _on_tree_clicked(self, item, column):
+    def _on_tree_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        """Ouvre le node cliqué dans l'éditeur (sauvegarde le document précédent d'abord) ; corbeille ignorée."""
         if self.project is None or item is None:
             return
         if self.tree.is_in_trash(item):
@@ -465,24 +574,175 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.blockSignals(False)
         self._update_status()
 
-    def _on_text_changed(self):
+    def _on_text_changed(self) -> None:
+        """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
         self._save_current_document()
         self._update_status()
 
-    def _on_notes_changed(self):
+    def _on_notes_changed(self) -> None:
+        """Enregistre la note (HTML) du node courant à chaque modification."""
         if self.project is not None and self.current_doc_id is not None:
             self.project.set_notes(self.current_doc_id, self.side.notes_edit.toHtml())
             self._touch()
 
-    def _update_status(self):
+    def _editing_enabled(self) -> bool:
+        """True si un node du projet est actuellement ouvert (sélectionné et hors corbeille) : seul cas où l'on peut écrire."""
+        return (
+            self.project is not None
+            and self.current_doc_id is not None
+            and self.project.find(self.current_doc_id) is not None
+        )
+
+    def _wiki_editing_enabled(self) -> bool:
+        """True si un wikinode est actuellement ouvert (sélectionné et hors corbeille wiki)."""
+        return (
+            self.project is not None
+            and self.current_wiki is not None
+            and self.project.get_wikinode(self.current_wiki) is not None
+        )
+
+    def _sync_editors_enabled(self) -> None:
+        """Grise (ou réactive) les outils d'écriture selon qu'un node / un wikinode est ouvert ; les arbres restent toujours actifs."""
+        enabled = self._editing_enabled()
+        self.editor.setEnabled(enabled)
+        self.format_bar.setEnabled(enabled)
+        self.warmth_slider.setEnabled(enabled)
+        self.side.notes_edit.setEnabled(enabled)
+        wiki_enabled = self._wiki_editing_enabled()
+        self.side.wiki_edit.setEnabled(wiki_enabled)
+        self.side.wiki_format_bar.setEnabled(wiki_enabled)
+
+    def _sync_statusbar(self) -> None:
+        """Affiche la barre de statut (compteurs, mode de sauvegarde, bouton Backup) uniquement avec un projet ouvert, hors mode sans distraction."""
+        if self.project is not None and not self._focus_mode:
+            self.statusBar().show()
+        else:
+            self.statusBar().hide()
+
+    def _apply_tab_stops(self) -> None:
+        """Applique la tabulation par défaut du projet (retrait de première ligne façon manuscrit, en cm converti en px selon le DPI) aux trois éditeurs riches.
+
+        PySide6 n'expose pas QTextDocument.setDefaultTabStop : on passe par QTextOption.setTabStopDistance.
+        """
+        cm = self.project.get_tab_stop_cm() if self.project is not None else DEFAULT_TAB_STOP_CM
+        screen = QApplication.primaryScreen()
+        dpi = screen.logicalDotsPerInch() if screen is not None else 96.0
+        px = cm * dpi / 2.54
+        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+            option = edit.document().defaultTextOption()
+            option.setTabStopDistance(px)
+            edit.document().setDefaultTextOption(option)
+        self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
+
+    def _update_status(self) -> None:
+        """Met à jour la barre de statut (compteurs, total projet, indicateur non sauvegardé), sa visibilité et l'état grisé des outils d'écriture."""
+        self._sync_statusbar()
+        self._sync_editors_enabled()
         words = self.editor.word_count()
         chars = self.editor.char_count()
         text = f"{words} {tr('words')} · {chars} {tr('chars')}"
+        if self.project is not None:
+            total = self.project.total_stats(self.pending_docs)
+            text += f"  ·  {tr('project_total')} {total['words']} {tr('words')}"
+            if not self._editing_enabled():
+                text += f"  ·  {tr('select_node_hint')}"
         if self.dirty:
             text += f"  ● {tr('unsaved_changes')}"
         self.status.setText(text)
 
-    def _ask_add_node(self, parent_id):
+    def _on_warmth_changed(self, value: int) -> None:
+        """Slider de chaleur : applique la couleur de page et persiste la valeur dans le projet."""
+        self._apply_warmth(value)
+        if self.project is not None:
+            self.project.set_editor_warmth(value)
+            self._touch()
+
+    def _apply_warmth(self, value: int) -> None:
+        """Applique au fond de l'éditeur un dégradé blanc → orange chaud selon la valeur 0–100."""
+        try:
+            ratio = max(0, min(100, int(value))) / 100.0
+        except (TypeError, ValueError):
+            ratio = 0.0
+        color = QColor(
+            int(255 + (255 - 255) * ratio),
+            int(255 + (214 - 255) * ratio),
+            int(255 + (150 - 255) * ratio),
+        )
+        self.editor.setStyleSheet(f"QTextEdit {{ background-color: {color.name()}; }}")
+
+    def _load_warmth(self) -> None:
+        """Charge la chaleur persistée du projet dans le slider (sans émettre) et applique la couleur."""
+        value = self.project.get_editor_warmth() if self.project is not None else 0
+        self.warmth_slider.blockSignals(True)
+        self.warmth_slider.setValue(value)
+        self.warmth_slider.blockSignals(False)
+        self._apply_warmth(value)
+
+    def toggle_focus(self) -> None:
+        """Bascule le mode sans distraction (plein écran, seul l'éditeur visible)."""
+        if self._focus_mode:
+            self._exit_focus()
+        else:
+            self._enter_focus()
+
+    def _enter_focus(self) -> None:
+        """Entre en mode sans distraction : masque arbre, panneau, menus, barres, puis plein écran."""
+        if self.project is None or self._focus_mode:
+            return
+        self._focus_mode = True
+        self._focus_sizes = self.splitter.sizes()
+        self.menuBar().hide()
+        self._sync_statusbar()
+        self.tree.hide()
+        self.side.hide()
+        self.format_bar.hide()
+        self.warmth_bar.hide()
+        self.showFullScreen()
+        self.action_focus.setChecked(True)
+
+    def _exit_focus(self) -> None:
+        """Quitte le mode sans distraction : restaure les widgets masqués, la fenêtre et les tailles du splitter."""
+        if not self._focus_mode:
+            return
+        self._focus_mode = False
+        self.showNormal()
+        self.menuBar().show()
+        self._sync_statusbar()
+        self.tree.show()
+        self.side.show()
+        self.format_bar.show()
+        self.warmth_bar.show()
+        if self._focus_sizes:
+            self.splitter.setSizes(self._focus_sizes)
+        self.action_focus.setChecked(False)
+
+    def _exit_focus_if_active(self) -> None:
+        """Quitte le mode sans distraction si actif (raccourci Échap)."""
+        if self._focus_mode:
+            self._exit_focus()
+
+    def open_project_options(self) -> None:
+        """Ouvre la boîte de dialogue « Options du projet » (renommage) et met à jour titre + récents si validé."""
+        if not self._ensure_project():
+            return
+        dialog = ProjectOptionsDialog(self.project, self)
+        if dialog.exec():
+            name = self.project.data.get("name", "")
+            add_recent(self.project.root, name)
+            self.setWindowTitle(f"{tr('app_title')} — {name}")
+            self._apply_tab_stops()
+            self.home.refresh()
+
+    def open_stats_dialog(self) -> None:
+        """Ouvre le dialogue des statistiques (document courant, projet, historique)."""
+        if not self._ensure_project():
+            return
+        self._save_current_document()
+        dialog = StatsDialog(self.project, self.current_doc_id, self.pending_docs, self)
+        dialog.exec()
+
+    def _ask_add_node(self, parent_id: str | None) -> None:
+        """Demande un nom puis ajoute un node (racine si parent_id=None) et le révèle dans l'arbre."""
         title, ok = QInputDialog.getText(self, tr("add_node"), tr("node_name"))
         if not ok or not title.strip():
             return
@@ -491,7 +751,8 @@ class MainWindow(QMainWindow):
         if node is not None:
             self._reload_tree(reveal_id=node["id"])
 
-    def _ask_wrap_selection(self):
+    def _ask_wrap_selection(self) -> None:
+        """Demande un nom puis crée un node parent pour la sélection multiple de l'arbre."""
         node_ids = [item.data(0, ROLE_ID) for item in self.tree.selectedItems()]
         if not node_ids:
             return
@@ -503,7 +764,8 @@ class MainWindow(QMainWindow):
         if parent is not None:
             self._reload_tree(reveal_id=parent["id"])
 
-    def _on_tree_context_menu(self, pos):
+    def _on_tree_context_menu(self, pos) -> None:
+        """Menu contextuel de l'arbre : ajouter/envelopper/renommer/supprimer, stickers, vider la corbeille."""
         if not self._ensure_project():
             return
         item = self.tree.itemAt(pos)
@@ -581,18 +843,21 @@ class MainWindow(QMainWindow):
             self._reload_tree()
             self._update_status()
 
-    def _manage_stickers(self):
+    def _manage_stickers(self) -> None:
+        """Ouvre le gestionnaire de stickers (ajout/suppression de couleurs)."""
         dialog = StickerDialog(self.project, self)
         dialog.changed.connect(self._reload_tree)
         dialog.exec()
 
-    def _ensure_project(self):
+    def _ensure_project(self) -> bool:
+        """Vérifie qu'un projet est ouvert ; affiche un avertissement sinon. Retourne True si un projet est ouvert."""
         if self.project is None:
             QMessageBox.warning(self, tr("app_title"), tr("no_project"))
             return False
         return True
 
-    def _ask_add_wikinode(self, parent_id):
+    def _ask_add_wikinode(self, parent_id: str | None) -> None:
+        """Demande un nom puis ajoute un wikinode (racine si parent_id=None)."""
         title, ok = QInputDialog.getText(self, tr("new_wikinode"), tr("node_name"))
         if not ok or not title.strip():
             return
@@ -601,7 +866,8 @@ class MainWindow(QMainWindow):
         if node is not None:
             self._reload_wiki(reveal_id=node["id"])
 
-    def _on_wiki_context_menu(self, pos):
+    def _on_wiki_context_menu(self, pos) -> None:
+        """Menu contextuel de l'arbre wiki : ajouter/renommer/supprimer, vider la corbeille wiki."""
         if self.project is None:
             return
         item = self.side.wiki_tree.itemAt(pos)
@@ -650,8 +916,10 @@ class MainWindow(QMainWindow):
                 self.side.wiki_edit.clear()
                 self.side.wiki_edit.blockSignals(False)
             self._reload_wiki()
+            self._sync_editors_enabled()
 
-    def _on_wiki_clicked(self, item, column):
+    def _on_wiki_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+        """Ouvre le wikinode cliqué dans l'éditeur wiki (rich text HTML) ; corbeille ignorée."""
         if self.project is None or item is None:
             return
         if self.side.wiki_tree.is_in_trash(item):
@@ -660,24 +928,30 @@ class MainWindow(QMainWindow):
         self.current_wiki = wid
         node = self.project.get_wikinode(wid)
         self.side.wiki_edit.blockSignals(True)
-        self.side.wiki_edit.setPlainText(node["content"] if node else "")
+        self.side.wiki_edit.setHtml(node["content"] if node else "")
         self.side.wiki_edit.blockSignals(False)
+        self._sync_editors_enabled()
 
-    def _on_wiki_note_changed(self):
+    def _on_wiki_note_changed(self) -> None:
+        """Enregistre le contenu rich text (HTML) du wikinode courant à chaque modification."""
         if self.project is not None and self.current_wiki is not None:
-            self.project.set_wikinode_content(self.current_wiki, self.side.wiki_edit.toPlainText())
+            self.project.set_wikinode_content(self.current_wiki, self.side.wiki_edit.toHtml())
             self._touch()
 
-    def _on_wiki_order_changed(self):
+    def _on_wiki_order_changed(self) -> None:
+        """Persiste le nouvel ordre de l'arbre wiki après un drag&drop (contenus resynchronisés d'abord)."""
         if self.project is None:
             return
+        self.side.wiki_tree.sync_contents(self.project.data["wiki"])
+        self.side.wiki_tree.sync_contents(self.project.data.get("wiki_trash", []))
         wiki, wiki_trash = self.side.wiki_tree.collect_with_trash()
         self.project.data["wiki"] = wiki
         self.project.data["wiki_trash"] = wiki_trash
         self.project.save()
         self._touch()
 
-    def _on_tree_order_changed(self):
+    def _on_tree_order_changed(self) -> None:
+        """Persiste le nouvel ordre de l'arbre des nodes après un drag&drop."""
         if self.project is None:
             return
         nodes, trash = self.tree.collect_with_trash()
@@ -686,7 +960,8 @@ class MainWindow(QMainWindow):
         self.project.save()
         self._touch()
 
-    def export_manuscript(self, kind):
+    def export_manuscript(self, kind: str) -> None:
+        """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter)."""
         if not self._ensure_project():
             return
         self._save_current_document()
@@ -708,19 +983,24 @@ class MainWindow(QMainWindow):
             return
         QMessageBox.information(self, tr("app_title"), tr("export_done").format(path))
 
-    def _reload_backup_menu(self):
+    def _reload_backup_menu(self) -> None:
+        """Reconstruit le sous-menu « Ouvrir un backup » ; l'action est grisée s'il n'y a aucun backup (ou aucun projet ouvert)."""
         menu = getattr(self, "backup_open_menu", None)
         if menu is None:
             return
         menu.clear()
         if self.project is None:
+            menu.setEnabled(False)
             return
-        for entry in backup.list_backups(self.project.root):
+        entries = backup.list_backups(self.project.root)
+        menu.setEnabled(bool(entries))
+        for entry in entries:
             label = f"{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
             action = menu.addAction(label)
             action.triggered.connect(lambda checked=False, bid=entry["id"]: self._open_backup(bid))
 
-    def _do_backup(self):
+    def _do_backup(self) -> None:
+        """Crée un backup (freeze) du projet après sauvegarde, avec label demandé."""
         if not self._ensure_project():
             return
         self.save_all()
@@ -731,17 +1011,20 @@ class MainWindow(QMainWindow):
         self._reload_backup_menu()
         QMessageBox.information(self, tr("app_title"), tr("backup_done").format(entry.get("label", entry["id"])))
 
-    def _open_backup(self, bid):
+    def _open_backup(self, bid: str) -> None:
+        """Charge un backup en mémoire par-dessus le projet courant (le disque n'est touché qu'à la sauvegarde)."""
         if not self._ensure_project():
             return
         self.save_all()
         QMessageBox.information(self, tr("app_title"), tr("backup_applied"))
         self.open_project(self.project.root, from_backup=True, backup_id=bid)
 
-    def _open_backup_from_home(self, root, bid):
+    def _open_backup_from_home(self, root: str, bid: str) -> None:
+        """Ouvre un projet depuis un backup (depuis la page d'accueil)."""
         self.open_project(root, from_backup=True, backup_id=bid)
 
-    def _manage_backups(self):
+    def _manage_backups(self) -> None:
+        """Ouvre le gestionnaire de backups (liste, ouvrir, écraser, supprimer, nouveau projet depuis backup)."""
         if not self._ensure_project():
             return
         self.save_all()
@@ -751,7 +1034,8 @@ class MainWindow(QMainWindow):
         dialog.exec()
         self._reload_backup_menu()
 
-    def closeEvent(self, event):
+    def closeEvent(self, event: QCloseEvent) -> None:
+        """À la fermeture : double popup si projet ouvert depuis un backup, sinon demande sauvegarder/ignorer/annuler."""
         if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
             if self._confirm_first_save():
                 self.save_all()

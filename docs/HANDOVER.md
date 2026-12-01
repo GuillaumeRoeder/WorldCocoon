@@ -1,6 +1,10 @@
 # Passation à une nouvelle session de code — Cocoon (WorldCocoon)
 
 ## État actuel
+- v0 finalisée (1.0.0) sur `main` (PR #1 mergée).
+- **v1 en développement** sur la branche `vibe/v1-writing-comfort-b94b65` (PR draft vers `main`) : mode sans distraction (F11), sons de machine à écrire optionnels, stats de complexité + historique `stats.json`, compteur total projet, barre de formatage commune + couleur (nodes & wiki en rich text HTML), options du projet (renommer), slider de chaleur de page, thèmes clair/sombre/sépia/océan (QPalette + QSS dans `cocoon/resources/styles/`), dossier `cocoon/resources/` structuré (logos/icons/images/styles), docstrings FR + signatures typées sur tout `cocoon/`.
+- Métriques de complexité tranchées (SPEC §15) : longueur moyenne des phrases, type-token ratio, Flesch adapté au français (syllabes FR), proportion de dialogues.
+- **Piège QSettings** : un booléen persisté se relit en chaîne (`"false"` est truthy) → toujours lire avec `type=bool` (voir `core/sound.py`).
 - v0 finalisée (version `1.0.0`) sur la branche `vibe/cocoon-scaffold-b94b65`, PR #1 (ready for review) : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1
 - `main` = cadrage (README, cahier des charges, .gitignore).
 - **Fusion manuelle requise** (le merge via CLI est bloqué dans le sandbox agent : « Merging pull requests via CLI is not allowed ») : ouvrir la PR #1 → « Ready for review » → « Merge pull request » (squash conseillé). Ensuite `main` contient la v0 ; la branche `vibe/...` peut être supprimée.
@@ -22,5 +26,5 @@
 
 ## Roadmap
 - **v1** : mode sans distraction plein écran ; sons de machine à écrire/clavier optionnels (silence par défaut) ; statistiques de complexité par node et projet avec historique (métriques à définir AVANT codage) ; compteur total projet en barre de statut ; **mise en forme v1** : couleur de texte dans les nodes + barre d'outils (gras/italique/souligné/taille/couleur) pour l'éditeur de nodes **et** le wiki (notes wiki en rich text HTML) ; **options du projet** (renommer le projet via « Options du projet ») ; **slider de chaleur** en bas de l'éditeur (page blanc → orange soir, persisté par projet) ; **thèmes d'UI** clair / sombre / plusieurs palettes.
-- **v1.5** : packaging PyInstaller (`.exe` Windows + AppImage Linux) + workflow GitHub Actions → Releases. Prérequis compte GitHub : Settings → Actions → General → « Allow all actions » (le token agent ne peut pas le modifier, 403).
+- **v1.5** : packaging PyInstaller (`.exe` Windows + AppImage Linux, `--add-data` sur tout `cocoon/resources/`) + workflow GitHub Actions → Releases ; **correcteur orthographique local** (décision actée : spylls MPL 2.0 + dicts embarqués `resources/dicts/` — fr_FR Dicollecte MPL par défaut, en_US/en_GB optionnels ; QSyntaxHighlighter, suggestions clic droit, `user.dic` par projet, `spell_lang` dans project.json) ; **export/import de projet** (archive `.cocoon` zip, Fichier → Exporter/Importer, `core/transfer.py`, anti zip-slip) ; **autocomplétion** (onglet « Mots » sous Notes/Wiki, `glossary` dans project.json ; popup de suggestions dès 2 lettres, sources = glossaire + mots du manuscrit fréquents, ↑/↓/Entrée/Échap). Prérequis compte GitHub : Settings → Actions → General → « Allow all actions » (le token agent ne peut pas le modifier, 403).
 - **v2** : hors scope — cloud/synchro, collaboration, corkboard, recherche avancée, correcteur intégré. **Bonus v2** : import d'un vault Obsidian (`.md` → nodes HTML via `setMarkdown`, arborescence conservée, texte uniquement).

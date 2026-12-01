@@ -1,16 +1,21 @@
+"""Icônes de l'application : logo embarqué (resources/logos) + château de secours dessiné en QPainter."""
+
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QPolygon
 
-LOGO_PATH = Path(__file__).resolve().parent.parent / "resources" / "logo.png"
+RESOURCES_DIR = Path(__file__).resolve().parent.parent / "resources"
+LOGO_PATH = RESOURCES_DIR / "logos" / "logo.png"
+LEGACY_LOGO_PATH = RESOURCES_DIR / "logo.png"
 
 BLUE = QColor("#3a6ea5")
 BLUE_DARK = QColor("#2a4f7a")
 ORANGE = QColor("#e8862e")
 
 
-def castle_icon(size=32):
+def castle_icon(size: int = 32) -> QIcon:
+    """Dessine le château de secours en QPainter (utilisé si aucun fichier logo n'est trouvé)."""
     pixmap = QPixmap(size, size)
     pixmap.fill(Qt.GlobalColor.transparent)
     painter = QPainter(pixmap)
@@ -49,14 +54,16 @@ def castle_icon(size=32):
     return QIcon(pixmap)
 
 
-def logo_icon(size=32):
-    if LOGO_PATH.exists():
-        pixmap = QPixmap(str(LOGO_PATH))
-        if not pixmap.isNull():
-            scaled = pixmap.scaled(
-                QSize(size, size),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            return QIcon(scaled)
+def logo_icon(size: int = 32) -> QIcon:
+    """Retourne l'icône du logo (fichier embarqué dans resources/logos), repli sur l'ancien chemin puis sur le château dessiné."""
+    for path in (LOGO_PATH, LEGACY_LOGO_PATH):
+        if path.exists():
+            pixmap = QPixmap(str(path))
+            if not pixmap.isNull():
+                scaled = pixmap.scaled(
+                    QSize(size, size),
+                    Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+                return QIcon(scaled)
     return castle_icon(size)

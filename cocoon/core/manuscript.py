@@ -1,16 +1,21 @@
+"""Assemblage du manuscrit complet (QTextDocument) à partir de l'arborescence de nodes, et parcours des blocs/runs."""
+
 import re
+from typing import Iterator
 from xml.sax.saxutils import escape
 
 from PySide6.QtGui import QTextCursor, QTextDocument, QTextDocumentFragment
 
 
-def iter_nodes(nodes):
+def iter_nodes(nodes: list) -> Iterator[dict]:
+    """Itère sur tous les nodes de l'arborescence en profondeur d'abord."""
     for node in nodes:
         yield node
         yield from iter_nodes(node.get("children", []))
 
 
-def body_html(html):
+def body_html(html: str) -> str:
+    """Extrait le contenu du <body> d'un fragment HTML Qt (nettoie les commentaires StartFragment/EndFragment)."""
     doc = QTextDocument()
     doc.setHtml(html or "<p></p>")
     fragment = QTextDocumentFragment(doc).toHtml()
@@ -19,7 +24,11 @@ def body_html(html):
     return body.replace("<!--StartFragment-->", "").replace("<!--EndFragment-->", "")
 
 
-def build_manuscript(project, overrides=None):
+def build_manuscript(project, overrides: dict | None = None) -> QTextDocument:
+    """Construit le QTextDocument du manuscrit : titre de chaque node en Heading 1, puis son contenu HTML.
+
+    `overrides` permet d'injecter des contenus non encore écrits sur disque (ex. pending_docs en mode manuel).
+    """
     overrides = overrides or {}
     parts = []
     for node in iter_nodes(project.data["tree"]):
@@ -33,14 +42,16 @@ def build_manuscript(project, overrides=None):
     return manuscript
 
 
-def iter_blocks(doc):
+def iter_blocks(doc: QTextDocument) -> Iterator:
+    """Itère sur tous les blocs (paragraphes) d'un QTextDocument."""
     block = doc.begin()
     while block.isValid():
         yield block
         block = block.next()
 
 
-def block_runs(block):
+def block_runs(block) -> list:
+    """Retourne la liste des runs (texte, QTextCharFormat) d'un bloc, formats identiques fusionnés."""
     text = block.text()
     runs = []
     cursor = QTextCursor(block)

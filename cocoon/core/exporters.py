@@ -1,14 +1,17 @@
+"""Exports du manuscrit assemblé (QTextDocument) : PDF (QPrinter natif), DOCX (python-docx), ODT (XML zippé généré)."""
+
 import zipfile
 from xml.sax.saxutils import escape
 
 from PySide6.QtCore import QMarginsF, Qt
-from PySide6.QtGui import QFont, QPageLayout, QPageSize
+from PySide6.QtGui import QFont, QPageLayout, QPageSize, QTextCharFormat
 from PySide6.QtPrintSupport import QPrinter
 
 from .manuscript import block_runs, iter_blocks
 
 
-def export_pdf(manuscript, path):
+def export_pdf(manuscript, path: str) -> None:
+    """Exporte le manuscrit en PDF A4 via QPrinter (Qt natif)."""
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
     printer.setOutputFileName(path)
@@ -17,11 +20,13 @@ def export_pdf(manuscript, path):
     manuscript.print_(printer)
 
 
-def _is_bold(char_format):
+def _is_bold(char_format: QTextCharFormat) -> bool:
+    """True si le format de caractère est en gras (poids >= Bold)."""
     return int(char_format.font().weight()) >= int(QFont.Weight.Bold)
 
 
-def _alignment_value(alignment):
+def _alignment_value(alignment) -> str | None:
+    """Traduit l'alignement Qt en valeur ODT/DOCX (« end », « center », « justify ») ou None."""
     if alignment & Qt.AlignmentFlag.AlignRight:
         return "end"
     if alignment & Qt.AlignmentFlag.AlignHCenter:
@@ -31,7 +36,8 @@ def _alignment_value(alignment):
     return None
 
 
-def export_docx(manuscript, path):
+def export_docx(manuscript, path: str) -> None:
+    """Exporte le manuscrit en DOCX via python-docx (titres, alignements, gras/italique/souligné, police, taille)."""
     from docx import Document
     from docx.enum.text import WD_ALIGN_PARAGRAPH
     from docx.shared import Pt
@@ -87,7 +93,8 @@ ODT_MANIFEST = (
 )
 
 
-def export_odt(manuscript, path):
+def export_odt(manuscript, path: str) -> None:
+    """Exporte le manuscrit en ODT : archive zip générée à la main (mimetype, manifest, content.xml, styles.xml)."""
     auto_styles = []
     body_parts = []
     paragraph_count = 0
