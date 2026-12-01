@@ -168,13 +168,15 @@ def run():
         entry = backup_mod.create_backup(root, "snap1")
         assert len(backup_mod.list_backups(root)) == n_backups + 1
         assert (backup_mod.backups_dir(root) / entry["id"] / "project.json").exists()
-        restored = backup_mod.restore_backup(root, entry["id"])
-        assert restored and os.path.exists(os.path.join(restored, "project.json"))
         backup_mod.override_backup(root, entry["id"], "snap1b")
         assert backup_mod.list_backups(root)[0]["label"] == "snap1b"
+        p_ren = Project.open(root)
+        p_ren.rename(n1["id"], "Renommé après freeze")
+        assert backup_mod.apply_backup(root, entry["id"]) is True
+        assert Project.open(root).find(n1["id"])["title"] == "Chapitre 1"
+        assert (backup_mod.backups_dir(root) / entry["id"] / "project.json").exists()
         backup_mod.delete_backup(root, entry["id"])
         assert len(backup_mod.list_backups(root)) == n_backups
-        shutil.rmtree(restored, ignore_errors=True)
 
         win5 = MainWindow()
         win5.show()

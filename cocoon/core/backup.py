@@ -86,12 +86,15 @@ def create_project_from_backup(root, bid, dest):
     return dest
 
 
-def restore_backup(root, bid):
+def apply_backup(root, bid):
     source = backups_dir(root) / bid
     if not (source / "project.json").exists():
-        return None
+        return False
     root = Path(root)
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-    dest = root.parent / f"{root.name}-restauration-{stamp}"
-    shutil.copytree(source, dest)
-    return str(dest)
+    documents = root / "documents"
+    if documents.exists():
+        shutil.rmtree(documents)
+    shutil.copy2(source / "project.json", root / "project.json")
+    if (source / "documents").exists():
+        shutil.copytree(source / "documents", documents)
+    return True

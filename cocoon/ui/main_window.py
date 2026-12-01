@@ -617,16 +617,14 @@ class MainWindow(QMainWindow):
         if not self._ensure_project():
             return
         self.save_all()
-        dest = backup.restore_backup(self.project.root, bid)
-        if dest is None:
+        if not backup.apply_backup(self.project.root, bid):
             return
-        QMessageBox.information(self, tr("app_title"), tr("restored").format(dest))
-        self.open_project(dest, from_backup=True)
+        QMessageBox.information(self, tr("app_title"), tr("backup_applied"))
+        self.open_project(self.project.root, from_backup=True)
 
     def _open_backup_from_home(self, root, bid):
-        dest = backup.restore_backup(root, bid)
-        if dest is not None:
-            self.open_project(dest, from_backup=True)
+        if backup.apply_backup(root, bid):
+            self.open_project(root, from_backup=True)
 
     def _manage_backups(self):
         if not self._ensure_project():
