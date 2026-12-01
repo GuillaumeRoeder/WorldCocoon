@@ -37,12 +37,13 @@ mon-projet/
 - **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic/Entrée = réouverture ; simple clic = sélection seule) + « Backups disponibles » (double-clic = restauration en copie de travail). Menu Fichier → « Fermer le projet » ramène à cette page.
 - **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / supprimer.
 - **Centre** : éditeur WYSIWYG.
-- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global : catégories → notes ; « Nouvelle catégorie », « Nouvelle note » avec création auto de « Général » si vide). Actions sans projet ouvert → avertissement explicite.
+- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global : catégories → notes ; « Nouvelle catégorie », « Nouvelle note » avec création auto de « Général » si vide). Actions sans projet ouvert → avertissement explicite. **v1** : édition riche des notes wiki — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (rich text ; migration douce, `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune pour l'éditeur wiki.
 - **Bas** : barre de statut, compteur mots/caractères du node courant (total projet : prévu v1).
 
 ## 5. Édition WYSIWYG et raccourcis typographiques
 
 - Gras/italique/souligné (Ctrl+B/I/U), alignements, police, taille, paragraphes.
+- **v1** : barre d'outils de formatage au-dessus de l'éditeur (gras, italique, souligné, taille de police, **couleur de texte** via sélecteur de couleur, `QTextCharFormat` foreground).
 - `---` → tiret cadratin — (conversion live dans `Editor.keyPressEvent`).
 - Entrée = nouveau paragraphe (comportement natif QTextEdit, façon traitement de texte).
 
@@ -106,6 +107,7 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 ## 12. Roadmap
 
 - **v1 — confort d'écriture** : mode sans distraction plein écran ; sons de machine à écrire/clavier optionnels (silence par défaut) ; statistiques de complexité par node et sur tout le livre avec historique (`stats.json` dans le cocon). **Métriques de complexité à définir avant codage** (candidats : longueur moyenne des phrases, richesse lexicale type-token, indice de lisibilité adapté au français, proportion de dialogues). Compteur total projet en barre de statut.
+- **v1 — mise en forme** (demande utilisateur) : **couleur de texte** dans l'éditeur de nodes (sélecteur de couleur) ; barre d'outils de formatage commune (gras, italique, souligné, taille de police, couleur) pour l'éditeur de nodes **et** l'éditeur wiki ; notes wiki en **rich text HTML**.
 - **v1.5 — distribution** : packaging PyInstaller + workflow GitHub Actions (build `.exe` Windows + AppImage Linux → Releases). Prérequis côté compte GitHub : Settings → Actions → General → « Allow all actions » (le token de session ne peut pas le lire/modifier, 403).
 - **v2 (hors scope v0/v1)** : cloud/synchro, collaboration, corkboard, recherche plein texte avancée, correcteur intégré, import de projets externes.
 

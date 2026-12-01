@@ -21,6 +21,6 @@
 - Qt : les commentaires `<!--StartFragment-->` cassent un `setHtml` concaténé — les nettoyer (voir `core/manuscript.py`).
 
 ## Roadmap
-- **v1** : mode sans distraction plein écran ; sons de machine à écrire/clavier optionnels (silence par défaut) ; statistiques de complexité par node et projet avec historique (métriques à définir AVANT codage) ; compteur total projet en barre de statut.
+- **v1** : mode sans distraction plein écran ; sons de machine à écrire/clavier optionnels (silence par défaut) ; statistiques de complexité par node et projet avec historique (métriques à définir AVANT codage) ; compteur total projet en barre de statut ; **mise en forme v1** : couleur de texte dans les nodes + barre d'outils (gras/italique/souligné/taille/couleur) pour l'éditeur de nodes **et** le wiki (notes wiki en rich text HTML).
 - **v1.5** : packaging PyInstaller (`.exe` Windows + AppImage Linux) + workflow GitHub Actions → Releases. Prérequis compte GitHub : Settings → Actions → General → « Allow all actions » (le token agent ne peut pas le modifier, 403).
 - **v2** : hors scope — cloud/synchro, collaboration, corkboard, recherche avancée, correcteur intégré, import externe.
