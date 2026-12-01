@@ -170,10 +170,50 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(tr("app_title"))
         self._update_status()
 
-    def _reload_tree(self):
+    def _find_item(self, item_id, parent_item=None):
+        if parent_item is None:
+            items = [self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
+        else:
+            items = [parent_item.child(i) for i in range(parent_item.childCount())]
+        for item in items:
+            if item.data(0, ROLE_ID) == item_id:
+                return item
+            found = self._find_item(item_id, item)
+            if found is not None:
+                return found
+        return None
+
+    def _reload_tree(self, reveal_id=None):
+        expanded = set()
+
+        def _collect(item):
+            if item.isExpanded():
+                expanded.add(item.data(0, ROLE_ID))
+            for index in range(item.childCount()):
+                _collect(item.child(index))
+
+        for index in range(self.tree.topLevelItemCount()):
+            _collect(self.tree.topLevelItem(index))
         self.tree.clear()
         if self.project is not None:
             self.tree.build(self.project.data["tree"])
+
+        def _apply(item):
+            if item.data(0, ROLE_ID) in expanded:
+                item.setExpanded(True)
+            for index in range(item.childCount()):
+                _apply(item.child(index))
+
+        for index in range(self.tree.topLevelItemCount()):
+            _apply(self.tree.topLevelItem(index))
+        if reveal_id is not None:
+            item = self._find_item(reveal_id)
+            if item is not None:
+                parent = item.parent()
+                while parent is not None:
+                    parent.setExpanded(True)
+                    parent = parent.parent()
+                item.setExpanded(True)
 
     def _reload_wiki(self):
         self.side.wiki_tree.clear()
@@ -225,8 +265,8 @@ class MainWindow(QMainWindow):
         title, ok = QInputDialog.getText(self, tr("add_node"), tr("node_name"))
         if not ok or not title.strip():
             return
-        self.project.add_node(parent_id, title.strip())
-        self._reload_tree()
+        node = self.project.add_node(parent_id, title.strip())
+        self._reload_tree(reveal_id=node["id"])
 
     def _ask_wrap_selection(self):
         node_ids = [item.data(0, ROLE_ID) for item in self.tree.selectedItems()]
@@ -235,8 +275,9 @@ class MainWindow(QMainWindow):
         title, ok = QInputDialog.getText(self, tr("wrap_selection"), tr("node_name"))
         if not ok or not title.strip():
             return
-        self.project.wrap_in_parent(node_ids, title.strip())
-        self._reload_tree()
+        parent = self.project.wrap_in_parent(node_ids, title.strip())
+        if parent is not None:
+            self._reload_tree(reveal_id=parent["id"])
 
     def _on_tree_context_menu(self, pos):
         if not self._ensure_project():

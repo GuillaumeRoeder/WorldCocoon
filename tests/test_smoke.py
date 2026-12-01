@@ -127,6 +127,27 @@ def run():
         assert win3.project is None
         assert win3.stack.currentWidget() is win3.home
 
+        with tempfile.TemporaryDirectory() as root4:
+            p4 = Project.create(root4, "T4", "fr")
+            parent = p4.add_node(title="Parent")
+            p4.add_node(parent["id"], "Enfant 1")
+            win4 = MainWindow()
+            win4.show()
+            win4.open_project(root4)
+            parent_item = win4.tree.topLevelItem(0)
+            parent_item.setExpanded(True)
+            child = p4.add_node(parent["id"], "Enfant 2")
+            win4.project = p4
+            win4._reload_tree(reveal_id=child["id"])
+            new_parent_item = win4.tree.topLevelItem(0)
+            assert new_parent_item.isExpanded()
+            assert new_parent_item.childCount() == 2
+            assert win4._find_item(child["id"]) is not None
+            parent_item2 = win4._find_item(parent["id"])
+            parent_item2.setExpanded(False)
+            win4._reload_tree()
+            assert not win4._find_item(parent["id"]).isExpanded()
+
     print("smoke OK")
 
 

@@ -76,9 +76,9 @@ run.sh / run.bat    # lanceurs dev (venv auto)
 
 ## 9. État d'avancement
 
-- **v0 (implémenté et testé)** : page d'accueil + récents, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/supprimer), éditeur WYSIWYG + `---` → —, panneau Notes/Wiki, compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat.
-- Branche de travail : `vibe/cocoon-scaffold-b94b65`, PR draft : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1 (base `main`).
-- `main` = cadrage (README, spec, .gitignore). Fusion de la PR = fin de v0.
+- **v0 finalisée (version 1.0.0)** : page d'accueil + récents, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/supprimer, **expansion préservée à l'ajout d'un node**), éditeur WYSIWYG + `---` → —, panneau Notes/Wiki, compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat.
+- Branche de travail : `vibe/cocoon-scaffold-b94b65`, PR : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1 (base `main`) — à fusionner dans `main` pour figer la v0.
+- `main` = cadrage (README, spec, .gitignore) puis v0 fusionnée.
 
 ## 10. Tests et qualité
 
