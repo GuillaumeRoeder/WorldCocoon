@@ -24,8 +24,8 @@ mon-projet/
 - **Gauche** : arborescence du projet en **nodes** (chaque node est un fichier éditable, avec enfants possibles), réorganisable par glisser-déposer. Clic droit : ajouter un node (racine, enfant, même niveau), créer un node parent pour la sélection, renommer, supprimer.
 - **Centre** : éditeur WYSIWYG.
 - **Droite** : panneau latéral avec deux vues (onglets, extensible à l'empilement) :
-  - **Notes** : notes associées au document courant ;
-  - **Wiki** : mini-wiki global, toujours disponible, organisé en catégories → notes (mini-arborescence latérale : ex. étymologies, noms propres, règles du monde).
+  - **Notes** : notes associées au node courant ;
+  - **Wiki** : mini-wiki global, toujours disponible, organisé en catégories → notes (mini-arborescence latérale : ex. étymologies, noms propres, règles du monde) ; boutons « Nouvelle catégorie » / « Nouvelle note » (crée « Général » si aucune catégorie n'existe). Les actions nécessitant un projet affichent un avertissement si aucun projet n'est ouvert.
 - **Bas** : barre de statut avec compteur de mots et de caractères (document courant + total projet).
 
 ## 4. Édition WYSIWYG

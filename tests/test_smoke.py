@@ -8,8 +8,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from unittest.mock import patch
+
+from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QInputDialog
 
 from cocoon import storage
 from cocoon.exporters import export_docx, export_odt, export_pdf
@@ -44,15 +47,25 @@ def run():
         assert win.editor.word_count() == 1
         assert win.editor.char_count() == len(text)
 
+        with patch.object(QInputDialog, "getText", return_value=("Aeliana", True)):
+            QTest.mouseClick(win.side.btn_note, Qt.MouseButton.LeftButton)
+        assert win.side.wiki_tree.topLevelItemCount() == 1
+        assert win.side.wiki_tree.topLevelItem(0).childCount() == 1
+        with patch.object(QInputDialog, "getText", return_value=("Noms", True)):
+            QTest.mouseClick(win.side.btn_category, Qt.MouseButton.LeftButton)
+        assert win.side.wiki_tree.topLevelItemCount() == 2
+
         reloaded = Project.open(root)
         assert EM_DASH in reloaded.load_document(n1["id"])
         assert len(list(iter_nodes(reloaded.data["tree"]))) == 3
-
-        category = reloaded.add_wiki_category("Noms")
-        note = reloaded.add_wiki_note(category["id"], "Aeliana")
-        reloaded.set_wiki_note(category["id"], note["id"], "elfe")
+        assert len(reloaded.data["wiki"]) == 2
+        default_cat = reloaded.data["wiki"][0]
+        assert default_cat["title"] == "Général"
+        note = default_cat["notes"][0]
+        assert note["title"] == "Aeliana"
+        reloaded.set_wiki_note(default_cat["id"], note["id"], "elfe")
         reloaded2 = Project.open(root)
-        found = reloaded2.get_wiki_note(category["id"], note["id"])
+        found = reloaded2.get_wiki_note(default_cat["id"], note["id"])
         assert found["content"] == "elfe"
 
         manuscript = build_manuscript(reloaded2)

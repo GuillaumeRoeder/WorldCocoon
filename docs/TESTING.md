@@ -14,7 +14,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Taper `---` (trois tirets) → remplacé automatiquement par un tiret cadratin —
 - [ ] Appuyer sur Entrée → nouveau paragraphe immédiat (pas besoin de ligne vide)
 - [ ] Panneau droit, onglet **Notes** : la note du node courant est éditable et persiste au rechargement
-- [ ] Panneau droit, onglet **Wiki** : créer une catégorie puis une note, la retrouver éditable après rechargement
+- [ ] Panneau droit, onglet **Wiki** : « Nouvelle catégorie » ajoute une catégorie à l'arbre ; « Nouvelle note » ajoute une note dans la catégorie courante (une catégorie « Général » est créée automatiquement s'il n'y en a aucune) ; la note reste éditable après rechargement du projet
+- [ ] Sans projet ouvert, les boutons et menus affichent un avertissement au lieu de ne rien faire
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, supprimer

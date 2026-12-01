@@ -133,7 +133,7 @@ class MainWindow(QMainWindow):
 
     def _reload_wiki(self):
         self.side.wiki_tree.clear()
-        if self.project is None:
+        if not self._ensure_project():
             return
         for category in self.project.data["wiki"]:
             cat_item = QTreeWidgetItem(self.side.wiki_tree)
@@ -195,7 +195,7 @@ class MainWindow(QMainWindow):
         self._reload_tree()
 
     def _on_tree_context_menu(self, pos):
-        if self.project is None:
+        if not self._ensure_project():
             return
         item = self.tree.itemAt(pos)
         menu = QMenu(self)
@@ -238,8 +238,14 @@ class MainWindow(QMainWindow):
             self._reload_tree()
             self._update_status()
 
-    def _on_new_category(self):
+    def _ensure_project(self):
         if self.project is None:
+            QMessageBox.warning(self, tr("app_title"), tr("no_project"))
+            return False
+        return True
+
+    def _on_new_category(self):
+        if not self._ensure_project():
             return
         title, ok = QInputDialog.getText(self, tr("new_category"), tr("category_name"))
         if not ok:
@@ -248,11 +254,12 @@ class MainWindow(QMainWindow):
         self._reload_wiki()
 
     def _on_new_note(self):
-        if self.project is None:
+        if not self._ensure_project():
             return
         wiki = self.project.data["wiki"]
         if not wiki:
-            return
+            self.project.add_wiki_category(tr("default_category"))
+            wiki = self.project.data["wiki"]
         item = self.side.wiki_tree.currentItem()
         if item is not None and item.data(0, ROLE_TYPE) == "wiki_note":
             item = item.parent()
@@ -280,13 +287,13 @@ class MainWindow(QMainWindow):
             self.project.set_wiki_note(category_id, note_id, self.side.wiki_edit.toPlainText())
 
     def _on_tree_order_changed(self):
-        if self.project is None:
+        if not self._ensure_project():
             return
         self.project.data["tree"] = self.tree.collect_nodes()
         self.project.save()
 
     def export_manuscript(self, kind):
-        if self.project is None:
+        if not self._ensure_project():
             return
         self._save_current_document()
         filters = {"pdf": "PDF (*.pdf)", "odt": "OpenDocument (*.odt)", "docx": "Word (*.docx)"}
