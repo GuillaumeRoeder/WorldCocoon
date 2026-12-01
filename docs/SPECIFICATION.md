@@ -34,16 +34,17 @@ mon-projet/
 
 ## 4. Écran principal
 
-- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic sur la ligne = réouverture) ; **chaque ligne de projet a un petit label « Backups » puis un bouton ▸ aligné à droite** (grisé/désactivé quand le projet n'a aucun backup) qui ouvre un menu contextuel listant les backups de ce projet (clic = ramène ce freeze dans le projet). **Clic droit sur une ligne → « Supprimer ce projet… »** : popup de confirmation (bouton par défaut = Non), supprime le dossier du projet du disque et retire la ligne des récents. **Bouton logo (château) en coin supérieur gauche de la barre de menu** (`cocoon/resources/logo.png`, château dessiné en secours si le fichier manque ; aussi icône de fenêtre) → retour à cette page, avec popup Sauvegarder/Ignorer/Annuler si des modifications non sauvegardées (depuis un backup : seul le double popup de confirmation backup s'affiche, pas de doublon).
+- **Page d'accueil** (tant qu'aucun projet n'est ouvert, `QStackedWidget`) : « Nouveau projet… », « Ouvrir un projet… », liste « Projets récents » (double-clic sur la ligne = réouverture) ; **chaque ligne de projet a un petit label « Backups » puis un bouton ▸ aligné à droite** (grisé/désactivé quand le projet n'a aucun backup) qui ouvre un menu contextuel listant les backups de ce projet (clic = ramène ce freeze dans le projet). **Clic droit sur une ligne → « Supprimer ce projet… »** : popup de confirmation (bouton par défaut = Non), supprime le dossier du projet du disque et retire la ligne des récents. **Bouton logo (château) en coin supérieur gauche de la barre de menu** (`cocoon/resources/logos/logo.png`, château dessiné en secours si le fichier manque ; aussi icône de fenêtre) → retour à cette page, avec popup Sauvegarder/Ignorer/Annuler si des modifications non sauvegardées (depuis un backup : seul le double popup de confirmation backup s'affiche, pas de doublon).
 - **Gauche** : arborescence en nodes, glisser-déposer persisté. Clic droit zone vide → ajouter un node racine ; clic droit sur un node → ajouter un node enfant / au même niveau / créer un node parent pour la sélection (sélection multiple) / renommer / **supprimer (envoie dans la corbeille)** / **sous-menu « Sticker ▸ »** : coche la couleur active sur le node (pastille colorée sur son titre dans l'arbre) + « Gérer les stickers… » en tête (ouvre le gestionnaire : ajout d'une couleur via sélecteur de couleur, suppression via menu contextuel — retirée de **tous** les nodes qui l'avaient). **En bas de l'arbre : dossier « Corbeille »** (clic droit → « Vider la corbeille ») ; suppression par clic droit → « Supprimer » (sélection multiple → toute la sélection part en corbeille). **Nom vide ou composé uniquement d'espaces → le node/wikinode n'est pas créé** (règle appliquée dans l'UI et dans le modèle `Project`). **Nouveau projet** : un node « Première note » est créé automatiquement.
 - **Centre** : éditeur WYSIWYG.
-- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global en **wikinodes** : arborescence de nodes créée par clics droits — racine / enfant / même niveau, renommer, supprimer — **sans stickers** ici, juste des nodes ; contenu texte brut par wikinode ; **corbeille wiki en bas** (clic droit → « Vider la corbeille ») ; suppression par clic droit → « Supprimer »). Ancien format catégories/notes migré automatiquement vers des wikinodes. Actions sans projet ouvert → avertissement explicite. **v1** : édition riche des notes wiki — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (rich text ; migration douce, `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune pour l'éditeur wiki.
-- **Bas** : barre de statut, compteur mots/caractères du node courant (total projet : prévu v1).
+- **Droite** : onglets **Notes** (node courant) et **Wiki** (mini-wiki global en **wikinodes** : arborescence de nodes créée par clics droits — racine / enfant / même niveau, renommer, supprimer — **sans stickers** ici, juste des nodes ; contenu texte brut par wikinode ; **corbeille wiki en bas** (clic droit → « Vider la corbeille ») ; suppression par clic droit → « Supprimer »). Ancien format catégories/notes migré automatiquement vers des wikinodes. Actions sans projet ouvert → avertissement explicite. **v1 (implémenté)** : notes wiki en **rich text HTML** — gras, italique, souligné, taille de police, **couleur** — contenu stocké en HTML (migration douce : `setHtml` relit l'ancien texte brut) + barre d'outils de formatage commune (`FormatBar`) pour l'éditeur wiki ; le contenu du modèle est resynchronisé dans les items avant toute collecte (drag&drop).
+- **Bas** : barre de statut, compteur mots/caractères du node courant **et total du projet** (v1).
+- **v1 confort d'écriture** (implémenté) : mode sans distraction plein écran (F11/Échap, menu Affichage) ; sons de machine à écrire optionnels (silence par défaut, WAV synthétisés joués via QSoundEffect, réglage global « typewriter_sound ») ; statistiques de complexité (menu Affichage → Statistiques…) par document et projet avec historique `stats.json` ; barre de formatage commune (gras/italique/souligné/taille/couleur) pour l'éditeur de nodes et l'éditeur wiki ; menu Projet → « Options du projet » (renommer le projet) ; slider de chaleur de page en bas de l'éditeur (blanc → orange, 0–100 persisté par projet dans `editor_warmth`) ; thèmes d'interface clair/sombre/sépia/océan (QPalette + QSS embarquées dans `cocoon/resources/styles/`, persistés globalement).
 
 ## 5. Édition WYSIWYG et raccourcis typographiques
 
 - Gras/italique/souligné (Ctrl+B/I/U), alignements, police, taille, paragraphes.
-- **v1** : barre d'outils de formatage au-dessus de l'éditeur (gras, italique, souligné, taille de police, **couleur de texte** via sélecteur de couleur, `QTextCharFormat` foreground).
+- **v1 (implémenté)** : barre d'outils de formatage au-dessus de l'éditeur (`FormatBar` : gras, italique, soulign é, taille de police, **couleur de texte** via sélecteur de couleur, `QTextCharFormat` foreground), partagée avec l'éditeur wiki.
 - `---` → tiret cadratin — (conversion live dans `Editor.keyPressEvent`).
 - Entrée = nouveau paragraphe (comportement natif QTextEdit, façon traitement de texte).
 
@@ -60,33 +61,46 @@ Dictionnaire FR/EN dans `cocoon/i18n.py` (`tr(key)`), langue choisie dans le men
 ```
 cocoon/
   __main__.py         # point d'entrée : python -m cocoon
-  resources/logo.png  # logo du logiciel (bouton accueil + icône de fenêtre)
+  resources/          # RESSOURCES EMBARQUÉES (voir resources/README.md)
+    logos/logo.png    # logo du logiciel (bouton accueil + icône de fenêtre)
+    icons/            # icônes d'interface additionnelles
+    images/           # images d'illustration
+    styles/<thème>.qss  # feuilles de style QSS appliquées par ui/themes.py (light/dark/sepia/ocean)
   core/               # BACKEND : aucune widget Qt, testable hors UI
     storage.py        # lecture/écriture project.json + documents/*.html
-    project.py        # modèle projet : nodes, wrap_in_parent, notes, wiki, mode de sauvegarde
+    project.py        # modèle projet : nodes, wrap_in_parent, notes, wiki, stickers, modes de sauvegarde, chaleur, stats totales
+    stats.py          # métriques de complexité (phrases, TTR, lisibilité FR, dialogues) + historique stats.json
+    sound.py          # sons de machine à écrire synthétisés (WAV) + réglage global
     manuscript.py     # assemblage du manuscrit (QTextDocument) + parcours blocs/runs
     exporters.py      # export_pdf / export_docx / export_odt
     backup.py         # backups : create/override/delete + chargement en mémoire (read_backup_data/view_dir) + nouveau projet depuis backup
     recents.py        # projets récents (QSettings)
     i18n.py           # chaînes FR/EN + langue courante (QSettings)
   ui/                 # INTERFACE : widgets Qt uniquement
-    main_window.py    # fenêtre principale : QStackedWidget (accueil/éditeur), menus, signaux
-    home_page.py      # page d'accueil (nouveau/ouvrir/récent/backups)
+    main_window.py    # fenêtre principale : QStackedWidget (accueil/éditeur), menus, mode sans distraction, barre de statut
+    home_page.py      # page d'accueil (nouveau/ouvrir/récents/backups)
     base_tree.py      # classe mère des arborescences : rôles, build avec corbeille, collecte, is_in_trash, find_item
     tree_widget.py    # ProjectTree / WikiTree (dérivent de BaseTree)
-    icons.py          # logo (cocoon/resources/logo.png) + château de secours dessiné en QPainter
-    editor.py         # QTextEdit WYSIWYG + conversion --- → — + compteurs
-    side_panel.py     # panneau droit : onglets Notes / Wiki (arbre wikinodes + éditeur)
+    icons.py          # logo (cocoon/resources/logos/logo.png) + château de secours dessiné en QPainter
+    editor.py         # QTextEdit WYSIWYG + conversion --- → — + sons + compteurs
+    format_bar.py     # barre d'outils de formatage commune (gras/italique/souligné/taille/couleur) nodes + wiki
+    side_panel.py     # panneau droit : onglets Notes / Wiki (arbre wikinodes + éditeur rich text + FormatBar)
+    themes.py         # thèmes d'interface (QPalette + QSS de resources/styles/), persistés en QSettings
+    project_options.py  # dialogue « Options du projet » (renommer)
+    stats_dialog.py   # dialogue des statistiques (document, projet, historique)
     backup_dialog.py  # gestionnaire de backups (liste + menu contextuel écraser/supprimer)
+    sticker_dialog.py # gestionnaire de stickers
 tests/test_smoke.py   # test offscreen de bout en bout
 run.sh / run.bat      # lanceurs dev (venv auto)
 ```
 
 Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core...`.
-- Le logo (`cocoon/resources/logo.png`) est chargé via `Path(__file__)` ; au packaging PyInstaller (v1.5), l'embarquer avec `--add-data` — sinon `icons.py` retombe automatiquement sur le château dessiné en QPainter.
+- Les ressources (`cocoon/resources/`) sont chargées via `Path(__file__)` ; au packaging PyInstaller (v1.5), embarquer tout le dossier avec `--add-data "cocoon/resources:cocoon/resources"` — sinon `icons.py` retombe automatiquement sur le château dessiné en QPainter et `themes.py` sur la seule QPalette.
+- **Convention de lisibilité** : docstring en français sur chaque module et chaque méthode, signatures typées (Python 3.10+, `X | None`). Le code doit se lire sans contexte externe.
 
 ## 9. État d'avancement
 
+- **v1 en cours de finalisation (branche `vibe/v1-writing-comfort-b94b65`)** : confort d'écriture (mode sans distraction, sons optionnels, stats de complexité + historique, compteur total projet), mise en forme (barre de formatage commune + couleur, wiki en rich text HTML), options du projet (renommer), slider de chaleur de page, thèmes clair/sombre/sépia/océan ; dossier `cocoon/resources/` organisé (logos/icons/images/styles) ; docstrings FR + signatures typées sur tout `cocoon/`.
 - **v0 finalisée (version 1.0.0)** : page d'accueil + récents (label « Backups » + ▸ grisé sans backup), **bouton château** retour accueil en barre de menu, arborescence nodes (ajout racine/enfant/même niveau, wrap sélection, drag&drop persisté, renommer/**supprimer→corbeille**, **expansion préservée à l'ajout d'un node**, **corbeille en bas**), **note « Première note » créée par défaut** dans tout nouveau projet, éditeur WYSIWYG + `---` → —, panneau Notes + **Wiki en wikinodes** (clics droits, corbeille wiki), compteur mots/caractères, autosave par frappe, exports PDF/ODT/DOCX, i18n FR/EN, lanceurs run.sh/run.bat, **stickers de couleur sur les nodes** (sous-menu Sticker avec coche, pastille sur le titre, gestionnaire à sélecteur de couleur, suppression en cascade), **BaseTree** classe mère des deux arborescences.
 - Branche de travail : `vibe/cocoon-scaffold-b94b65`, PR : https://github.com/GuillaumeRoeder/WorldCocoon/pull/1 (base `main`) — à fusionner dans `main` pour figer la v0.
 - `main` = cadrage (README, spec, .gitignore) puis v0 fusionnée.
@@ -106,13 +120,14 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 - Pas de secrets dans le dépôt (clés, tokens). Ne jamais imprimer de credentials.
 - Pas de dépendances ajoutées sans raison ; rester sur PySide6 + stdlib + python-docx.
 - Toute chaîne UI via `tr()` ; tout texte utilisateur en français dans les docs.
+- Lisibilité du code : docstring en français sur chaque module/méthode + signatures typées (`X | None`, pas d'`Optional` legacy) ; ressources statiques dans `cocoon/resources/` (logos/, icons/, images/, styles/).
 - Changements de comportement = mettre à jour `docs/TESTING.md` + le smoke test.
 
 ## 12. Roadmap
 
-- **v1 — confort d'écriture** : mode sans distraction plein écran ; sons de machine à écrire/clavier optionnels (silence par défaut) ; statistiques de complexité par node et sur tout le livre avec historique (`stats.json` dans le cocon). **Métriques de complexité à définir avant codage** (candidats : longueur moyenne des phrases, richesse lexicale type-token, indice de lisibilité adapté au français, proportion de dialogues). Compteur total projet en barre de statut.
-- **v1 — mise en forme** (demande utilisateur) : **couleur de texte** dans l'éditeur de nodes (sélecteur de couleur) ; barre d'outils de formatage commune (gras, italique, souligné, taille de police, couleur) pour l'éditeur de nodes **et** l'éditeur wiki ; notes wiki en **rich text HTML**.
-- **v1 — options du projet et thèmes d'interface** (demande utilisateur) :
+- **v1 — confort d'écriture (FAIT, branche `vibe/v1-writing-comfort-b94b65`)** : mode sans distraction plein écran (F11/Échap) ; sons de machine à écrire optionnels (silence par défaut, WAV synthétisés) ; statistiques de complexité par node et sur tout le livre avec historique `stats.json` (métriques retenues : longueur moyenne des phrases, richesse lexicale type-token, lisibilité Flesch adaptée au français, proportion de dialogues) ; compteur total projet en barre de statut.
+- **v1 — mise en forme (FAIT)** : **couleur de texte** dans l'éditeur de nodes (sélecteur de couleur) ; barre d'outils de formatage commune (gras, italique, souligné, taille de police, couleur) pour l'éditeur de nodes **et** l'éditeur wiki ; notes wiki en **rich text HTML**.
+- **v1 — options du projet et thèmes d'interface (FAIT)** :
   - boîte de dialogue **« Options du projet »** permettant de **renommer le projet** (réécrit `name` dans `project.json`, mis à jour dans le titre de fenêtre et la liste des récents) ;
   - **slider de « chaleur » en bas de la zone d'édition** : fait virer la couleur de la page éditée du blanc vers un **orange chaud (mode soir)**, valeur 0–100 persistée par projet (`editor_warmth` dans `project.json`) ;
   - **thèmes d'UI** : **clair**, **sombre**, et plusieurs palettes de couleurs d'interface (via `QPalette`/stylesheet Qt, choix persisté en QSettings global, appliqué à toute l'interface).
@@ -141,5 +156,5 @@ novelWriter couvre arborescence, focus mode, compteurs, exports, UI FR — mais 
 
 - Différentiel étroit vs novelWriter/FocusWriter : le risque est l'exécution, pas l'idée.
 - Export ODT/DOCX = génération manuelle (testée, mais à surveiller sur de gros manuscrits).
-- La métrique de « complexité » n'est pas encore définie : à trancher avant la v1.
+- Métriques de complexité retenues (v1, définies avant codage) : longueur moyenne des phrases, richesse lexicale (type-token), lisibilité Flesch adaptée au français (207 − 1,015×mots/phrase − 84,6×syllabes/mot, bornée 0–100), proportion de dialogues ; historique `stats.json` (1 snapshot/min max).
 - Sessions longues : le contexte d'une session se dégrade — d'où la section 14 (le dépôt est la source de vérité, pas la session).
