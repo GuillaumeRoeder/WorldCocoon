@@ -564,10 +564,12 @@ def run() -> None:
         assert win._focus_mode
         assert not win.tree.isVisible() and not win.side.isVisible()
         assert not win.menuBar().isVisible()
+        assert win.format_bar.isHidden() and win.warmth_bar.isHidden()
         win.toggle_focus()
         assert not win._focus_mode
         assert win.tree.isVisible() and win.side.isVisible()
         assert win.menuBar().isVisible()
+        assert not win.format_bar.isHidden() and not win.warmth_bar.isHidden()
 
         dlg_stats = StatsDialog(win.project, win.current_doc_id, win.pending_docs)
         assert tr("stat_words") in dlg_stats.project_labels["words"].text()
@@ -586,19 +588,22 @@ def run() -> None:
         assert winE.open_project(root) is True
         assert winE.statusBar().isVisible()
         assert not winE.editor.isEnabled() and not winE.format_bar.isEnabled()
+        assert winE.format_bar.isHidden() and winE.warmth_bar.isHidden()
         assert not winE.warmth_slider.isEnabled() and not winE.side.notes_edit.isEnabled()
         assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
+        assert winE.side.wiki_format_bar.isHidden()
         assert winE.tree.isEnabled()
         winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
-        assert winE.editor.isEnabled() and winE.format_bar.isEnabled()
-        assert winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
-        assert not winE.side.wiki_edit.isEnabled()
+        assert winE.editor.isEnabled() and winE.format_bar.isEnabled() and not winE.format_bar.isHidden()
+        assert not winE.warmth_bar.isHidden() and winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
+        assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
         winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
         assert winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isEnabled()
+        assert not winE.side.wiki_format_bar.isHidden()
         winE.project.move_wikinode_to_trash(winE.current_wiki)
         winE.current_wiki = None
         winE._sync_editors_enabled()
-        assert not winE.side.wiki_edit.isEnabled()
+        assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
 
         with tempfile.TemporaryDirectory() as rootE:
             pE = Project.create(rootE, "Vide", "fr")
@@ -696,6 +701,71 @@ def run() -> None:
         winE.project.set_enter_indent(True)
         winE._apply_tab_stops()
         assert winE.editor._enter_indent is True
+
+        from PySide6.QtGui import QFont
+
+        from cocoon.core.fonts import DEFAULT_FONT, MANUSCRIPT_FONTS
+
+        assert DEFAULT_FONT in MANUSCRIPT_FONTS
+        assert Project.open(root).get_default_font() == DEFAULT_FONT
+        dlg_f = ProjectOptionsDialog(winE.project)
+        dlg_f.font_box.setCurrentText("Courier New")
+        dlg_f.name_edit.setText("Test")
+        dlg_f.apply()
+        assert Project.open(root).get_default_font() == "Courier New"
+        winE._apply_default_font()
+        assert winE.editor.document().defaultFont().family() == QFont("Courier New").family()
+        winE.project.set_default_font(DEFAULT_FONT)
+        winE._apply_default_font()
+        assert winE.editor.document().defaultFont().family() == QFont(DEFAULT_FONT).family()
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        cur = winE.editor.textCursor()
+        cur.select(QTextCursor.SelectionType.Document)
+        winE.editor.setTextCursor(cur)
+        winE.format_bar._apply_font(QFont("Georgia"))
+        assert "Georgia" in winE.editor.toHtml()
+
+        assert winE.format_bar.with_paragraph is True
+        assert winE.format_bar.para_btn is not None and len(winE.format_bar._align_actions) == 4
+        assert winE.side.wiki_format_bar.with_paragraph is False
+        assert winE.side.wiki_format_bar.para_btn is None
+        assert winE.side.wiki_format_bar._align_actions == {}
+        assert winE.side.wiki_format_bar.btn_bold is not None
+
+        fb = winE.format_bar.font_box
+        assert fb.isEditable()
+        comp = fb.completer()
+        assert comp is not None
+        assert comp.filterMode() == Qt.MatchFlag.MatchContains
+        assert comp.caseSensitivity() == Qt.CaseSensitivity.CaseInsensitive
+        assert "Times New Roman" in comp.model().stringList() or len(comp.model().stringList()) > 0
+
+        sp = winE.side
+        assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
+        sp.toggle_wiki_tree()
+        assert sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "▸"
+        sp.toggle_wiki_tree()
+        assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        assert winE.current_doc_id is not None and not winE.format_bar.isHidden()
+        winE._reload_tree()
+        assert winE.current_doc_id is not None
+        winE.tree.clearSelection()
+        winE._on_tree_selection_changed()
+        assert winE.current_doc_id is None
+        assert winE.format_bar.isHidden() and not winE.editor.isEnabled()
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        assert winE.current_doc_id is not None and not winE.format_bar.isHidden()
+
+        wnew = winE.project.add_wikinode(title="Wikinode test")
+        winE._reload_wiki()
+        winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
+        assert winE.current_wiki == wnew["id"] and not winE.side.wiki_format_bar.isHidden()
+        winE.side.wiki_tree.clearSelection()
+        winE._on_wiki_selection_changed()
+        assert winE.current_wiki is None and winE.side.wiki_format_bar.isHidden()
 
     print("smoke OK")
 

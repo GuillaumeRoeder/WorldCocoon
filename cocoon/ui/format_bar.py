@@ -1,12 +1,12 @@
 """Barre d'outils de formatage commune (éditeur de nodes et éditeur wiki).
 
-- caractères : gras, italique, souligné, taille de police, couleur de texte ;
-- paragraphes : alignements (Ctrl+L/E/R/J), retrait de première ligne, interligne, espace après le paragraphe.
+- caractères (partout) : gras, italique, souligné, police, taille, couleur de texte ;
+- paragraphes (éditeur de nodes seulement, `with_paragraph=True`) : alignements (Ctrl+L/E/R/J), retrait de première ligne, interligne, espace après.
 """
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QActionGroup, QColor, QFont, QTextBlockFormat, QTextCursor, QTextCharFormat
-from PySide6.QtWidgets import QComboBox, QColorDialog, QMenu, QTextEdit, QToolBar, QToolButton
+from PySide6.QtGui import QActionGroup, QColor, QFont, QFontDatabase, QTextBlockFormat, QTextCursor, QTextCharFormat
+from PySide6.QtWidgets import QComboBox, QColorDialog, QCompleter, QFontComboBox, QMenu, QTextEdit, QToolBar, QToolButton
 
 from ..core.i18n import tr
 
@@ -29,10 +29,12 @@ PT_TO_PX = 96.0 / 72.0
 class FormatBar(QToolBar):
     """QToolBar de formatage rattachée à un QTextEdit (set_editor) : applique des QTextCharFormat (caractères) et QTextBlockFormat (paragraphes)."""
 
-    def __init__(self, parent=None):
-        """Construit les actions caractères (gras/italique/souligné/taille/couleur), alignements et menu paragraphe."""
+    def __init__(self, parent=None, with_paragraph: bool = True):
+        """Construit la barre : toujours les actions caractères (gras/italique/souligné/police/taille/couleur) ;
+        `with_paragraph=True` ajoute les alignements et le menu paragraphe (éditeur de nodes ; le wiki n'en a pas besoin)."""
         super().__init__(parent)
         self.setMovable(False)
+        self.with_paragraph = with_paragraph
         self._editor: QTextEdit | None = None
         self._updating = False
 
@@ -46,6 +48,17 @@ class FormatBar(QToolBar):
         self.btn_underline.setCheckable(True)
         self.btn_underline.triggered.connect(self._toggle_underline)
 
+        self.font_box = QFontComboBox()
+        self.font_box.setEditable(True)
+        self.font_box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.font_box.setMaximumWidth(180)
+        font_completer = QCompleter(sorted(QFontDatabase().families()), self.font_box)
+        font_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        font_completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.font_box.setCompleter(font_completer)
+        self.font_box.currentFontChanged.connect(self._apply_font)
+        self.addWidget(self.font_box)
+
         self.size_box = QComboBox()
         self.size_box.addItems(FONT_SIZES)
         self.size_box.setEditable(True)
@@ -58,39 +71,41 @@ class FormatBar(QToolBar):
         self.color_btn.clicked.connect(self._pick_color)
         self.addWidget(self.color_btn)
 
-        self.addSeparator()
         self._align_group = QActionGroup(self)
         self._align_actions = {}
-        for key, alignment, shortcut, icon in ALIGNMENTS:
-            action = self.addAction(icon)
-            action.setCheckable(True)
-            action.setShortcut(shortcut)
-            action.triggered.connect(lambda checked=False, a=alignment: self._set_alignment(a))
-            self._align_group.addAction(action)
-            self._align_actions[key] = action
+        self.para_btn = None
+        if with_paragraph:
+            self.addSeparator()
+            for key, alignment, shortcut, icon in ALIGNMENTS:
+                action = self.addAction(icon)
+                action.setCheckable(True)
+                action.setShortcut(shortcut)
+                action.triggered.connect(lambda checked=False, a=alignment: self._set_alignment(a))
+                self._align_group.addAction(action)
+                self._align_actions[key] = action
 
-        self.para_btn = QToolButton()
-        self.para_btn.setText("¶")
-        self.para_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
-        self.para_menu = QMenu(self.para_btn)
-        self._indent_more = self.para_menu.addAction("")
-        self._indent_more.triggered.connect(lambda checked=False: self._indent_step(INDENT_STEP))
-        self._indent_less = self.para_menu.addAction("")
-        self._indent_less.triggered.connect(lambda checked=False: self._indent_step(-INDENT_STEP))
-        self._lh_menu = self.para_menu.addMenu("")
-        self._lh_actions = {}
-        for key, percent in LINE_HEIGHTS:
-            action = self._lh_menu.addAction("")
-            action.triggered.connect(lambda checked=False, p=percent: self._set_line_height(p))
-            self._lh_actions[key] = action
-        self._sa_menu = self.para_menu.addMenu("")
-        self._sa_actions = {}
-        for pt in SPACE_AFTER_PT:
-            action = self._sa_menu.addAction(f"{pt} pt")
-            action.triggered.connect(lambda checked=False, p=pt: self._set_space_after(p))
-            self._sa_actions[pt] = action
-        self.para_btn.setMenu(self.para_menu)
-        self.addWidget(self.para_btn)
+            self.para_btn = QToolButton()
+            self.para_btn.setText("¶")
+            self.para_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+            self.para_menu = QMenu(self.para_btn)
+            self._indent_more = self.para_menu.addAction("")
+            self._indent_more.triggered.connect(lambda checked=False: self._indent_step(INDENT_STEP))
+            self._indent_less = self.para_menu.addAction("")
+            self._indent_less.triggered.connect(lambda checked=False: self._indent_step(-INDENT_STEP))
+            self._lh_menu = self.para_menu.addMenu("")
+            self._lh_actions = {}
+            for key, percent in LINE_HEIGHTS:
+                action = self._lh_menu.addAction("")
+                action.triggered.connect(lambda checked=False, p=percent: self._set_line_height(p))
+                self._lh_actions[key] = action
+            self._sa_menu = self.para_menu.addMenu("")
+            self._sa_actions = {}
+            for pt in SPACE_AFTER_PT:
+                action = self._sa_menu.addAction(f"{pt} pt")
+                action.triggered.connect(lambda checked=False, p=pt: self._set_space_after(p))
+                self._sa_actions[pt] = action
+            self.para_btn.setMenu(self.para_menu)
+            self.addWidget(self.para_btn)
 
         self.retranslate()
 
@@ -99,17 +114,19 @@ class FormatBar(QToolBar):
         self.btn_bold.setToolTip(tr("fmt_bold"))
         self.btn_italic.setToolTip(tr("fmt_italic"))
         self.btn_underline.setToolTip(tr("fmt_underline"))
+        self.font_box.setToolTip(tr("fmt_font"))
         self.size_box.setToolTip(tr("fmt_size"))
         self.color_btn.setToolTip(tr("fmt_color"))
         for key, action in self._align_actions.items():
             action.setToolTip(tr("fmt_align_" + key))
-        self.para_btn.setToolTip(tr("fmt_paragraph"))
-        self._indent_more.setText(tr("fmt_indent_more"))
-        self._indent_less.setText(tr("fmt_indent_less"))
-        self._lh_menu.setTitle(tr("fmt_line_spacing"))
-        for key, action in self._lh_actions.items():
-            action.setText(tr("fmt_lh_" + key))
-        self._sa_menu.setTitle(tr("fmt_space_after"))
+        if self.para_btn is not None:
+            self.para_btn.setToolTip(tr("fmt_paragraph"))
+            self._indent_more.setText(tr("fmt_indent_more"))
+            self._indent_less.setText(tr("fmt_indent_less"))
+            self._lh_menu.setTitle(tr("fmt_line_spacing"))
+            for key, action in self._lh_actions.items():
+                action.setText(tr("fmt_lh_" + key))
+            self._sa_menu.setTitle(tr("fmt_space_after"))
 
     def set_editor(self, editor: QTextEdit) -> None:
         """Attache la barre à un éditeur (et la détache de l'ancien) : synchronise l'état à chaque changement de curseur/format."""
@@ -137,6 +154,10 @@ class FormatBar(QToolBar):
             self.btn_bold.setChecked(int(font.weight()) >= int(QFont.Weight.Bold))
             self.btn_italic.setChecked(font.italic())
             self.btn_underline.setChecked(font.underline())
+            display_font = QFont(font.family())
+            if display_font.pointSizeF() <= 0:
+                display_font.setPointSize(font.pointSizeF() if font.pointSizeF() > 0 else 12)
+            self.font_box.setCurrentFont(display_font)
             size = font.pointSizeF()
             self.size_box.setCurrentText(f"{size:g}" if size else "")
             color = char_format.foreground().color()
@@ -144,17 +165,18 @@ class FormatBar(QToolBar):
                 self.color_btn.setStyleSheet(f"color: {color.name()}; text-decoration: underline;")
             else:
                 self.color_btn.setStyleSheet("")
-            alignment = self._editor.textCursor().blockFormat().alignment()
-            if alignment & Qt.AlignmentFlag.AlignJustify:
-                key = "justify"
-            elif alignment & Qt.AlignmentFlag.AlignRight:
-                key = "right"
-            elif alignment & Qt.AlignmentFlag.AlignHCenter:
-                key = "center"
-            else:
-                key = "left"
-            for name, action in self._align_actions.items():
-                action.setChecked(name == key)
+            if self._align_actions:
+                alignment = self._editor.textCursor().blockFormat().alignment()
+                if alignment & Qt.AlignmentFlag.AlignJustify:
+                    key = "justify"
+                elif alignment & Qt.AlignmentFlag.AlignRight:
+                    key = "right"
+                elif alignment & Qt.AlignmentFlag.AlignHCenter:
+                    key = "center"
+                else:
+                    key = "left"
+                for name, action in self._align_actions.items():
+                    action.setChecked(name == key)
         finally:
             self._updating = False
 
@@ -227,6 +249,17 @@ class FormatBar(QToolBar):
         """Bascule le souligné sur la sélection (ou le prochain texte tapé)."""
         fmt = QTextCharFormat()
         fmt.setFontUnderline(checked)
+        self._merge(fmt)
+
+    def _apply_font(self, font: QFont) -> None:
+        """Applique la famille de police choisie (sélection dans la liste, ou nom tapé/recherché) à la sélection ou au prochain texte tapé."""
+        if self._updating or self._editor is None:
+            return
+        family = font.family()
+        if not family:
+            return
+        fmt = QTextCharFormat()
+        fmt.setFontFamily(family)
         self._merge(fmt)
 
     def _apply_size(self, text: str) -> None:

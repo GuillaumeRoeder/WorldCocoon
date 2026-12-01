@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
-from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QKeySequence, QShortcut
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from ..core import backup, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
+from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
 from ..core.project import DEFAULT_TAB_STOP_CM, Project
@@ -82,6 +83,7 @@ class MainWindow(QMainWindow):
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.tree = ProjectTree()
         self.tree.itemClicked.connect(self._on_tree_clicked)
+        self.tree.itemSelectionChanged.connect(self._on_tree_selection_changed)
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
@@ -89,6 +91,7 @@ class MainWindow(QMainWindow):
         self.editor.textChanged.connect(self._on_text_changed)
         self.side = SidePanel()
         self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
+        self.side.wiki_tree.itemSelectionChanged.connect(self._on_wiki_selection_changed)
         self.side.wiki_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.side.wiki_tree.customContextMenuRequested.connect(self._on_wiki_context_menu)
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
@@ -368,6 +371,7 @@ class MainWindow(QMainWindow):
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
+        self._apply_default_font()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
         self._update_status()
@@ -435,6 +439,7 @@ class MainWindow(QMainWindow):
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
+        self._apply_default_font()
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
         self._update_status()
@@ -461,6 +466,7 @@ class MainWindow(QMainWindow):
         self.home.refresh()
         self._load_warmth()
         self._apply_tab_stops()
+        self._apply_default_font()
         self.stack.setCurrentWidget(self.home)
         self.setWindowTitle(tr("app_title"))
         self._update_status()
@@ -508,15 +514,19 @@ class MainWindow(QMainWindow):
 
         for index in range(self.tree.topLevelItemCount()):
             _collect(self.tree.topLevelItem(index))
-        self.tree.clear()
-        if self.project is not None:
-            stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
-            self.tree.build_with_trash(
-                self.project.data["tree"],
-                self.project.data.get("trash", []),
-                tr("trash"),
-                stickers,
-            )
+        self._reloading_tree = True
+        try:
+            self.tree.clear()
+            if self.project is not None:
+                stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
+                self.tree.build_with_trash(
+                    self.project.data["tree"],
+                    self.project.data.get("trash", []),
+                    tr("trash"),
+                    stickers,
+                )
+        finally:
+            self._reloading_tree = False
 
         def _apply(item: QTreeWidgetItem) -> None:
             if item.data(0, ROLE_ID) in expanded:
@@ -537,14 +547,18 @@ class MainWindow(QMainWindow):
 
     def _reload_wiki(self, reveal_id: str | None = None) -> None:
         """Reconstruit l'arbre des wikinodes (avec corbeille wiki) et révèle reveal_id si fourni."""
-        self.side.wiki_tree.clear()
-        if self.project is None:
-            return
-        self.side.wiki_tree.build_with_trash(
-            self.project.data["wiki"],
-            self.project.data.get("wiki_trash", []),
-            tr("trash"),
-        )
+        self._reloading_wiki = True
+        try:
+            self.side.wiki_tree.clear()
+            if self.project is None:
+                return
+            self.side.wiki_tree.build_with_trash(
+                self.project.data["wiki"],
+                self.project.data.get("wiki_trash", []),
+                tr("trash"),
+            )
+        finally:
+            self._reloading_wiki = False
         if reveal_id is not None:
             item = self.side.wiki_tree.find_item(reveal_id)
             if item is not None:
@@ -552,6 +566,40 @@ class MainWindow(QMainWindow):
                 while parent is not None:
                     parent.setExpanded(True)
                     parent = parent.parent()
+
+    def _on_tree_selection_changed(self) -> None:
+        """Clic dans la zone vide de l'arbre (désélection) : ferme le document courant → barre de formatage masquée.
+
+        Ignoré pendant un rechargement d'arbre, et si la sélection ne contient que la corbeille.
+        """
+        if getattr(self, "_reloading_tree", False) or self.project is None:
+            return
+        selected = self.tree.selectedItems()
+        if selected:
+            return
+        if self.current_doc_id is not None:
+            self._save_current_document()
+            self.current_doc_id = None
+            self.editor.blockSignals(True)
+            self.editor.clear()
+            self.editor.blockSignals(False)
+            self.side.notes_edit.blockSignals(True)
+            self.side.notes_edit.clear()
+            self.side.notes_edit.blockSignals(False)
+            self._update_status()
+
+    def _on_wiki_selection_changed(self) -> None:
+        """Clic dans la zone vide de l'arbre wiki (désélection) : ferme le wikinode courant → barre wiki masquée."""
+        if getattr(self, "_reloading_wiki", False) or self.project is None:
+            return
+        if self.side.wiki_tree.selectedItems():
+            return
+        if self.current_wiki is not None:
+            self.current_wiki = None
+            self.side.wiki_edit.blockSignals(True)
+            self.side.wiki_edit.clear()
+            self.side.wiki_edit.blockSignals(False)
+            self._sync_editors_enabled()
 
     def _on_tree_clicked(self, item: QTreeWidgetItem, column: int) -> None:
         """Ouvre le node cliqué dans l'éditeur (sauvegarde le document précédent d'abord) ; corbeille ignorée."""
@@ -602,15 +650,23 @@ class MainWindow(QMainWindow):
         )
 
     def _sync_editors_enabled(self) -> None:
-        """Grise (ou réactive) les outils d'écriture selon qu'un node / un wikinode est ouvert ; les arbres restent toujours actifs."""
+        """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
+
+        Sans node ouvert : éditeur et notes grisés, barre de formatage (formatage + police) et slider de chaleur **masqués** ;
+        idem côté wiki (éditeur grisé, barre de formatage masquée). Les arbres restent toujours actifs.
+        En mode sans distraction, les barres sont masquées même avec un node ouvert.
+        """
         enabled = self._editing_enabled()
         self.editor.setEnabled(enabled)
         self.format_bar.setEnabled(enabled)
+        self.format_bar.setVisible(enabled and not self._focus_mode)
         self.warmth_slider.setEnabled(enabled)
+        self.warmth_bar.setVisible(enabled and not self._focus_mode)
         self.side.notes_edit.setEnabled(enabled)
         wiki_enabled = self._wiki_editing_enabled()
         self.side.wiki_edit.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setEnabled(wiki_enabled)
+        self.side.wiki_format_bar.setVisible(wiki_enabled and not self._focus_mode)
 
     def _sync_statusbar(self) -> None:
         """Affiche la barre de statut (compteurs, mode de sauvegarde, bouton Backup) uniquement avec un projet ouvert, hors mode sans distraction."""
@@ -633,6 +689,13 @@ class MainWindow(QMainWindow):
             option.setTabStopDistance(px)
             edit.document().setDefaultTextOption(option)
         self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
+
+    def _apply_default_font(self) -> None:
+        """Applique la police par défaut du projet (preset manuscrit/roman) comme police par défaut des trois éditeurs riches."""
+        name = self.project.get_default_font() if self.project is not None else DEFAULT_FONT
+        font = QFont(name)
+        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+            edit.document().setDefaultFont(font)
 
     def _update_status(self) -> None:
         """Met à jour la barre de statut (compteurs, total projet, indicateur non sauvegardé), sa visibilité et l'état grisé des outils d'écriture."""
@@ -695,8 +758,7 @@ class MainWindow(QMainWindow):
         self._sync_statusbar()
         self.tree.hide()
         self.side.hide()
-        self.format_bar.hide()
-        self.warmth_bar.hide()
+        self._sync_editors_enabled()
         self.showFullScreen()
         self.action_focus.setChecked(True)
 
@@ -710,8 +772,7 @@ class MainWindow(QMainWindow):
         self._sync_statusbar()
         self.tree.show()
         self.side.show()
-        self.format_bar.show()
-        self.warmth_bar.show()
+        self._sync_editors_enabled()
         if self._focus_sizes:
             self.splitter.setSizes(self._focus_sizes)
         self.action_focus.setChecked(False)
@@ -731,6 +792,7 @@ class MainWindow(QMainWindow):
             add_recent(self.project.root, name)
             self.setWindowTitle(f"{tr('app_title')} — {name}")
             self._apply_tab_stops()
+            self._apply_default_font()
             self.home.refresh()
 
     def open_stats_dialog(self) -> None:

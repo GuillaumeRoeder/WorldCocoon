@@ -6,7 +6,7 @@ Aucune widget Qt ici : ce module est testable hors interface.
 import uuid
 from pathlib import Path
 
-from . import stats, storage
+from . import fonts, stats, storage
 
 DEFAULT_TAB_STOP_CM = 1.25
 
@@ -121,6 +121,15 @@ class Project:
         except (TypeError, ValueError):
             return
         self.data["tab_stop_cm"] = round(cm, 2)
+        self.save()
+
+    def get_default_font(self) -> str:
+        """Retourne la police par défaut du projet (preset manuscrit/roman ; Times New Roman par défaut)."""
+        return fonts.normalize_font(str(self.data.get("default_font", "")))
+
+    def set_default_font(self, name: str) -> None:
+        """Persiste la police par défaut du projet dans project.json."""
+        self.data["default_font"] = fonts.normalize_font(name)
         self.save()
 
     def get_enter_indent(self) -> bool:
