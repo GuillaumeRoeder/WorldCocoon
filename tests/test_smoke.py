@@ -741,6 +741,13 @@ def run() -> None:
         assert comp.caseSensitivity() == Qt.CaseSensitivity.CaseInsensitive
         assert "Times New Roman" in comp.model().stringList() or len(comp.model().stringList()) > 0
 
+        sp = winE.side
+        assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
+        sp.toggle_wiki_tree()
+        assert sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "▸"
+        sp.toggle_wiki_tree()
+        assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
+
     print("smoke OK")
 
 

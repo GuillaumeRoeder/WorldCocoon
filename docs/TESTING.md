@@ -47,6 +47,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Statistiques…** : onglets « Document courant » et « Projet entier » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
 - [ ] Barre de statut : compteur du document courant **+ total du projet** (mots)
 - [ ] Barre de formatage au-dessus de l'éditeur : sélectionner du texte → B/I/U appliquent gras/italique/souligné, la combo applique la taille, le bouton « A » ouvre le sélecteur de couleur et applique la couleur de texte (persistée dans le HTML du document)
+- [ ] Onglet **Wiki** : flèche **◂/▸** en haut à gauche → clic masque l'arborescence (elle se rétracte sur le côté, la page wiki prend toute la largeur) et la flèche devient ▸ ; reclic → arbre réaffiché avec ses tailles d'avant
 - [ ] Onglet **Wiki** : barre de formatage au-dessus de l'éditeur wiki en mode **caractères uniquement** (gras/italique/souligné/police/taille/couleur — pas d'alignements ni de menu ¶) ; la note wiki s'enregistre en HTML (gras etc. conservés au rechargement ; ancien texte brut relu tel quel)
 - [ ] Menu **Projet → Options du projet…** : renommer le projet → `name` mis à jour dans `project.json`, titre de fenêtre et ligne des récents mis à jour
 - [ ] Slider **Chaleur** en bas de l'éditeur : 0 = page blanche, 100 = orange chaud ; la valeur persiste par projet (`editor_warmth` dans `project.json`) au rechargement
