@@ -170,12 +170,40 @@ def run():
         assert (backup_mod.backups_dir(root) / entry["id"] / "project.json").exists()
         backup_mod.override_backup(root, entry["id"], "snap1b")
         assert backup_mod.list_backups(root)[0]["label"] == "snap1b"
+        backup_mod.delete_backup(root, entry["id"])
+        assert len(backup_mod.list_backups(root)) == n_backups
+
+        from PySide6.QtGui import QCloseEvent
+
+        e3 = backup_mod.create_backup(root, "freeze1")
         p_ren = Project.open(root)
         p_ren.rename(n1["id"], "Renommé après freeze")
-        assert backup_mod.apply_backup(root, entry["id"]) is True
+        assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
+
+        winB = MainWindow()
+        winB.show()
+        assert winB.open_project(root, from_backup=True, backup_id=e3["id"]) is True
+        assert winB.project.find(n1["id"])["title"] == "Chapitre 1"
+        assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            winB.closeEvent(QCloseEvent())
+        assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
+
+        winC = MainWindow()
+        winC.show()
+        assert winC.open_project(root, from_backup=True, backup_id=e3["id"]) is True
+        it = winC._find_item(n1["id"])
+        winC._on_tree_clicked(it, 0)
+        with patch.object(
+            QMessageBox,
+            "question",
+            side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes],
+        ):
+            QTest.keyClicks(winC.editor, "NEW")
         assert Project.open(root).find(n1["id"])["title"] == "Chapitre 1"
-        assert (backup_mod.backups_dir(root) / entry["id"] / "project.json").exists()
-        backup_mod.delete_backup(root, entry["id"])
+        assert "NEW" in storage.read_document(root, n1["id"])
+        assert (backup_mod.backups_dir(root) / e3["id"] / "project.json").exists()
+        backup_mod.delete_backup(root, e3["id"])
         assert len(backup_mod.list_backups(root)) == n_backups
 
         win5 = MainWindow()

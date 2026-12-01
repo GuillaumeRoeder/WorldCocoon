@@ -86,15 +86,15 @@ def create_project_from_backup(root, bid, dest):
     return dest
 
 
-def apply_backup(root, bid):
-    source = backups_dir(root) / bid
-    if not (source / "project.json").exists():
-        return False
-    root = Path(root)
-    documents = root / "documents"
-    if documents.exists():
-        shutil.rmtree(documents)
-    shutil.copy2(source / "project.json", root / "project.json")
-    if (source / "documents").exists():
-        shutil.copytree(source / "documents", documents)
-    return True
+def backup_dir_path(root, bid):
+    return backups_dir(root) / bid
+
+
+def read_backup_data(root, bid):
+    path = backup_dir_path(root, bid) / "project.json"
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (TypeError, ValueError):
+        return None

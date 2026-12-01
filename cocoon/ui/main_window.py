@@ -1,3 +1,5 @@
+import copy
+
 from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -160,7 +162,7 @@ class MainWindow(QMainWindow):
         QSettings("WorldCocoon", "Cocoon").setValue("save_mode", mode)
         if self.project is not None:
             self.project.set_save_mode(mode)
-            self.project.autosave = mode == "auto"
+            self.project.autosave = mode == "auto" and not self.from_backup
         self._sync_mode_radios()
         if mode == "auto":
             self.save_all()
@@ -225,6 +227,8 @@ class MainWindow(QMainWindow):
             self.backup_save_refused = True
             return False
         self.backup_save_warned = True
+        if self.project is not None:
+            self.project.force_save()
         return True
 
     def _mark_dirty(self):
@@ -269,16 +273,22 @@ class MainWindow(QMainWindow):
         if folder:
             self.open_project(folder)
 
-    def open_project(self, folder, from_backup=False):
+    def open_project(self, folder, from_backup=False, backup_id=None):
         project = Project.open(folder)
         if project is None:
             QMessageBox.warning(self, tr("app_title"), tr("not_a_project"))
             return False
+        if backup_id is not None:
+            data = backup.read_backup_data(folder, backup_id)
+            if data is None:
+                return False
+            project.data = copy.deepcopy(data)
+            project.view_dir = str(backup.backup_dir_path(folder, backup_id))
         self.project = project
-        self.from_backup = from_backup
+        self.from_backup = from_backup or backup_id is not None
         self.backup_save_warned = False
         self.backup_save_refused = False
-        self.project.autosave = project.get_save_mode() == "auto"
+        self.project.autosave = project.get_save_mode() == "auto" and not self.from_backup
         self._sync_mode_radios()
         self.current_doc_id = None
         self.current_wiki = None
@@ -617,14 +627,11 @@ class MainWindow(QMainWindow):
         if not self._ensure_project():
             return
         self.save_all()
-        if not backup.apply_backup(self.project.root, bid):
-            return
         QMessageBox.information(self, tr("app_title"), tr("backup_applied"))
-        self.open_project(self.project.root, from_backup=True)
+        self.open_project(self.project.root, from_backup=True, backup_id=bid)
 
     def _open_backup_from_home(self, root, bid):
-        if backup.apply_backup(root, bid):
-            self.open_project(root, from_backup=True)
+        self.open_project(root, from_backup=True, backup_id=bid)
 
     def _manage_backups(self):
         if not self._ensure_project():
@@ -637,6 +644,11 @@ class MainWindow(QMainWindow):
         self._reload_backup_menu()
 
     def closeEvent(self, event):
+        if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
+            if self._confirm_first_save():
+                self.save_all()
+            super().closeEvent(event)
+            return
         if self.dirty:
             answer = QMessageBox.question(
                 self,

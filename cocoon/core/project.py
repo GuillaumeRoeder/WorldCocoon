@@ -1,4 +1,5 @@
 import uuid
+from pathlib import Path
 
 from . import storage
 
@@ -12,6 +13,7 @@ class Project:
         self.root = root
         self.data = data
         self.autosave = True
+        self.view_dir = None
 
     @classmethod
     def open(cls, root):
@@ -138,7 +140,14 @@ class Project:
             node["sticker"] = sticker_id
             self.save()
 
+    def force_save(self):
+        storage.save_project(self.root, self.data)
+
     def load_document(self, doc_id):
+        if self.view_dir is not None:
+            overlay = Path(self.view_dir) / "documents" / f"{doc_id}.html"
+            if overlay.exists():
+                return overlay.read_text(encoding="utf-8")
         return storage.read_document(self.root, doc_id)
 
     def save_document(self, doc_id, html):
