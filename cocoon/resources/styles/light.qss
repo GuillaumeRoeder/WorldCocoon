@@ -1,0 +1,27 @@
+QToolTip {
+    background-color: #ffffff;
+    color: #1a1a1a;
+    border: 1px solid #c8c8c8;
+}
+QMenu {
+    background-color: #ffffff;
+    color: #1a1a1a;
+    border: 1px solid #c8c8c8;
+}
+QMenu::item:selected {
+    background-color: #3a6ea5;
+    color: #ffffff;
+}
+QToolBar {
+    background-color: #f0f0f0;
+    border: none;
+    spacing: 4px;
+}
+QScrollBar {
+    background: #f0f0f0;
+}
+QComboBox {
+    background-color: #ffffff;
+    color: #1a1a1a;
+    border: 1px solid #c8c8c8;
+}

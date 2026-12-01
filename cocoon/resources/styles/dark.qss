@@ -1,0 +1,35 @@
+QToolTip {
+    background-color: #2b2d30;
+    color: #e8e8e8;
+    border: 1px solid #555759;
+}
+QMenu {
+    background-color: #2b2d30;
+    color: #e8e8e8;
+    border: 1px solid #555759;
+}
+QMenu::item:selected {
+    background-color: #e8862e;
+    color: #1a1a1a;
+}
+QToolBar {
+    background-color: #2b2d30;
+    border: none;
+    spacing: 4px;
+}
+QToolBar QToolButton, QToolBar QComboBox {
+    color: #e8e8e8;
+}
+QScrollBar {
+    background: #2b2d30;
+}
+QComboBox {
+    background-color: #1e1f22;
+    color: #e8e8e8;
+    border: 1px solid #555759;
+}
+QComboBox QAbstractItemView {
+    background-color: #2b2d30;
+    color: #e8e8e8;
+    selection-background-color: #e8862e;
+}

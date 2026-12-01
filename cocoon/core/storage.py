@@ -1,3 +1,5 @@
+"""Stockage disque d'un cocon : `project.json` + `documents/<id>.html`. Aucune widget Qt ici."""
+
 import json
 from pathlib import Path
 
@@ -6,19 +8,23 @@ DOCUMENTS_DIR = "documents"
 FORMAT_VERSION = 1
 
 
-def project_file(root):
+def project_file(root: str | Path) -> Path:
+    """Retourne le chemin du fichier `project.json` à la racine du cocon."""
     return Path(root) / PROJECT_FILE
 
 
-def documents_dir(root):
+def documents_dir(root: str | Path) -> Path:
+    """Retourne le chemin du dossier `documents/` du cocon."""
     return Path(root) / DOCUMENTS_DIR
 
 
-def document_path(root, doc_id):
+def document_path(root: str | Path, doc_id: str) -> Path:
+    """Retourne le chemin du fichier HTML d'un document (`documents/<id>.html`)."""
     return documents_dir(root) / f"{doc_id}.html"
 
 
-def load_project(root):
+def load_project(root: str | Path) -> dict | None:
+    """Charge et retourne le dict du projet, ou None si le dossier n'est pas un cocon."""
     path = project_file(root)
     if not path.exists():
         return None
@@ -26,7 +32,8 @@ def load_project(root):
         return json.load(fh)
 
 
-def save_project(root, data):
+def save_project(root: str | Path, data: dict) -> None:
+    """Écrit `project.json` (avec le numéro de format) à la racine du cocon."""
     root = Path(root)
     root.mkdir(parents=True, exist_ok=True)
     documents_dir(root).mkdir(parents=True, exist_ok=True)
@@ -35,7 +42,8 @@ def save_project(root, data):
         json.dump(data, fh, ensure_ascii=False, indent=2)
 
 
-def create_project(root, name, language):
+def create_project(root: str | Path, name: str, language: str) -> dict:
+    """Crée la structure d'un nouveau cocon (dossier + project.json) et retourne le dict initial."""
     data = {
         "name": name,
         "language": language,
@@ -51,13 +59,15 @@ def create_project(root, name, language):
     return data
 
 
-def read_document(root, doc_id):
+def read_document(root: str | Path, doc_id: str) -> str:
+    """Lit le HTML d'un document ; chaîne vide si le fichier n'existe pas."""
     path = document_path(root, doc_id)
     if path.exists():
         return path.read_text(encoding="utf-8")
     return ""
 
 
-def write_document(root, doc_id, html):
+def write_document(root: str | Path, doc_id: str, html: str) -> None:
+    """Écrit le HTML d'un document sur le disque (crée `documents/` si besoin)."""
     documents_dir(root).mkdir(parents=True, exist_ok=True)
     document_path(root, doc_id).write_text(html, encoding="utf-8")
