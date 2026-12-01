@@ -420,6 +420,29 @@ def run():
         assert reloaded_st.find(n1["id"]).get("sticker") is None
         assert all(s["id"] != st["id"] for s in reloaded_st.list_stickers())
 
+        from cocoon.core.recents import load_recents as _load_recents
+
+        rootD = tempfile.mkdtemp()
+        try:
+            pD = Project.create(rootD, "ASupprimer", "fr")
+            pD.add_node(title="x")
+            winD = MainWindow()
+            winD.show()
+            assert winD.open_project(rootD) is True
+            winD.close_project()
+            assert storage.project_file(rootD).exists()
+            assert any(r["path"] == rootD for r in _load_recents())
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+                winD._delete_project(rootD)
+            assert storage.project_file(rootD).exists()
+            assert any(r["path"] == rootD for r in _load_recents())
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+                winD._delete_project(rootD)
+            assert not os.path.exists(rootD)
+            assert all(r["path"] != rootD for r in _load_recents())
+        finally:
+            shutil.rmtree(rootD, ignore_errors=True)
+
     print("smoke OK")
 
 

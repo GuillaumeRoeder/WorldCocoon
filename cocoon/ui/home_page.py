@@ -1,4 +1,5 @@
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QContextMenuEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -21,6 +22,7 @@ class HomePage(QWidget):
     openProjectRequested = Signal()
     openRecentRequested = Signal(str)
     openBackupRequested = Signal(str, str)
+    deleteProjectRequested = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -85,7 +87,20 @@ class HomePage(QWidget):
         if event.type() == QEvent.Type.MouseButtonDblClick and obj.property("recent_path"):
             self.openRecentRequested.emit(obj.property("recent_path"))
             return True
+        if event.type() == QEvent.Type.ContextMenu and obj.property("recent_path"):
+            pos = event.globalPos() if isinstance(event, QContextMenuEvent) else None
+            self._on_recent_context_menu(obj.property("recent_path"), obj, pos)
+            return True
         return super().eventFilter(obj, event)
+
+    def _on_recent_context_menu(self, path, row, global_pos=None):
+        menu = QMenu(self)
+        action_delete = menu.addAction(tr("delete_project"))
+        if global_pos is None:
+            global_pos = row.mapToGlobal(QPoint(0, row.height()))
+        chosen = menu.exec(global_pos)
+        if chosen == action_delete:
+            self.deleteProjectRequested.emit(path)
 
     def _on_backups_button(self, path, button):
         menu = QMenu(self)

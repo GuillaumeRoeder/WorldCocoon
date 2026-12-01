@@ -1,4 +1,6 @@
 import copy
+import shutil
+from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtWidgets import (
@@ -23,7 +25,7 @@ from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
 from ..core.project import Project
-from ..core.recents import add_recent
+from ..core.recents import add_recent, load_recents, remove_recent
 from .backup_dialog import BackupDialog
 from .editor import Editor
 from .home_page import HomePage
@@ -56,6 +58,7 @@ class MainWindow(QMainWindow):
         self.home.openProjectRequested.connect(self.open_project_dialog)
         self.home.openRecentRequested.connect(self.open_project)
         self.home.openBackupRequested.connect(self._open_backup_from_home)
+        self.home.deleteProjectRequested.connect(self._delete_project)
         self.stack.addWidget(self.home)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -290,6 +293,27 @@ class MainWindow(QMainWindow):
         folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
         if folder:
             self.open_project(folder)
+
+    def _delete_project(self, path):
+        name = Path(path).name
+        for recent in load_recents():
+            if recent.get("path") == path and recent.get("name"):
+                name = recent["name"]
+        answer = QMessageBox.question(
+            self,
+            tr("app_title"),
+            tr("delete_project_q").format(name, path),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        if self.project is not None and str(Path(self.project.root)) == str(Path(path)):
+            self.close_project()
+        if storage.project_file(path).exists():
+            shutil.rmtree(path, ignore_errors=True)
+        remove_recent(path)
+        self.home.refresh()
 
     def open_project(self, folder, from_backup=False, backup_id=None):
         project = Project.open(folder)

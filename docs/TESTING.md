@@ -11,6 +11,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Au lancement sans projet : page d'accueil avec « Nouveau projet… », « Ouvrir un projet… » et « Projets récents »
 - [ ] Créer un projet depuis la page d'accueil → l'éditeur s'ouvre, le projet rejoint « Projets récents » **et un node « Première note » existe déjà dans l'arborescence**
 - [ ] **Double-clic** sur une ligne de « Projets récents » → le projet se rouvre
+- [ ] **Clic droit** sur une ligne de « Projets récents » → « Supprimer ce projet… » → popup de confirmation (Non par défaut) ; si Oui, le dossier du projet est supprimé du disque et la ligne disparaît des récents ; si Non, rien ne change
 - [ ] **Bouton château** (coin supérieur gauche de la barre de menu) → retour à la page d'accueil ; si des modifications non sauvegardées existent (mode contrôlé), popup Sauvegarder / Ignorer / Annuler ; depuis un backup chargé, seul le double popup de confirmation s'affiche (pas de doublon)
 - [ ] L'arborescence à gauche montre les nodes (chaque node = un fichier éditable)
 - [ ] Cliquer sur un node l'ouvre dans l'éditeur central (contenu visible)

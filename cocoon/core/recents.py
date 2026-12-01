@@ -25,3 +25,8 @@ def add_recent(path, name):
     recents.insert(0, {"path": path, "name": name})
     del recents[MAX_RECENTS:]
     _settings().setValue("recents", json.dumps(recents, ensure_ascii=False))
+
+
+def remove_recent(path):
+    recents = [item for item in load_recents() if item.get("path") != path]
+    _settings().setValue("recents", json.dumps(recents, ensure_ascii=False))
