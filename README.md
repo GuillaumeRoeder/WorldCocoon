@@ -36,6 +36,11 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - Sauvegarde **dynamique** (par défaut pour tout nouveau projet, à chaque changement) ou **contrôlée** (Ctrl+S manuel) — radios en barre de statut, mode **mémorisé par projet** dans `project.json`, indicateur « non sauvegardé »
 - **Backups** = freezes dans `backups/` : bouton « Backup » fige le projet ; l'ouvrir (menu Fichier ou bouton ▸ sur la ligne du projet à l'accueil) le **charge en mémoire** par-dessus le projet — le disque n'est modifié que si tu sauvegardes (double popup à la 1re) — le backup n'est jamais modifié ; écraser/supprimer uniquement via « Gérer les backups… » (clic droit)
 
+### v1.5 — distribution et correcteur orthographique (prévu)
+
+- Packaging PyInstaller (`.exe` Windows + AppImage Linux) + CI GitHub Actions → page Releases (tout `cocoon/resources/` embarqué, dont les dictionnaires)
+- Correcteur orthographique **100 % local** : moteur Hunspell via **spylls** (pur Python, MPL 2.0), dictionnaires embarqués dans `cocoon/resources/dicts/` — `fr_FR` **Dicollecte** (MPL 2.0) par défaut, `en_US`/`en_GB` optionnels ; fautes soulignées en rouge dans l'éditeur, suggestions au clic droit, « ajouter au dictionnaire » (perso, par projet), langue choisie par projet (`spell_lang` dans `project.json`)
+
 ### v1 — confort d'écriture et mise en forme
 
 - **Mode sans distraction** plein écran (F11 ou menu Affichage, Échap pour sortir) : arbre, panneau latéral, barres et menus masqués, seul l'éditeur reste visible
