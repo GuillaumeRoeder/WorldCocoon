@@ -91,7 +91,7 @@ Télécharger le dernier exécutable depuis la page **Releases** (builds automat
 
 ## Organisation du dépôt
 
-- `docs/SPECIFICATION.md` : cahier des charges complet ; `docs/TESTING.md` : checklist de test manuel ; `docs/HANDOVER.md` : passation à une nouvelle session
+- `docs/TUTO.md` : **tutoriel d'utilisation** ; `docs/SPECIFICATION.md` : cahier des charges complet ; `docs/TESTING.md` : checklist de test manuel ; `docs/HANDOVER.md` : passation à une nouvelle session
 - Code dans `cocoon/`, séparé en **backend** `cocoon/core/` (stockage, projet, manuscrit, stats, sons, exports, backups — aucune widget Qt) et **interface** `cocoon/ui/` (fenêtres, arbre, éditeur, dialogues, thèmes) ; empaqueté via PyInstaller
 - Ressources statiques dans `cocoon/resources/` : `logos/` (logo), `icons/` (icônes), `images/` (illustrations), `styles/` (feuilles QSS par thème) — voir `cocoon/resources/README.md` ; au packaging PyInstaller, embarquer tout le dossier avec `--add-data`
 
