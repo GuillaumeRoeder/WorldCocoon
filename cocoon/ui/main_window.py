@@ -33,7 +33,7 @@ from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript, iter_nodes
 from ..core.stats import html_to_text
-from ..core.project import DEFAULT_TAB_STOP_CM, WARMTH_COLORS, WARMTH_TARGETS, Project
+from ..core.project import DEFAULT_TAB_STOP_CM, EDITOR_WARMTH_MAX, WARMTH_COLORS, WARMTH_TARGETS, Project
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
 from ..core.spell import SpellChecker, split_words
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         warmth_layout.setContentsMargins(6, 0, 6, 0)
         self.warmth_label = QLabel()
         self.warmth_slider = QSlider(Qt.Orientation.Horizontal)
-        self.warmth_slider.setRange(0, 100)
+        self.warmth_slider.setRange(0, EDITOR_WARMTH_MAX)
         self.warmth_slider.setMaximumWidth(220)
         self.warmth_slider.valueChanged.connect(self._on_warmth_changed)
         self.warmth_color_combo = QComboBox()

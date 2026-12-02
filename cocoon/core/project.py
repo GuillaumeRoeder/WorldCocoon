@@ -13,6 +13,9 @@ DEFAULT_TAB_STOP_CM = 1.25
 WARMTH_COLORS = ["orange", "green"]
 """Couleurs de chauffe de page disponibles (menu déroulant à côté du slider)."""
 
+EDITOR_WARMTH_MAX = 40
+"""Plafond du slider de chaleur (0–40, soit un ratio max de 0,4) : au-delà, la page est trop teintée pour rester lisible."""
+
 WARMTH_TARGETS = {"orange": (255, 214, 150), "green": (170, 225, 170)}
 """Couleur cible (R,G,B) atteinte à 100 % de chaleur, par couleur choisie."""
 
@@ -110,16 +113,16 @@ class Project:
         return None
 
     def get_editor_warmth(self) -> int:
-        """Retourne la chaleur de page persistée (0–100), 0 par défaut."""
+        """Retourne la chaleur de page persistée (bornée à 0–EDITOR_WARMTH_MAX = 0–40), 0 par défaut."""
         try:
-            return max(0, min(100, int(self.data.get("editor_warmth", 0))))
+            return max(0, min(EDITOR_WARMTH_MAX, int(self.data.get("editor_warmth", 0))))
         except (TypeError, ValueError):
             return 0
 
     def set_editor_warmth(self, value: int) -> None:
-        """Persiste la chaleur de page (bornée à 0–100) dans le projet."""
+        """Persiste la chaleur de page (bornée à 0–EDITOR_WARMTH_MAX) dans le projet."""
         try:
-            value = max(0, min(100, int(value)))
+            value = max(0, min(EDITOR_WARMTH_MAX, int(value)))
         except (TypeError, ValueError):
             return
         self.data["editor_warmth"] = value

@@ -17,6 +17,9 @@
   - Entrée après une ligne de dialogue (« — … ») → nouveau paragraphe **« \t— »** (indentation gardée + tiret cadratin)
   - Slider de chaleur + **menu déroulant Orange/Vert** (`editor_warmth_color`, persistant par projet)
   - Barre de formatage : combos police/taille avec **largeur min** (pas écrasées)
+  - **Thème « Forêt »** (5e thème, vert profond : `forest.qss` + palette dans `themes.py`, libellé i18n `theme_forest`) ; **fix lisibilité des menus** : règles `QMenuBar` + `QMenu::item` explicites dans les 5 QSS (avant, les menus étaient noirs sur fond sombre en Océan)
+  - Slider de chaleur **plafonné à 40** (`EDITOR_WARMTH_MAX`, ratio max 0,4 — au-delà la page est trop teintée), noté au cahier (SPEC §12)
+  - **v1.6 au cahier (SPEC §12, à coder)** : recherche — Ctrl+F dans l'éditeur façon VS Code (barre flottante + compteur x/y + remplacement), recherche/remplacement projet au-dessus de l'arbre des nodes, barre de recherche wiki au-dessus de l'arbre wiki
 - **Prérequis compte GitHub** : Settings → Actions → General → « Allow all actions » (le token agent a 403) pour que la CI tourne ; puis tag `v1.5.0` pour publier la release.
 - Métriques de complexité tranchées (SPEC §15) : longueur moyenne des phrases, TTR, Flesch adapté au français, proportion de dialogues.
 
@@ -44,5 +47,5 @@
 - En sandbox, le proxy bloque aussi certaines commandes shell contenant des mots-clés ; préférer l'outil d'édition de fichiers.
 
 ## Roadmap
-- **Prochaine étape immédiate** : valider la PR #9 en local (`vibe/integration-v15-b94b65`), l'activer en « ready for review », la merger dans `main` (squash conseillé), activer « Allow all actions », puis tag `v1.5.0` → release automatique (binaires Windows/Linux).
+- **Prochaine étape immédiate** : valider la PR #9 en local (`vibe/integration-v15-b94b65`), la passer en « ready for review », la merger dans `main` (squash conseillé), activer « Allow all actions » (Settings → Actions), puis tag `v1.5.0` → release automatique (binaires Windows/Linux). Ensuite : démarrer la **v1.6 = recherche** (cahier SPEC §12).
 - **v2** : cloud/synchro, collaboration, corkboard, recherche plein texte avancée. **Bonus v2** : import d'un vault Obsidian (`.md` → nodes HTML via `setMarkdown`, arborescence conservée, texte uniquement).

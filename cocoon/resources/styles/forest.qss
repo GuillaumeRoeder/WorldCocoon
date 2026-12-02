@@ -1,0 +1,66 @@
+QToolTip {
+    background-color: #1e2b1e;
+    color: #dcecd8;
+    border: 1px solid #3a5a3a;
+}
+QMenu {
+    background-color: #1e2b1e;
+    color: #dcecd8;
+    border: 1px solid #3a5a3a;
+}
+QMenu::item:selected {
+    background-color: #7cb342;
+    color: #10200f;
+}
+QToolBar {
+    background-color: #1e2b1e;
+    border: none;
+    spacing: 4px;
+}
+QToolBar QToolButton, QToolBar QComboBox {
+    color: #dcecd8;
+}
+QScrollBar {
+    background: #1e2b1e;
+}
+QComboBox {
+    background-color: #243524;
+    color: #dcecd8;
+    border: 1px solid #3a5a3a;
+}
+QComboBox QAbstractItemView {
+    background-color: #1e2b1e;
+    color: #dcecd8;
+    selection-background-color: #7cb342;
+}
+
+HomePage QLabel#home_title { font-size: 20pt; font-weight: 600; }
+HomePage QLabel#recent_label { font-size: 10pt; color: #7a8f76; padding-top: 12px; }
+HomePage QPushButton#home_action { text-align: left; padding: 10px 14px; border: 1px solid #3a5a3a; border-radius: 4px; font-size: 12pt; }
+HomePage QPushButton#home_action:hover { background-color: #2f4430; }
+HomePage QListWidget#recent_list { border: none; background: transparent; }
+HomePage QListWidget#recent_list::item { padding: 4px; border-radius: 6px; }
+HomePage QListWidget#recent_list::item:selected { background-color: #7cb342; }
+HomePage QListWidget#recent_list::item:hover { background-color: #2f4430; }
+HomePage QLabel#recent_name { font-size: 12pt; font-weight: 600; }
+HomePage QLabel#recent_path_label { font-size: 9pt; color: #7a8f76; }
+
+HomePage QToolButton { color: #dcecd8; background: transparent; border: none; font-size: 12pt; padding: 2px 6px; }
+HomePage QToolButton:hover { background-color: #2f4430; border-radius: 4px; }
+HomePage QToolButton:disabled { color: #7a8f76; }
+
+#doc_header {
+    font-weight: 600;
+    font-size: 13pt;
+    padding: 2px 8px;
+}
+#notes_header {
+    font-weight: 600;
+    padding: 2px 4px;
+}
+
+HomePage #home_panel { background-color: rgba(30,43,30,230); border-radius: 10px; }
+
+QMenuBar { background-color: #1e2b1e; color: #dcecd8; }
+QMenuBar::item:selected { background-color: #2f4430; color: #ffffff; }
+QMenu::item { color: #dcecd8; }

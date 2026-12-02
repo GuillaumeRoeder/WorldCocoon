@@ -52,3 +52,8 @@ HomePage QToolButton:disabled { color: #a4936f; }
 }
 
 HomePage #home_panel { background-color: rgba(239,230,208,225); border-radius: 10px; }
+
+QMenuBar { background-color: #efe6d0; color: #3b2f1e; }
+QMenuBar::item:selected { background-color: #e6d9b8; color: #3b2f1e; }
+QMenu::item { color: #3b2f1e; }
+QMenu::item:disabled { color: #e6d9b8; }

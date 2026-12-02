@@ -589,9 +589,11 @@ def run() -> None:
         win._update_status()
         assert tr("project_total") in win.status.text()
 
+        assert win.warmth_slider.maximum() == 40
         win.warmth_slider.setValue(65)
-        assert win.project.get_editor_warmth() == 65
-        assert Project.open(root).get_editor_warmth() == 65
+        assert win.warmth_slider.value() == 40
+        assert win.project.get_editor_warmth() == 40
+        assert Project.open(root).get_editor_warmth() == 40
         orange_style = win.editor.styleSheet()
         assert "background-color" in orange_style
         assert win.warmth_color_combo.count() == 2
@@ -605,7 +607,7 @@ def run() -> None:
         win2w = MainWindow()
         win2w.show()
         assert win2w.open_project(root) is True
-        assert win2w.warmth_slider.value() == 65
+        assert win2w.warmth_slider.value() == 40
         assert win2w.warmth_color_combo.currentData() == "green"
         win2w.close_project()
         win.warmth_color_combo.setCurrentIndex(0)
@@ -651,6 +653,18 @@ def run() -> None:
         assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#2b2d30")
         set_theme("sepia")
         assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#efe6d0")
+        from cocoon.ui.icons import RESOURCES_DIR
+        from cocoon.ui.themes import THEMES, apply_theme, stylesheet_for
+        assert "forest" in THEMES and len(THEMES) == 5
+        assert (RESOURCES_DIR / "styles" / "forest.qss").exists()
+        assert apply_theme("forest") == "forest"
+        assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#1e2b1e")
+        assert "#7cb342" in stylesheet_for("forest")
+        ocean_qss = (RESOURCES_DIR / "styles" / "ocean.qss").read_text(encoding="utf-8")
+        assert "QMenuBar { background-color: #16324f; color: #dce9f5; }" in ocean_qss
+        assert "QMenu::item { color: #dce9f5; }" in ocean_qss
+        assert len(win._theme_actions) == 5 and "forest" in win._theme_actions
+        assert tr("theme_forest") == "Forêt"
         set_theme("light")
         assert current_theme() == "light"
 
