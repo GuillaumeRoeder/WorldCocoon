@@ -20,10 +20,10 @@ from ..core.recents import load_recents
 from .castle_widget import CastleWidget
 from .icons import LANDSCAPE_PATH
 
-HOME_BG_OPACITY = 0.10
-"""Opacité du paysage de fond (assez faible pour ne pas agresser les yeux)."""
+HOME_BG_OPACITY = 0.18
+"""Opacité du paysage de fond (lisible mais discret, le voile du thème adoucit)."""
 
-HOME_BG_TINT_ALPHA = 90
+HOME_BG_TINT_ALPHA = 70
 """Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
 
 
