@@ -737,12 +737,14 @@ def run() -> None:
         assert not winE.statusBar().isVisible()
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
-        from cocoon.ui.home_page import HOME_BG_OPACITY, HomePage
-        from cocoon.ui.icons import HOME_BG_PATH
+        from PySide6.QtWidgets import QWidget as _QWidget
 
-        assert HOME_BG_PATH.exists() and HOME_BG_PATH.suffix == ".jpg"
-        assert HOME_BG_OPACITY == 0.85
-        assert "_background_pixmap" in vars(HomePage)
+        from cocoon.ui.home_page import HomePage
+        from cocoon.ui.icons import HOME_DECOR_PATH
+
+        assert HOME_DECOR_PATH.exists() and HOME_DECOR_PATH.suffix == ".png"
+        assert "_background_pixmap" not in vars(HomePage)
+        assert HomePage.paintEvent is _QWidget.paintEvent
         winH = MainWindow()
         winH.show()
         assert winH.home.panel.objectName() == "home_panel"
@@ -765,6 +767,14 @@ def run() -> None:
         assert lst.selectedItems() == [] and lst.currentRow() == -1
         QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
         assert lst.currentRow() == 0 and len(lst.selectedItems()) == 1
+        decor = winH.home.decor_label
+        assert decor.objectName() == "home_decor"
+        assert not decor.pixmap().isNull() and decor.pixmap().hasAlpha()
+        assert decor.isVisible()
+        lst.setCurrentRow(0)
+        assert len(lst.selectedItems()) == 1
+        QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(70, winH.home.height() - 70))
+        assert lst.selectedItems() == [] and lst.currentRow() == -1
         from cocoon.ui.icons import RESOURCES_DIR as _RES
         from cocoon.ui.themes import current_theme as _ct
         qss = (_RES / "styles" / f"{_ct()}.qss").read_text(encoding="utf-8")
