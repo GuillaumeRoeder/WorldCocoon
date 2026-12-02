@@ -44,7 +44,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 
 - [ ] Menu **Affichage → Mode sans distraction** (ou F11) : plein écran, arbre/panneau/menus/barres masqués, seul l'éditeur reste ; Échap ou F11 restaure tout (tailles du splitter conservées)
 - [ ] Menu **Affichage → Sons de machine à écrire** : décoché par défaut ; coché → un clic se joue à chaque frappe (touche/espace/retour), silence sinon ; le réglage persiste au redémarrage
-- [ ] Menu **Affichage → Statistiques…** : onglets « Document courant » et « Projet entier » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
+- [ ] Menu **Affichage → Statistiques…** : **radios** « Document courant » / « Projet entier » / « Par sticker » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
+- [ ] Stats **« Par sticker »** : un onglet par métrique ; **camembert** pour mots/caractères/phrases (parts = stickers, légende colorée avec valeur), **barres horizontales** pour les indices ; un node compte dans chaque sticker qu'il porte ; aucun sticker posé → message « Aucun node n'a de sticker »
 - [ ] Barre de statut : compteur du document courant **+ total du projet** (mots)
 - [ ] Barre de formatage au-dessus de l'éditeur : sélectionner du texte → B/I/U appliquent gras/italique/souligné, la combo applique la taille, le bouton « A » ouvre le sélecteur de couleur et applique la couleur de texte (persistée dans le HTML du document)
 - [ ] Onglet **Wiki** : flèche **◂/▸** en haut à gauche → clic masque l'arborescence (elle se rétracte sur le côté, la page wiki prend toute la largeur) et la flèche devient ▸ ; reclic → arbre réaffiché avec ses tailles d'avant
