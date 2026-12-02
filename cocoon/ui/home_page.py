@@ -1,4 +1,4 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = couleur de fenêtre du thème (sans image), illustration `resources/images/home_decor.png` (livre magique, PNG transparent) en bas à gauche, contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = couleur de fenêtre du thème (sans image), illustration `resources/images/home_decor.png` (livre magique, PNG transparent) ancrée en bas à gauche hors layout (elle ne décale pas le panneau central), contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QContextMenuEvent, QPixmap
@@ -76,25 +76,39 @@ class HomePage(QWidget):
         panel_layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(self.panel, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
-        self.decor_label = QLabel()
+        self.decor_label = QLabel(self)
         self.decor_label.setObjectName("home_decor")
         self.decor_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         decor_pix = self._decor_pixmap()
         if decor_pix is not None:
             self.decor_label.setPixmap(decor_pix)
+            self.decor_label.resize(decor_pix.size())
+            self._place_decor()
         else:
             self.decor_label.hide()
-        layout.addWidget(self.decor_label, alignment=Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
         self.retranslate()
 
+    def _place_decor(self) -> None:
+        """Ancre l'illustration en bas à gauche de la page, hors layout : elle ne prend aucune place et ne décale pas le panneau central."""
+        pix = self.decor_label.pixmap()
+        if pix is None or pix.isNull():
+            return
+        margin = 24
+        self.decor_label.setGeometry(margin, self.height() - pix.height() - margin, pix.width(), pix.height())
+
+    def resizeEvent(self, event) -> None:
+        """Repositionne l'illustration en bas à gauche quand la page est redimensionnée."""
+        super().resizeEvent(event)
+        self._place_decor()
+
     def _decor_pixmap(self) -> QPixmap | None:
-        """Retourne l'illustration (livre magique, PNG à fond transparent) redimensionnée à une hauteur fixe ; None si le fichier est absent."""
+        """Retourne l'illustration (livre magique, PNG à fond transparent) redimensionnée à une hauteur fixe (320 px) ; None si le fichier est absent."""
         if not HOME_DECOR_PATH.exists():
             return None
         base = QPixmap(str(HOME_DECOR_PATH))
         if base.isNull():
             return None
-        return base.scaledToHeight(200, Qt.TransformationMode.SmoothTransformation)
+        return base.scaledToHeight(320, Qt.TransformationMode.SmoothTransformation)
 
     def mousePressEvent(self, event) -> None:
         """Clic hors de la liste des récents (fond de la page, « à côté ») : désélectionne le projet courant."""

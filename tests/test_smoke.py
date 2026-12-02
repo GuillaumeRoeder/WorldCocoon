@@ -771,6 +771,9 @@ def run() -> None:
         assert decor.objectName() == "home_decor"
         assert not decor.pixmap().isNull() and decor.pixmap().hasAlpha()
         assert decor.isVisible()
+        assert decor.pixmap().height() == 320
+        assert winH.home.layout().indexOf(decor) == -1
+        assert decor.x() <= 48 and decor.y() + decor.height() <= winH.home.height() + 1
         lst.setCurrentRow(0)
         assert len(lst.selectedItems()) == 1
         QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(70, winH.home.height() - 70))
