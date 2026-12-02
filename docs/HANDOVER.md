@@ -48,6 +48,8 @@
 
 - **Fiches personnages** : panneau `CharacterPanel` (`ui/character_panel.py`) sous l'arbre de gauche (conteneur `left_container` dans le splitter, masqué en mode focus) — liste `characters` de `project.json` (id/name/age/description), ajout via `ui/character_dialog.py` (nom/âge/description), ▸ ouvrir la fiche, ✕ supprimer avec confirmation ; `Project.list/add/get/update/remove_character`.
 
+- **Divers** : arbres (nodes + wiki) **dépliés par défaut à l'ouverture** (`expandAll` dans `open_project`) ; listes récentes (accueil) et personnages en `NoSelection` (aucun rendu de sélection) ; **pastille ● `#save_indicator`** à droite de la barre de statut quand `dirty` (disparaît à la sauvegarde) ; **Ctrl+S** = action « Sauvegarder » du menu Fichier ; autocomplétion conserve la casse de la 1re lettre tapée (`_match_first_letter_case`).
+
 ## Roadmap
 - **Prochaine étape immédiate** : valider la PR #9 en local (`vibe/integration-v15-b94b65`), la passer en « ready for review », la merger dans `main` (squash conseillé), activer « Allow all actions » (Settings → Actions), puis tag `v1.5.0` → release automatique (binaires Windows/Linux). Ensuite : démarrer la **v1.6 = recherche** (cahier SPEC §12).
 - **v2** : cloud/synchro, collaboration, corkboard, recherche plein texte avancée. **Bonus v2** : import d'un vault Obsidian (`.md` → nodes HTML via `setMarkdown`, arborescence conservée, texte uniquement).

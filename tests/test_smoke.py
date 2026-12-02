@@ -754,6 +754,9 @@ def run() -> None:
         winH.home.refresh()
         lst = winH.home.recent_list
         assert lst.count() >= 1
+        from PySide6.QtWidgets import QAbstractItemView as _QAIV
+
+        assert lst.selectionMode() == _QAIV.SelectionMode.NoSelection
         lst.setCurrentRow(0)
         assert lst.currentRow() == 0
         from PySide6.QtCore import QPoint as _QPoint
@@ -761,12 +764,12 @@ def run() -> None:
         lst.setFixedHeight(empty_y + 40)
         QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, empty_y))
         assert lst.selectedItems() == [] and lst.currentRow() == -1
-        lst.setCurrentRow(0)
-        assert lst.currentRow() == 0 and len(lst.selectedItems()) == 1
+        QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert lst.selectedItems() == []
         QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
         assert lst.selectedItems() == [] and lst.currentRow() == -1
         QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
-        assert lst.currentRow() == 0 and len(lst.selectedItems()) == 1
+        assert lst.selectedItems() == []
         decor = winH.home.decor_label
         assert decor.objectName() == "home_decor"
         assert not decor.pixmap().isNull() and decor.pixmap().hasAlpha()
@@ -775,7 +778,7 @@ def run() -> None:
         assert winH.home.layout().indexOf(decor) == -1
         assert decor.x() <= 48 and decor.y() + decor.height() <= winH.home.height() + 1
         lst.setCurrentRow(0)
-        assert len(lst.selectedItems()) == 1
+        assert lst.currentRow() == 0 and lst.selectedItems() == []
         QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(70, winH.home.height() - 70))
         assert lst.selectedItems() == [] and lst.currentRow() == -1
         from cocoon.ui.icons import RESOURCES_DIR as _RES
@@ -1110,6 +1113,45 @@ def run() -> None:
         assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert winE.side.tabs.count() == 2
+
+        winS = MainWindow()
+        winS.show()
+        assert winS.open_project(root) is True
+        assert winS.save_indicator.objectName() == "save_indicator"
+        assert winS.save_indicator.isHidden()
+        winS._set_save_mode("manual")
+        winS._on_tree_clicked(winS.tree.topLevelItem(0), 0)
+        QTest.keyClicks(winS.editor, "CTRLS_TEST")
+        assert winS.dirty and winS.save_indicator.isVisible()
+        file_menu_s = next(a.menu() for a in winS.menuBar().actions() if a.text() == tr("menu_file"))
+        save_actions = [a for a in file_menu_s.actions() if a.shortcut().toString() == "Ctrl+S"]
+        assert len(save_actions) == 1
+        save_actions[0].trigger()
+        assert not winS.dirty and winS.save_indicator.isHidden()
+        assert "CTRLS_TEST" in storage.read_document(root, winS.current_doc_id)
+        QTest.keyClicks(winS.editor, "ENCORE")
+        assert winS.dirty and winS.save_indicator.isVisible()
+        winS.save_all()
+        assert not winS.save_indicator.isVisible()
+        winS._set_save_mode("auto")
+        winS.close_project()
+        assert winS.save_indicator.isHidden()
+
+        winX = MainWindow()
+        winX.show()
+        pX = Project.create(tempfile.mkdtemp(), "Arbo", "fr")
+        parent = pX.add_node(title="Partie")
+        pX.add_node(parent["id"], "Chapitre 1")
+        assert winX.open_project(pX.root) is True
+        top0 = winX.tree.topLevelItem(0)
+        assert top0.childCount() >= 1 and top0.isExpanded()
+        wX = pX.add_wikinode(title="Lore")
+        pX.add_wikinode(wX["id"], "Magie")
+        winX.close_project()
+        assert winX.open_project(pX.root) is True
+        assert winX.tree.topLevelItem(0).isExpanded()
+        assert winX.side.wiki_tree.topLevelItem(0).isExpanded()
+        winX.close_project()
 
         from cocoon.ui.character_dialog import CharacterDialog
 

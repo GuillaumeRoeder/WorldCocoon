@@ -180,6 +180,11 @@ class MainWindow(QMainWindow):
         self.btn_backup = QPushButton()
         self.btn_backup.clicked.connect(self._do_backup)
         self.statusBar().addPermanentWidget(self.btn_backup)
+        self.save_indicator = QLabel("●")
+        self.save_indicator.setObjectName("save_indicator")
+        self.save_indicator.setStyleSheet("color: #e8862e; font-size: 12pt;")
+        self.statusBar().addPermanentWidget(self.save_indicator)
+        self.save_indicator.hide()
         self.btn_home = QToolButton()
         self.btn_home.setAutoRaise(True)
         self.btn_home.setIcon(logo_icon(26))
@@ -506,6 +511,8 @@ class MainWindow(QMainWindow):
         self._refresh_glossary()
         self._reload_tree()
         self._reload_wiki()
+        self.tree.expandAll()
+        self.side.wiki_tree.expandAll()
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
@@ -840,6 +847,8 @@ class MainWindow(QMainWindow):
         if self.dirty:
             text += f"  ● {tr('unsaved_changes')}"
         self.status.setText(text)
+        self.save_indicator.setVisible(self.dirty)
+        self.save_indicator.setToolTip(tr("unsaved_indicator"))
 
     def _on_warmth_changed(self, value: int) -> None:
         """Slider de chaleur : applique la couleur de page et persiste la valeur dans le projet."""

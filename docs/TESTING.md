@@ -44,6 +44,9 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Accueil : **clic dans le vide** de la liste des récents → le projet sélectionné est **désélectionné** ; **survol** d'une ligne de projet → fond surligné comme les boutons « Nouveau projet… » (règle `::item:hover` du thème)
 - [ ] Dans « Gérer les stickers… », clic droit sur un sticker → « Supprimer ce sticker » → il disparaît de la liste ET de tous les nodes qui l'avaient
 - [ ] Glisser-déposer un node pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
+- [ ] **À l'ouverture d'un projet, les arborescences (nodes et wiki) sont dépliées par défaut** (`expandAll` dans `open_project`)
+- [ ] **Liste des récents à l'accueil : aucun changement visuel au clic** (sélection désactivée, `NoSelection`, comme la liste des personnages) ; le double-clic rouvre toujours le projet
+- [ ] **Ctrl+S** (menu Fichier → « Sauvegarder ») écrit bien sur disque en mode contrôlé ; **pastille ● orange à droite de la barre de statut** quand le projet a des modifications non sauvegardées — elle disparaît dès la sauvegarde
 - [ ] Changer de document → le contenu précédent est bien sauvegardé (fichier `documents/<id>.html` modifié sur disque)
 - [ ] Menu **Exporter** : PDF, ODT et DOCX → les trois fichiers se génèrent et s'ouvrent (Lecteur PDF, LibreOffice, Word)
 - [ ] Menu **Langue** : passer en English → toute l'interface passe en anglais (redémarrer si besoin)

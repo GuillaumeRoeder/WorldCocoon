@@ -3,6 +3,7 @@
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QContextMenuEvent, QPixmap
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -69,6 +70,7 @@ class HomePage(QWidget):
         panel_layout.addWidget(self.recent_label, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.recent_list = QListWidget()
         self.recent_list.setObjectName("recent_list")
+        self.recent_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.recent_list.setMaximumWidth(720)
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
         self._list_viewport = self.recent_list.viewport()
