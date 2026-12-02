@@ -51,6 +51,7 @@ class FormatBar(QToolBar):
         self.font_box = QFontComboBox()
         self.font_box.setEditable(True)
         self.font_box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.font_box.setMinimumWidth(150)
         self.font_box.setMaximumWidth(180)
         font_completer = QCompleter(sorted(QFontDatabase().families()), self.font_box)
         font_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
@@ -62,7 +63,9 @@ class FormatBar(QToolBar):
         self.size_box = QComboBox()
         self.size_box.addItems(FONT_SIZES)
         self.size_box.setEditable(True)
+        self.size_box.setMinimumWidth(64)
         self.size_box.setMaximumWidth(70)
+        self.size_box.lineEdit().setMinimumWidth(44)
         self.size_box.currentTextChanged.connect(self._apply_size)
         self.addWidget(self.size_box)
 

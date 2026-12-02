@@ -1,6 +1,7 @@
-"""Gestionnaire de stickers : ajout d'une couleur (sélecteur + nom), suppression en cascade depuis tous les nodes."""
+"""Gestionnaire de stickers : ajout (sélecteur + nom), édition (couleur + nom, répercutée sur les nodes via l'id) et suppression en cascade."""
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QColorDialog,
     QDialog,
@@ -64,16 +65,34 @@ class StickerDialog(QDialog):
         self.refresh()
         self.changed.emit()
 
+    def _edit_sticker(self, sticker_id: str) -> None:
+        """Modifie un sticker : nouvelle couleur au sélecteur puis nouveau nom (défaut = code couleur) ; les nodes assignés suivent car ils stockent l'id du sticker."""
+        sticker = next((s for s in self.project.list_stickers() if s["id"] == sticker_id), None)
+        if sticker is None:
+            return
+        color = QColorDialog.getColor(QColor(sticker.get("color", "#ffffff")), parent=self)
+        if not color.isValid():
+            return
+        label, ok = QInputDialog.getText(self, tr("edit_sticker"), tr("sticker_label"), text=sticker.get("label", ""))
+        if not ok:
+            return
+        self.project.update_sticker(sticker_id, color.name(), label.strip() or color.name())
+        self.refresh()
+        self.changed.emit()
+
     def _on_context_menu(self, pos) -> None:
-        """Menu contextuel d'un sticker : suppression (retiré de tous les nodes)."""
+        """Menu contextuel d'un sticker : « Modifier… » (couleur + nom) ou suppression (retiré de tous les nodes)."""
         item = self.list.itemAt(pos)
         if item is None:
             return
         bid = item.data(Qt.ItemDataRole.UserRole)
         menu = QMenu(self)
+        action_edit = menu.addAction(tr("edit_sticker"))
         action_delete = menu.addAction(tr("delete_sticker"))
         chosen = menu.exec(self.list.viewport().mapToGlobal(pos))
-        if chosen == action_delete:
+        if chosen == action_edit:
+            self._edit_sticker(bid)
+        elif chosen == action_delete:
             self.project.remove_sticker(bid)
             self.refresh()
             self.changed.emit()

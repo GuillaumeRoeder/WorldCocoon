@@ -1,7 +1,7 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : contenu centré, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = paysage (resources/images/home_landscape.jpg) en transparence teinté du thème, château vectoriel animé (drapeaux au vent), contenu centré, gros boutons d'action, liste de récents soignée."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QContextMenuEvent
+from PySide6.QtGui import QColor, QContextMenuEvent, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -17,6 +17,14 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
+from .castle_widget import CastleWidget
+from .icons import LANDSCAPE_PATH
+
+HOME_BG_OPACITY = 0.10
+"""Opacité du paysage de fond (assez faible pour ne pas agresser les yeux)."""
+
+HOME_BG_TINT_ALPHA = 90
+"""Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
 
 
 class HomePage(QWidget):
@@ -34,6 +42,10 @@ class HomePage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(48, 48, 48, 48)
         layout.addStretch(1)
+        self.castle = CastleWidget()
+        self.castle.setObjectName("home_castle")
+        self.castle.setMaximumHeight(170)
+        layout.addWidget(self.castle, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.title_label = QLabel()
         self.title_label.setObjectName("home_title")
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -67,7 +79,40 @@ class HomePage(QWidget):
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
         layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
+        self._bg_cache: QPixmap | None = None
         self.retranslate()
+
+    def _background_pixmap(self) -> QPixmap | None:
+        """Retourne le paysage de fond mis à l'échelle du widget (cover, mis en cache) ; None si le fichier est absent."""
+        if not LANDSCAPE_PATH.exists():
+            return None
+        if self._bg_cache is None or self._bg_cache.size() != self.size():
+            base = QPixmap(str(LANDSCAPE_PATH))
+            self._bg_cache = base.scaled(
+                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation
+            )
+        return self._bg_cache
+
+    def paintEvent(self, event) -> None:
+        """Peint le fond : couleur de fenêtre du thème, puis le paysage en transparence (HOME_BG_OPACITY) voilé de la couleur du thème (HOME_BG_TINT_ALPHA) — le tout derrière les widgets enfants."""
+        super().paintEvent(event)
+        pix = self._background_pixmap()
+        painter = QPainter(self)
+        window_color = self.palette().color(QPalette.ColorRole.Window)
+        painter.fillRect(self.rect(), window_color)
+        if pix is not None:
+            painter.setOpacity(HOME_BG_OPACITY)
+            painter.drawPixmap(self.rect(), pix)
+            painter.setOpacity(1.0)
+            tint = QColor(window_color)
+            tint.setAlpha(HOME_BG_TINT_ALPHA)
+            painter.fillRect(self.rect(), tint)
+        painter.end()
+
+    def resizeEvent(self, event) -> None:
+        """Invalide le cache du fond quand la page est redimensionnée."""
+        super().resizeEvent(event)
+        self._bg_cache = None
 
     def retranslate(self) -> None:
         """Met à jour les textes traduits et rafraîchit la liste des récents."""

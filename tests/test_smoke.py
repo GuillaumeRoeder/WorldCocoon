@@ -468,6 +468,15 @@ def run() -> None:
             dlg = StickerDialog(Project.open(root))
             dlg._on_add()
         assert any(s["color"] == "#00ff00" for s in Project.open(root).list_stickers())
+        dlg_edit = StickerDialog(Project.open(root))
+        with patch.object(QColorDialog, "getColor", return_value=QColor("#0000FF")), patch.object(
+            QInputDialog, "getText", return_value=("Urgent v2", True)
+        ):
+            dlg_edit._edit_sticker(st["id"])
+        edited = next(s for s in Project.open(root).list_stickers() if s["id"] == st["id"])
+        assert edited["color"] == "#0000ff" and edited["label"] == "Urgent v2"
+        assert Project.open(root).find(n1["id"])["sticker"] == st["id"]
+        assert dlg_edit.list.count() == 2 and not dlg_edit.list.item(0).icon().isNull()
         Project.open(root).remove_sticker(st["id"])
         reloaded_st = Project.open(root)
         assert reloaded_st.find(n1["id"]).get("sticker") is None
@@ -561,6 +570,8 @@ def run() -> None:
         cursor = win.editor.textCursor()
         cursor.select(QTextCursor.SelectionType.Document)
         win.editor.setTextCursor(cursor)
+        assert win.format_bar.size_box.minimumWidth() >= 50
+        assert win.format_bar.font_box.minimumWidth() >= 100
         win.format_bar._toggle_bold(True)
         assert "font-weight" in win.editor.toHtml()
         with patch.object(QColorDialog, "getColor", return_value=QColor("#ff0000")):
@@ -658,6 +669,19 @@ def run() -> None:
         assert not winE.statusBar().isVisible()
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
+        from cocoon.ui.castle_widget import CastleWidget
+        from cocoon.ui.icons import LANDSCAPE_PATH
+        assert LANDSCAPE_PATH.exists()
+        winH = MainWindow()
+        winH.show()
+        assert isinstance(winH.home.castle, CastleWidget)
+        assert winH.home.castle._timer.isActive()
+        ph0 = winH.home.castle._phase
+        winH.home.castle._tick()
+        assert winH.home.castle._phase > ph0
+        winH.home.grab()
+        winH.close()
+        assert tr("warmth_orange") == "Orange"
         assert winE.open_project(root) is True
         assert winE.statusBar().isVisible()
         assert not winE.editor.isEnabled() and not winE.format_bar.isEnabled()

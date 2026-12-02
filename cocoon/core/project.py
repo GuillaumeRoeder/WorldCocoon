@@ -351,6 +351,15 @@ class Project:
         self.save()
         return sticker
 
+    def update_sticker(self, sticker_id: str, color: str, label: str = "") -> None:
+        """Modifie un sticker existant (couleur + label) en conservant son id : les nodes assignés suivent automatiquement, puisqu'ils ne stockent que l'id."""
+        for sticker in self.list_stickers():
+            if sticker["id"] == sticker_id:
+                sticker["color"] = color
+                sticker["label"] = label
+                self.save()
+                return
+
     def remove_sticker(self, sticker_id: str) -> None:
         """Supprime un sticker et le retire de tous les nodes qui l'avaient."""
         self.data["stickers"] = [s for s in self.data.get("stickers", []) if s["id"] != sticker_id]

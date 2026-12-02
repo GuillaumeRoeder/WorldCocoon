@@ -935,6 +935,8 @@ class MainWindow(QMainWindow):
         user_words = self.project.load_user_words() if self.project is not None else []
         self._spell_checker = SpellChecker(lang, user_words)
         self.spell_highlighter.rehighlight()
+        if spell_core.spell_enabled() and not self._spell_checker.active:
+            self.statusBar().showMessage(tr("spell_unavailable"), 10000)
 
     def _set_spell_enabled(self, enabled: bool) -> None:
         """Active/désactive le correcteur (persisté globalement) et relance le soulignement."""
@@ -1095,6 +1097,7 @@ class MainWindow(QMainWindow):
         """Ouvre le gestionnaire de stickers (ajout/suppression de couleurs)."""
         dialog = StickerDialog(self.project, self)
         dialog.changed.connect(self._reload_tree)
+        dialog.changed.connect(self._update_doc_header)
         dialog.exec()
 
     def _ensure_project(self) -> bool:
