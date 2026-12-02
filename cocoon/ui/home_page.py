@@ -1,8 +1,10 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = couleur de fenêtre du thème (sans image), contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = image haute résolution `resources/images/home_bg.jpg` (légèrement opacifiée, floutée, voilée du thème), contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QContextMenuEvent
+from PySide6.QtGui import QColor, QContextMenuEvent, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
+    QGraphicsBlurEffect,
+    QGraphicsScene,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -17,6 +19,17 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
+from .icons import HOME_BG_PATH
+
+HOME_BG_OPACITY = 0.85
+"""Opacité de l'image de fond (légèrement opacifiée pour garder le texte lisible)."""
+
+HOME_BG_BLUR_RADIUS = 6.0
+"""Rayon du flou appliqué à l'image de fond (rendu « flouté » derrière le panneau central)."""
+
+HOME_BG_TINT_ALPHA = 30
+"""Voile de la couleur de fenêtre du thème posée sur l'image (l'adapte au thème clair/sombre)."""
+
 
 class HomePage(QWidget):
     """Écran d'accueil : création/ouverture de projet (boutons centrés) et liste des récents (gros titres + chemin, backups, suppression)."""
@@ -75,7 +88,51 @@ class HomePage(QWidget):
         panel_layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(self.panel, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
+        self._bg_cache: QPixmap | None = None
         self.retranslate()
+
+    def _background_pixmap(self) -> QPixmap | None:
+        """Retourne l'image de fond mise à l'échelle du widget (cover) puis floutée (QGraphicsBlurEffect), mise en cache ; None si le fichier est absent."""
+        if not HOME_BG_PATH.exists():
+            return None
+        if self._bg_cache is None or self._bg_cache.size() != self.size():
+            base = QPixmap(str(HOME_BG_PATH))
+            scaled = base.scaled(
+                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation
+            )
+            scene = QGraphicsScene()
+            item = scene.addPixmap(scaled)
+            blur = QGraphicsBlurEffect()
+            blur.setBlurRadius(HOME_BG_BLUR_RADIUS)
+            item.setGraphicsEffect(blur)
+            out = QPixmap(scaled.size())
+            out.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(out)
+            scene.render(painter)
+            painter.end()
+            self._bg_cache = out
+        return self._bg_cache
+
+    def paintEvent(self, event) -> None:
+        """Peint le fond : couleur de fenêtre du thème, puis l'image en transparence (HOME_BG_OPACITY) voilée de la couleur du thème (HOME_BG_TINT_ALPHA) — le tout derrière les widgets enfants."""
+        super().paintEvent(event)
+        pix = self._background_pixmap()
+        painter = QPainter(self)
+        window_color = self.palette().color(QPalette.ColorRole.Window)
+        painter.fillRect(self.rect(), window_color)
+        if pix is not None:
+            painter.setOpacity(HOME_BG_OPACITY)
+            painter.drawPixmap(self.rect(), pix)
+            painter.setOpacity(1.0)
+            tint = QColor(window_color)
+            tint.setAlpha(HOME_BG_TINT_ALPHA)
+            painter.fillRect(self.rect(), tint)
+        painter.end()
+
+    def resizeEvent(self, event) -> None:
+        """Invalide le cache du fond quand la page est redimensionnée."""
+        super().resizeEvent(event)
+        self._bg_cache = None
 
     def mousePressEvent(self, event) -> None:
         """Clic hors de la liste des récents (fond de la page, « à côté ») : désélectionne le projet courant."""
