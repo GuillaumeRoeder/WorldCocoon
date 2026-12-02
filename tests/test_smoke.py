@@ -767,6 +767,106 @@ def run() -> None:
         winE._on_wiki_selection_changed()
         assert winE.current_wiki is None and winE.side.wiki_format_bar.isHidden()
 
+        from cocoon.core import transfer as transfer_mod
+
+        with tempfile.TemporaryDirectory() as arc_dir:
+            arc_noext = os.path.join(arc_dir, "projet")
+            arc = transfer_mod.export_project(root, arc_noext)
+            assert str(arc) == arc_noext + ".cocoon"
+            assert zipfile.is_zipfile(arc)
+            with zipfile.ZipFile(arc) as zf:
+                names = zf.namelist()
+                assert "project.json" in names
+                assert any(n.startswith("documents/") for n in names)
+                assert not any(n.startswith("backups/") for n in names)
+
+            entry_b = backup_mod.create_backup(root, "pour_export")
+            arc_b = transfer_mod.export_project(root, os.path.join(arc_dir, "avec_backups.cocoon"), include_backups=True)
+            with zipfile.ZipFile(arc_b) as zf:
+                assert any(n.startswith("backups/") for n in zf.namelist())
+            backup_mod.delete_backup(root, entry_b["id"])
+
+            dest_imp = os.path.join(arc_dir, "dest")
+            assert str(transfer_mod.import_project(arc, dest_imp)) == dest_imp
+            p_imp = Project.open(dest_imp)
+            assert p_imp is not None
+            assert p_imp.data["name"] == Project.open(root).data["name"]
+            assert len(list(iter_nodes(p_imp.data["tree"]))) == len(list(iter_nodes(Project.open(root).data["tree"])))
+            assert storage.read_document(dest_imp, n1["id"]) == storage.read_document(root, n1["id"])
+            assert len(p_imp.data["wiki"]) == len(Project.open(root).data["wiki"])
+
+            evil = os.path.join(arc_dir, "evil.cocoon")
+            with zipfile.ZipFile(evil, "w") as zf:
+                zf.writestr("project.json", '{"format": 1, "name": "x"}')
+                zf.writestr("../evil.txt", "boom")
+                zf.writestr("documents/../../evil2.txt", "boom")
+                zf.writestr("C:/evil3.txt", "boom")
+            dest_evil = os.path.join(arc_dir, "dest_evil")
+            assert transfer_mod.import_project(evil, dest_evil) is None
+            assert not os.path.exists(os.path.join(arc_dir, "evil.txt"))
+            assert not os.path.exists(os.path.join(arc_dir, "dest_evil", "..", "evil2.txt"))
+
+            bad = os.path.join(arc_dir, "bad.cocoon")
+            with zipfile.ZipFile(bad, "w") as zf:
+                zf.writestr("readme.txt", "hello")
+            assert transfer_mod.import_project(bad, os.path.join(arc_dir, "dest_bad")) is None
+            noformat = os.path.join(arc_dir, "noformat.cocoon")
+            with zipfile.ZipFile(noformat, "w") as zf:
+                zf.writestr("project.json", '{"name": "x"}')
+            assert transfer_mod.import_project(noformat, os.path.join(arc_dir, "dest_nf")) is None
+            notzip = os.path.join(arc_dir, "notzip.cocoon")
+            with open(notzip, "w", encoding="utf-8") as fh:
+                fh.write("pas un zip")
+            assert transfer_mod.import_project(notzip, os.path.join(arc_dir, "dest_nz")) is None
+            assert transfer_mod.import_project(os.path.join(arc_dir, "absent.cocoon"), os.path.join(arc_dir, "dest_abs")) is None
+
+            winT = MainWindow()
+            winT.show()
+            assert winT.open_project(root) is True
+            file_menu = next(a.menu() for a in winT.menuBar().actions() if a.text() == tr("menu_file"))
+            file_titles = [a.text() for a in file_menu.actions()]
+            assert tr("export_project") in file_titles and tr("import_project") in file_titles
+            target_ui = os.path.join(arc_dir, "ui.cocoon")
+            with patch.object(QFileDialog, "getSaveFileName", return_value=(target_ui, "")), patch.object(
+                QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes
+            ), patch.object(QMessageBox, "information"):
+                winT.export_project_dialog()
+            assert zipfile.is_zipfile(target_ui)
+            dest_ui = os.path.join(arc_dir, "imported")
+            os.makedirs(dest_ui)
+            winI = MainWindow()
+            winI.show()
+            with patch.object(QFileDialog, "getOpenFileName", return_value=(target_ui, "")), patch.object(
+                QFileDialog, "getExistingDirectory", return_value=dest_ui
+            ):
+                winI.import_project_dialog()
+            assert winI.project is not None
+            assert os.path.realpath(winI.project.root) == os.path.realpath(dest_ui)
+            winI.close_project()
+            full = os.path.join(arc_dir, "full")
+            os.makedirs(full)
+            with open(os.path.join(full, "deja.txt"), "w", encoding="utf-8") as fh:
+                fh.write("x")
+            winI2 = MainWindow()
+            winI2.show()
+            with patch.object(QFileDialog, "getOpenFileName", return_value=(target_ui, "")), patch.object(
+                QFileDialog, "getExistingDirectory", return_value=full
+            ), patch.object(QMessageBox, "warning") as w_full:
+                winI2.import_project_dialog()
+            assert winI2.project is None
+            assert w_full.call_count == 1
+            dest_badui = os.path.join(arc_dir, "dest_badui")
+            os.makedirs(dest_badui)
+            winI3 = MainWindow()
+            winI3.show()
+            with patch.object(QFileDialog, "getOpenFileName", return_value=(notzip, "")), patch.object(
+                QFileDialog, "getExistingDirectory", return_value=dest_badui
+            ), patch.object(QMessageBox, "warning") as w_bad:
+                winI3.import_project_dialog()
+            assert winI3.project is None
+            assert w_bad.call_count == 1
+            winT.close_project()
+
     print("smoke OK")
 
 

@@ -40,7 +40,7 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 
 - Packaging PyInstaller (`.exe` Windows + AppImage Linux) + CI GitHub Actions → page Releases (tout `cocoon/resources/` embarqué, dont les dictionnaires)
 - Correcteur orthographique **100 % local** : moteur Hunspell via **spylls** (pur Python, MPL 2.0), dictionnaires embarqués dans `cocoon/resources/dicts/` — `fr_FR` **Dicollecte** (MPL 2.0) par défaut, `en_US`/`en_GB` optionnels ; fautes soulignées en rouge dans l'éditeur, suggestions au clic droit, « ajouter au dictionnaire » (perso, par projet), langue choisie par projet (`spell_lang` dans `project.json`)
-- **Export/import de projet** : Fichier → « Exporter le projet… » crée une archive `.cocoon` (zip du cocon : project.json, documents/, stats.json, backups en option) ; « Importer un projet… » la restaure sur une autre machine (dossier vide, vérification + anti zip-slip), puis ouvre le projet
+- **Export/import de projet (implémenté)** : Fichier → « Exporter le projet… » crée une archive `.cocoon` (zip du cocon : project.json, documents/, stats.json, backups en option) ; « Importer un projet… » la restaure sur une autre machine (dossier vide, vérification + anti zip-slip), puis ouvre le projet
 - **Autocomplétion** façon VS Code : onglet « Mots » sous Notes/Wiki (liste de mots reconnus du projet, éditable, persistée dans `project.json` → `glossary`) ; dès 2 lettres tapées dans l'éditeur, popup de propositions (glossaire + mots déjà utilisés dans le projet, triés par fréquence) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer
 
 ### v1 — confort d'écriture et mise en forme

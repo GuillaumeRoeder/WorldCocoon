@@ -64,6 +64,14 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Appuyer sur **Entrée** → nouveau paragraphe qui démarre par une **tabulation** (retrait 1,25 cm) ; Projet → Options du projet → décocher « Entrée avec tabulation » → Entrée = paragraphe simple, sans tab ; option persistée (`enter_indent`)
 - [ ] À l'accueil, le bouton **▸** des backups d'une ligne de récent prend la couleur du thème (et gris quand désactivé)
 
+## v1.5 — à vérifier en plus
+
+- [ ] Menu **Fichier → Exporter le projet…** : choisir un fichier `.cocoon` → popup « inclure les backups ? » → l'archive zip est créée (project.json + documents/ + stats.json, backups/ si Oui) et le popup de confirmation affiche le chemin
+- [ ] L'archive `.cocoon` ouverte dans un explorateur montre bien `project.json`, `documents/*.html`, `stats.json` (et `backups/` si inclus)
+- [ ] Menu **Fichier → Importer un projet…** : choisir un `.cocoon` puis un **dossier vide** → le projet est extrait et ouvert (contenu identique, projet ajouté aux récents) ; dossier **non vide** → avertissement, rien n'est extrait ; archive invalide (pas un zip, project.json absent ou sans champ `format`) → avertissement « archive invalide »
+- [ ] **Désélection** : à l'accueil, cliquer sur une ligne de récent la sélectionne ; **cliquer dans la zone vide de la liste la désélectionne** ; le clic sur une ligne fonctionne toujours
+- [ ] **Fond d'accueil illustré** : la page d'accueil affiche l'illustration `cocoon/resources/images/home_bg.png` (forêt de nuit) en fond pleine page, lisible quel que soit le thème (textes clairs sur panneaux translucides)
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

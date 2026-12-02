@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import backup, stats, storage
+from ..core import backup, stats, storage, transfer
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
@@ -177,6 +177,11 @@ class MainWindow(QMainWindow):
         self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
         action_manage = menu_file.addAction(tr("manage_backups"))
         action_manage.triggered.connect(self._manage_backups)
+        menu_file.addSeparator()
+        action_export_project = menu_file.addAction(tr("export_project"))
+        action_export_project.triggered.connect(self.export_project_dialog)
+        action_import_project = menu_file.addAction(tr("import_project"))
+        action_import_project.triggered.connect(self.import_project_dialog)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -1044,6 +1049,45 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("app_title"), str(exc))
             return
         QMessageBox.information(self, tr("app_title"), tr("export_done").format(path))
+
+    def export_project_dialog(self) -> None:
+        """Exporte le projet courant en archive .cocoon (Fichier → Exporter le projet…) avec option d'inclure les backups."""
+        if not self._ensure_project():
+            return
+        self.save_all()
+        default_name = f"{self.project.data.get('name') or 'projet'}.cocoon"
+        path, _selected = QFileDialog.getSaveFileName(self, tr("export_project"), default_name, tr("cocoon_filter"))
+        if not path:
+            return
+        include = QMessageBox.question(
+            self,
+            tr("app_title"),
+            tr("include_backups_q"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        ) == QMessageBox.StandardButton.Yes
+        try:
+            out = transfer.export_project(self.project.root, path, include_backups=include)
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, tr("app_title"), str(exc))
+            return
+        QMessageBox.information(self, tr("app_title"), tr("export_done").format(out))
+
+    def import_project_dialog(self) -> None:
+        """Importe une archive .cocoon dans un dossier vide puis ouvre le projet (Fichier → Importer un projet…)."""
+        archive, _selected = QFileDialog.getOpenFileName(self, tr("import_project"), "", tr("cocoon_filter"))
+        if not archive:
+            return
+        dest = QFileDialog.getExistingDirectory(self, tr("choose_dest_folder"))
+        if not dest:
+            return
+        if any(Path(dest).iterdir()):
+            QMessageBox.warning(self, tr("app_title"), tr("dest_not_empty"))
+            return
+        root = transfer.import_project(archive, dest)
+        if root is None:
+            QMessageBox.warning(self, tr("app_title"), tr("import_invalid"))
+            return
+        self.open_project(str(root))
 
     def _reload_backup_menu(self) -> None:
         """Reconstruit le sous-menu « Ouvrir un backup » ; l'action est grisée s'il n'y a aucun backup (ou aucun projet ouvert)."""
