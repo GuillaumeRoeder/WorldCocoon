@@ -157,6 +157,41 @@ def node_stats(project, doc_id: str, overrides: dict | None = None) -> dict:
     return analyze_html(html)
 
 
+def stats_by_sticker(project, overrides: dict | None = None) -> dict:
+    """Agrège les métriques par sticker : retourne {sticker_id: {"label", "color", "nodes", "stats"}}.
+
+    Le texte de tous les nodes portant un sticker est concaténé puis analysé (les métriques
+    sont donc calculées sur l'ensemble, pas moyennées). Un node compte dans chaque sticker
+    qu'il porte. Les stickers sans aucun node sont ignorés.
+    """
+    overrides = overrides or {}
+    stickers = {s["id"]: s for s in project.data.get("stickers", [])}
+    texts: dict = {sid: [] for sid in stickers}
+    counts: dict = {sid: 0 for sid in stickers}
+    for node in iter_nodes(project.data.get("tree", [])):
+        sid = node.get("sticker")
+        if not sid or sid not in stickers:
+            continue
+        html = overrides.get(node["id"])
+        if html is None:
+            html = project.load_document(node["id"])
+        part = html_to_text(html)
+        if part:
+            texts[sid].append(part)
+            counts[sid] += 1
+    result = {}
+    for sid, sticker in stickers.items():
+        if counts[sid] == 0:
+            continue
+        result[sid] = {
+            "label": sticker.get("label") or sid[:8],
+            "color": sticker.get("color", "#888888"),
+            "nodes": counts[sid],
+            "stats": analyze_text("\n".join(texts[sid])),
+        }
+    return result
+
+
 def stats_file(root: str | Path) -> Path:
     """Retourne le chemin du fichier d'historique `stats.json` à la racine du cocon."""
     return Path(root) / STATS_FILE

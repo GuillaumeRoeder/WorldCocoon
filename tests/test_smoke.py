@@ -601,6 +601,41 @@ def run() -> None:
         assert tr("stat_words") in dlg_stats.project_labels["words"].text()
         assert tr("stat_readability") in dlg_stats.node_labels["readability"].text()
         assert dlg_stats.history_table.rowCount() == len(stats_core.load_history(root))
+        assert dlg_stats.radio_group.button(0) is dlg_stats.radio_node
+        assert dlg_stats.radio_group.button(1) is dlg_stats.radio_project
+        assert dlg_stats.radio_group.button(2) is dlg_stats.radio_stickers
+        assert dlg_stats.stack.currentIndex() == 0
+        assert dlg_stats.sticker_tabs.count() == len(dlg_stats.sticker_charts) == 7
+        from cocoon.ui.stats_charts import BarChartWidget, PieChartWidget
+        assert isinstance(dlg_stats.sticker_charts["words"], PieChartWidget)
+        assert isinstance(dlg_stats.sticker_charts["chars"], PieChartWidget)
+        assert isinstance(dlg_stats.sticker_charts["ttr"], BarChartWidget)
+        assert isinstance(dlg_stats.sticker_charts["readability"], BarChartWidget)
+        assert not dlg_stats.sticker_empty.isHidden() or dlg_stats.sticker_charts["words"]._items
+
+        stA = win.project.add_sticker("#FF0000", "Urgent")
+        stB = win.project.add_sticker("#00AA00", "À relire")
+        win.project.set_node_sticker(n1["id"], stA["id"])
+        win.project.set_node_sticker(n2["id"], stB["id"])
+        overrides_st = {n["id"]: f"<p>Texte du node {n['title']} avec quelques mots en plus ici.</p>" for n in (n1, n2)}
+        by_st = stats_core.stats_by_sticker(win.project, overrides_st)
+        assert set(by_st) == {stA["id"], stB["id"]}
+        assert by_st[stA["id"]]["label"] == "Urgent"
+        assert by_st[stA["id"]]["color"] == "#FF0000"
+        assert by_st[stA["id"]]["stats"]["words"] > 0
+        dlg_st = StatsDialog(win.project, win.current_doc_id, overrides_st)
+        dlg_st.radio_stickers.click()
+        assert dlg_st.stack.currentIndex() == 2
+        assert dlg_st.sticker_empty.isHidden()
+        words_items = dlg_st.sticker_charts["words"]._items
+        assert len(words_items) == 2
+        assert {it[0] for it in words_items} == {"Urgent", "À relire"}
+        ttr_items = dlg_st.sticker_charts["ttr"]._items
+        assert len(ttr_items) == 2 and all("%" in it[3] for it in ttr_items)
+        dlg_st.radio_project.click()
+        assert dlg_st.stack.currentIndex() == 1
+        win.project.remove_sticker(stA["id"])
+        win.project.remove_sticker(stB["id"])
 
         from PySide6.QtGui import QTextBlockFormat
 
