@@ -39,3 +39,13 @@ HomePage QLabel#recent_path_label { font-size: 9pt; color: #9a9a9a; }
 HomePage QToolButton { color: #1a1a1a; background: transparent; border: none; font-size: 12pt; padding: 2px 6px; }
 HomePage QToolButton:hover { background-color: #e8e8e8; border-radius: 4px; }
 HomePage QToolButton:disabled { color: #9a9a9a; }
+
+#doc_header {
+    font-weight: 600;
+    font-size: 13pt;
+    padding: 2px 8px;
+}
+#notes_header {
+    font-weight: 600;
+    padding: 2px 4px;
+}

@@ -650,6 +650,8 @@ def run() -> None:
         assert winE.statusBar().isVisible()
         assert not winE.editor.isEnabled() and not winE.format_bar.isEnabled()
         assert winE.format_bar.isHidden() and winE.warmth_bar.isHidden()
+        assert winE.doc_header.isHidden() and winE.side.notes_container.isHidden()
+        assert winE.doc_header.text() == "" and winE.side.notes_header.text() == tr("tab_notes")
         assert not winE.warmth_slider.isEnabled() and not winE.side.notes_edit.isEnabled()
         assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
         assert winE.side.wiki_format_bar.isHidden()
@@ -657,6 +659,17 @@ def run() -> None:
         winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
         assert winE.editor.isEnabled() and winE.format_bar.isEnabled() and not winE.format_bar.isHidden()
         assert not winE.warmth_bar.isHidden() and winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
+        clicked_item = winE.tree.topLevelItem(0)
+        assert not winE.doc_header.isHidden() and not winE.side.notes_container.isHidden()
+        assert clicked_item.text(0) in winE.doc_header.text()
+        assert winE.side.notes_header.text() == f"{tr('tab_notes')} · {clicked_item.text(0)}"
+        stN = winE.project.add_sticker("#123456", "TestCouleur")
+        winE.project.set_node_sticker(winE.current_doc_id, stN["id"])
+        winE._update_doc_header()
+        assert "#123456" in winE.side.notes_header.styleSheet()
+        winE.project.remove_sticker(stN["id"])
+        winE._update_doc_header()
+        assert winE.side.notes_header.styleSheet() == ""
         assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
         winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
         assert winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isEnabled()
@@ -962,7 +975,9 @@ def run() -> None:
 
         view_menu3 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
         assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
-        assert tr("tab_glossary") in [winE.side.tabText(i) for i in range(winE.side.count())]
+        assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
+        assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
+        assert winE.side.tabs.count() == 2
 
     print("smoke OK")
 
