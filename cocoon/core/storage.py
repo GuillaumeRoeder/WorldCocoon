@@ -13,6 +13,15 @@ def project_file(root: str | Path) -> Path:
     return Path(root) / PROJECT_FILE
 
 
+INVALID_FOLDER_CHARS = '<>:"/\\|?*'
+
+
+def sanitize_folder_name(name: str) -> str:
+    """Nettoie un nom de projet pour en faire un nom de dossier sûr : séparateurs et caractères interdits Windows remplacés par « _ », points de début/fin retirés ; repli « Cocoon » si vide."""
+    cleaned = "".join("_" if c in INVALID_FOLDER_CHARS else c for c in name).strip().strip(".").strip()
+    return cleaned or "Cocoon"
+
+
 def documents_dir(root: str | Path) -> Path:
     """Retourne le chemin du dossier `documents/` du cocon."""
     return Path(root) / DOCUMENTS_DIR

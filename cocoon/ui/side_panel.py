@@ -83,7 +83,7 @@ class SidePanel(QTabWidget):
         self.words_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.words_list.customContextMenuRequested.connect(self._on_words_context_menu)
         words_layout.addWidget(self.words_list)
-        self.addTab(words_widget, tr("tab_words"))
+        self.addTab(words_widget, tr("tab_glossary"))
 
     def toggle_wiki_tree(self) -> None:
         """Bascule l'affichage de l'arbre wiki : replié sur le côté, la page wiki ouverte prend toute la largeur."""

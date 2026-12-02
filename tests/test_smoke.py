@@ -142,17 +142,43 @@ def run() -> None:
         with tempfile.TemporaryDirectory() as rootN:
             winN = MainWindow()
             winN.show()
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=""):
+                winN.new_project()
+            assert winN.project is None
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("", True)
+            ):
+                winN.new_project()
+            assert winN.project is None
             with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
                 QInputDialog, "getText", return_value=("ProjetDef", True)
             ):
                 winN.new_project()
             assert winN.project is not None
+            proj_folder = os.path.join(rootN, "ProjetDef")
+            assert os.path.normpath(str(winN.project.root)) == os.path.normpath(proj_folder)
+            assert storage.project_file(proj_folder).exists()
             new_tree = winN.project.data["tree"]
             assert len(new_tree) == 1
             assert new_tree[0]["title"] == tr("default_node")
             assert winN.tree.topLevelItemCount() == 1
             assert winN.tree.topLevelItem(0).data(0, ROLE_ID) == new_tree[0]["id"]
-            assert storage.read_document(rootN, new_tree[0]["id"]) == ""
+            assert storage.read_document(proj_folder, new_tree[0]["id"]) == ""
+            winN.close_project()
+            assert winN.project is None
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("ProjetDef", True)
+            ), patch.object(QMessageBox, "warning") as warn_exists:
+                winN.new_project()
+            assert winN.project is None
+            assert warn_exists.called
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("Mon/Projet:*Test", True)
+            ):
+                winN.new_project()
+            assert winN.project is not None
+            assert os.path.normpath(str(winN.project.root)) == os.path.normpath(os.path.join(rootN, "Mon_Projet__Test"))
+            assert winN.project.data["name"] == "Mon/Projet:*Test"
             winN.close_project()
             assert winN.project is None
 
@@ -901,7 +927,7 @@ def run() -> None:
 
         view_menu3 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
         assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
-        assert tr("tab_words") in [winE.side.tabText(i) for i in range(winE.side.count())]
+        assert tr("tab_glossary") in [winE.side.tabText(i) for i in range(winE.side.count())]
 
     print("smoke OK")
 

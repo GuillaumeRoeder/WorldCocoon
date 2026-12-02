@@ -63,6 +63,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Barre de formatage : le sélecteur de police (à côté de la taille) liste les polices système, reflète la police courante et est **recherchable en tapant** (champ éditable + compléteur par sous-chaîne, ex. « garam » → Garamond) ; changer la police avec du texte sélectionné → appliqué (`font-family` dans le HTML)
 - [ ] Appuyer sur **Entrée** → nouveau paragraphe qui démarre par une **tabulation** (retrait 1,25 cm) ; Projet → Options du projet → décocher « Entrée avec tabulation » → Entrée = paragraphe simple, sans tab ; option persistée (`enter_indent`)
 - [ ] À l'accueil, le bouton **▸** des backups d'une ligne de récent prend la couleur du thème (et gris quand désactivé)
+- [ ] **« Nouveau projet… »** : choisir un **dossier racine** → saisir le **nom** → le cocon est créé dans `<racine>/<nom nettoyé>` (ex. « Mon/Projet:*Test » → dossier « Mon_Projet__Test », `project.json` avec le nom d'origine) ; racine annulée ou nom vide → rien n'est créé ; sous-dossier déjà existant/non vide → avertissement, aucun écrasement
+- [ ] Le troisième onglet du panneau droit s'appelle **« Glossaire »**
 
 - [ ] Menu **Fichier → Exporter le projet…** → archive `.cocoon` créée (zip : project.json + documents/ + stats.json ; question « inclure les backups ? ») ; rouvrir l'archive (zip) montre bien ces fichiers
 - [ ] Menu **Fichier → Importer un projet…** → choisir le `.cocoon` + un dossier vide → le projet s'ouvre, rejoint les récents, contenu identique (nodes, wiki, notes) ; archive invalide ou dossier déjà projet → avertissement
@@ -71,7 +73,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
 - [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
 
-- [ ] Onglet **Mots** (panneau droit, sous Notes/Wiki) : champ + bouton d'ajout → le mot apparaît dans la liste, dans `glossary` de `project.json` et dans les sources de l'autocomplétion ; clic droit sur un mot → « Supprimer » → il disparaît
+- [ ] Onglet **Glossaire** (panneau droit, sous Notes/Wiki) : champ + bouton d'ajout → le mot apparaît dans la liste, dans `glossary` de `project.json` et dans les sources de l'autocomplétion ; clic droit sur un mot → « Supprimer » → il disparaît
 - [ ] Taper **2 lettres** d'un mot connu (glossaire ou mot fréquent du projet) dans l'éditeur → popup de suggestions sous le curseur ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
 - [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
 

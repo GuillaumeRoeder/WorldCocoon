@@ -267,7 +267,7 @@ class MainWindow(QMainWindow):
         self.home.retranslate()
         self.side.setTabText(0, tr("tab_notes"))
         self.side.setTabText(1, tr("tab_wiki"))
-        self.side.setTabText(2, tr("tab_words"))
+        self.side.setTabText(2, tr("tab_glossary"))
         self.mode_label.setText(tr("save_mode"))
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
@@ -390,17 +390,19 @@ class MainWindow(QMainWindow):
             self._mark_dirty()
 
     def new_project(self) -> None:
-        """Crée un nouveau projet (dossier vide + nom) avec un node « Première note » par défaut."""
-        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
-        if not folder:
-            return
-        if storage.project_file(folder).exists():
-            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+        """Crée un nouveau projet : on choisit d'abord le dossier racine, puis le nom du projet, et le cocon est créé dans <racine>/<nom nettoyé> ; un node « Première note » est ajouté par défaut."""
+        root = QFileDialog.getExistingDirectory(self, tr("choose_root_folder"))
+        if not root:
             return
         name, ok = QInputDialog.getText(self, tr("new_project"), tr("project_name"))
         if not ok or not name.strip():
             return
-        self.project = Project.create(folder, name.strip(), current_language())
+        name = name.strip()
+        folder = str(Path(root) / storage.sanitize_folder_name(name))
+        if storage.project_file(folder).exists() or (Path(folder).exists() and any(Path(folder).iterdir())):
+            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+            return
+        self.project = Project.create(folder, name, current_language())
         default_mode = str(QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto"))
         self.project.set_save_mode(default_mode)
         self.project.autosave = default_mode == "auto"
