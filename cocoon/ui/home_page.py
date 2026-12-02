@@ -1,4 +1,4 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = paysage (resources/images/home_landscape.jpg) en transparence teinté du thème, château vectoriel animé (drapeaux au vent), contenu centré, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = forêt de nuit enchantée (resources/images/home_bg.png) en transparence teinté du thème, contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QContextMenuEvent, QPainter, QPalette, QPixmap
@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
-from .icons import LANDSCAPE_PATH
+from .icons import HOME_BG_PATH
 
 HOME_BG_OPACITY = 0.75
 """Opacité du paysage de fond (statique, bien visible ; le voile du thème adoucit légèrement)."""
@@ -93,10 +93,10 @@ class HomePage(QWidget):
 
     def _background_pixmap(self) -> QPixmap | None:
         """Retourne le paysage de fond mis à l'échelle du widget (cover) puis flouté (QGraphicsBlurEffect), mis en cache ; None si le fichier est absent."""
-        if not LANDSCAPE_PATH.exists():
+        if not HOME_BG_PATH.exists():
             return None
         if self._bg_cache is None or self._bg_cache.size() != self.size():
-            base = QPixmap(str(LANDSCAPE_PATH))
+            base = QPixmap(str(HOME_BG_PATH))
             scaled = base.scaled(
                 self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation
             )
@@ -133,6 +133,14 @@ class HomePage(QWidget):
         """Invalide le cache du fond quand la page est redimensionnée."""
         super().resizeEvent(event)
         self._bg_cache = None
+
+    def mousePressEvent(self, event) -> None:
+        """Clic hors de la liste des récents (fond de la page, « à côté ») : désélectionne le projet courant."""
+        pos = event.position().toPoint() if hasattr(event, "position") else event.pos()
+        if not self.recent_list.geometry().contains(pos):
+            self.recent_list.clearSelection()
+            self.recent_list.setCurrentRow(-1)
+        super().mousePressEvent(event)
 
     def retranslate(self) -> None:
         """Met à jour les textes traduits et rafraîchit la liste des récents."""

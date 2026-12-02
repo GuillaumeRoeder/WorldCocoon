@@ -1,142 +1,175 @@
-"""Génère l'image de fond de l'accueil (cocoon/resources/images/home_landscape.jpg) : intérieur d'une forêt fantastique avec rivière et petite cascade. Lancer depuis la racine du dépôt : python3 tools/gen_home_image.py (PIL, seed fixe -> reproductible)."""
+"""Génère l'image de fond de l'accueil (cocoon/resources/images/home_bg.png) : forêt de nuit enchantée (ciel étoilé, lune, sentier, lanternes, champignons lumineux, lucioles), 1920x1080. Lancer depuis la racine du dépôt avec l'env du projet (PySide6) : python3 tools/gen_home_image.py [sortie.png] (seed fixe -> reproductible)."""
 
-import math
 import random
+import sys
 
-from PIL import Image, ImageDraw, ImageFilter
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QLinearGradient, QPainter, QPixmap, QRadialGradient
 
-W, H = 1280, 960
-random.seed(42)
+W, H = 1920, 1080
+OUT = sys.argv[1]
 
-img = Image.new("RGB", (W, H))
-d = ImageDraw.Draw(img)
+random.seed(20241202)
+
+app = QGuiApplication(sys.argv)
+pix = QPixmap(W, H)
+pix.fill(QColor("#070b1d"))
+p = QPainter(pix)
+p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
 
-def lerp(a, b, t):
-    return tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3))
+def glow(x, y, r, color, alpha=255):
+    g = QRadialGradient(QPointF(x, y), r)
+    c = QColor(color)
+    c.setAlpha(alpha)
+    g.setColorAt(0.0, c)
+    c.setAlpha(0)
+    g.setColorAt(1.0, c)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(g)
+    p.drawEllipse(QPointF(x, y), r, r)
 
 
-# --- ciel en dégradé (matin doré -> vert pâle) ---
-for y in range(H):
-    t = y / H
-    if t < 0.55:
-        c = lerp((255, 244, 200), (190, 230, 205), t / 0.55)
-    else:
-        c = lerp((190, 230, 205), (140, 190, 150), (t - 0.55) / 0.45)
-    d.line([(0, y), (W, y)], fill=c)
+sky = QLinearGradient(0, 0, 0, H)
+sky.setColorAt(0.0, QColor("#060a1c"))
+sky.setColorAt(0.45, QColor("#131a3d"))
+sky.setColorAt(0.62, QColor("#2b2154"))
+sky.setColorAt(0.75, QColor("#173647"))
+sky.setColorAt(1.0, QColor("#0a1626"))
+p.fillRect(QRectF(0, 0, W, H), sky)
 
-# --- halo de soleil ---
-sun = Image.new("RGB", (W, H), (0, 0, 0))
-sd = ImageDraw.Draw(sun)
-sd.ellipse([W * 0.30, H * 0.05, W * 0.62, H * 0.37], fill=(255, 250, 220))
-sun = sun.filter(ImageFilter.GaussianBlur(90))
-img = Image.blend(img, Image.blend(img, sun, 0.9), 0.55)
-d = ImageDraw.Draw(img)
+for _ in range(220):
+    x = random.uniform(0, W)
+    y = random.uniform(0, H * 0.6)
+    r = random.uniform(0.6, 1.9)
+    a = random.randint(60, 230)
+    c = QColor("#ffffff")
+    c.setAlpha(a)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(c)
+    p.drawEllipse(QPointF(x, y), r, r)
 
-# --- couches de forêt lointaine (silhouettes d'arbres en dents de scie) ---
-def tree_layer(base_y, height, color, density, trunk=0.0):
-    x = -20
-    while x < W + 40:
-        th = random.uniform(height * 0.55, height)
-        tw = random.uniform(24, 60)
-        d.polygon([(x, base_y), (x + tw / 2, base_y - th), (x + tw, base_y)], fill=color)
-        if trunk:
-            d.rectangle([x + tw / 2 - 3, base_y - th * 0.25, x + tw / 2 + 3, base_y], fill=color)
-        x += tw * random.uniform(0.4, 0.9) * density
+glow(W * 0.78, H * 0.16, 190, "#cfe0ff", 90)
+p.setPen(Qt.PenStyle.NoPen)
+p.setBrush(QColor("#e8eeff"))
+p.drawEllipse(QPointF(W * 0.78, H * 0.16), 52, 52)
+p.setBrush(QColor("#c9d6f2"))
+p.drawEllipse(QPointF(W * 0.78 - 14, H * 0.16 - 8), 12, 12)
+p.drawEllipse(QPointF(W * 0.78 + 12, H * 0.16 + 14), 8, 8)
 
-tree_layer(H * 0.52, H * 0.30, (150, 185, 150), 0.8)
-tree_layer(H * 0.60, H * 0.38, (105, 150, 110), 1.0)
-tree_layer(H * 0.68, H * 0.45, (70, 115, 80), 1.2)
+horizon = H * 0.66
+far = QColor("#0a1424")
+p.setPen(Qt.PenStyle.NoPen)
+p.setBrush(far)
+pts = [QPointF(0, horizon)]
+x = 0
+while x < W:
+    pts.append(QPointF(x, horizon - random.uniform(20, 90)))
+    x += random.uniform(30, 70)
+    pts.append(QPointF(x, horizon))
+pts.append(QPointF(W, H))
+pts.append(QPointF(0, H))
+from PySide6.QtGui import QPolygonF
 
-# --- sol ---
-for y in range(int(H * 0.62), H):
-    t = (y - H * 0.62) / (H * 0.38)
-    c = lerp((120, 165, 105), (70, 110, 70), t)
-    d.line([(0, y), (W, y)], fill=c)
-# taches de végétation
-for _ in range(900):
-    x, y = random.uniform(0, W), random.uniform(H * 0.62, H)
-    r = random.uniform(1, 4)
-    c = (random.randint(60, 110), random.randint(110, 160), random.randint(50, 90))
-    d.ellipse([x - r, y - r, x + r, y + r], fill=c)
+p.drawPolygon(QPolygonF(pts))
 
-# --- rivière qui serpente du fond vers le premier plan ---
-def river_x(y):
-    """Centre de la rivière en x selon y (serpentin)."""
-    t = (y - H * 0.60) / (H * 0.40)
-    return W * 0.52 + math.sin(t * 5.0) * W * 0.10 * t + math.sin(t * 11.0) * W * 0.03
+ground = QLinearGradient(0, horizon, 0, H)
+ground.setColorAt(0.0, QColor("#0d2233"))
+ground.setColorAt(1.0, QColor("#050a12"))
+p.fillRect(QRectF(0, horizon, W, H - horizon), ground)
 
-river_pts = []
-for y in range(int(H * 0.60), H + 20, 6):
-    t = max(0.0, (y - H * 0.60) / (H * 0.40))
-    half = 6 + t * t * 190
-    river_pts.append((river_x(y), y, half))
-# berges (sable/pierres)
-for cx, y, half in river_pts:
-    d.ellipse([cx - half - 14, y - 8, cx + half + 14, y + 8], fill=(168, 148, 110))
-# eau
-for cx, y, half in river_pts:
-    t = max(0.0, (y - H * 0.60) / (H * 0.40))
-    c = lerp((110, 170, 190), (60, 120, 160), t)
-    d.ellipse([cx - half, y - 8, cx + half, y + 8], fill=c)
-# reflets / remous
-for _ in range(260):
-    cx, y, half = random.choice(river_pts)
-    if half < 4:
-        continue
-    x = cx + random.uniform(-half * 0.8, half * 0.8)
-    d.line([(x, y - 2), (x + random.uniform(4, 18), y)], fill=(220, 240, 245))
+path_pts = [
+    QPointF(W * 0.40, H),
+    QPointF(W * 0.60, H),
+    QPointF(W * 0.515, horizon + 6),
+    QPointF(W * 0.485, horizon + 6),
+]
+p.setBrush(QColor("#22333f"))
+p.drawPolygon(QPolygonF(path_pts))
+path2 = [QPointF(W * 0.45, H), QPointF(W * 0.55, H), QPointF(W * 0.508, horizon + 6), QPointF(W * 0.492, horizon + 6)]
+p.setBrush(QColor("#2e4353"))
+p.drawPolygon(QPolygonF(path2))
 
-# --- petite cascade (chute d'eau) un peu en amont ---
-cy = int(H * 0.66)
-cx = river_x(cy)
-cw = 60
-d.rectangle([cx - cw / 2 - 10, cy - 46, cx + cw / 2 + 10, cy + 6], fill=(120, 110, 95))  # rocher
-d.rectangle([cx - cw / 2, cy - 46, cx + cw / 2, cy - 38], fill=(150, 140, 120))  # rebord
-for i in range(7):  # filets d'eau blancs
-    x = cx - cw / 2 + 4 + i * (cw - 8) / 6
-    d.line([(x, cy - 38), (x + random.uniform(-3, 3), cy + 4)], fill=(245, 250, 252), width=3)
-d.ellipse([cx - cw / 2 - 6, cy - 2, cx + cw / 2 + 6, cy + 14], fill=(240, 248, 250))  # écume
-# brume
-d.ellipse([cx - cw, cy - 30, cx + cw, cy + 24], outline=(255, 255, 255), width=2)
 
-# --- grands arbres au premier plan (gauche et droite) ---
-def big_tree(x_base, height, color):
-    tw = height * 0.07
-    top = H - height
-    d.polygon([(x_base - tw, H), (x_base - tw * 0.3, top), (x_base + tw * 0.3, top), (x_base + tw, H)], fill=color)
-    # branches
+def tree(x, base_y, h, shade, lean=0.0):
+    p.save()
+    p.translate(x, base_y)
+    p.rotate(lean)
+    trunk = QColor(shade)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(trunk)
+    w = h * 0.055
+    p.drawRect(QRectF(-w / 2, -h * 0.45, w, h * 0.45))
+    foliage = QColor(shade)
+    p.setBrush(foliage)
     for i in range(5):
-        by = top + height * (0.15 + 0.15 * i)
-        direction = 1 if i % 2 == 0 else -1
-        bx = x_base + direction * random.uniform(40, 130)
-        d.line([(x_base, by), (bx, by - random.uniform(30, 70))], fill=color, width=max(4, int(tw * 0.35)))
-    # feuillage (amas sombres en haut)
-    for _ in range(26):
-        fx = x_base + random.uniform(-160, 160)
-        fy = top + random.uniform(-30, 120)
-        r = random.uniform(25, 70)
-        c = (random.randint(25, 55), random.randint(70, 110), random.randint(30, 55))
-        d.ellipse([fx - r, fy - r * 0.7, fx + r, fy + r * 0.7], fill=c)
+        fy = -h * (0.38 + i * 0.14)
+        fw = h * (0.30 - i * 0.045)
+        fh = h * 0.20
+        p.drawEllipse(QPointF(0, fy), fw, fh)
+    rim = QColor("#3d5a74")
+    rim.setAlpha(160)
+    p.setBrush(rim)
+    p.drawEllipse(QPointF(h * 0.05, -h * 0.88), h * 0.16, h * 0.10)
+    p.restore()
 
-big_tree(W * 0.06, H * 0.95, (45, 35, 28))
-big_tree(W * 0.94, H * 0.88, (50, 40, 30))
-big_tree(W * 0.80, H * 0.60, (60, 48, 36))
 
-# canopée en haut
-for _ in range(40):
-    fx = random.uniform(-50, W + 50)
-    fy = random.uniform(-60, H * 0.10)
-    r = random.uniform(40, 110)
-    c = (random.randint(30, 60), random.randint(85, 125), random.randint(35, 60))
-    d.ellipse([fx - r, fy - r * 0.6, fx + r, fy + r * 0.6], fill=c)
+tree(W * 0.06, H * 0.98, H * 0.62, "#0a1a26", lean=4)
+tree(W * 0.16, H * 0.99, H * 0.50, "#0c2030", lean=-3)
+tree(W * 0.26, H * 0.97, H * 0.36, "#0e2434", lean=2)
+tree(W * 0.94, H * 0.98, H * 0.66, "#091722", lean=-5)
+tree(W * 0.84, H * 0.99, H * 0.52, "#0b1e2c", lean=3)
+tree(W * 0.73, H * 0.96, H * 0.34, "#0d2232", lean=-2)
+tree(W * 0.35, horizon + 30, H * 0.16, "#0d2130", lean=1)
+tree(W * 0.63, horizon + 26, H * 0.15, "#0c1f2d", lean=-1)
 
-# --- lucioles / paillettes de lumière ---
-for _ in range(60):
-    x, y = random.uniform(0, W), random.uniform(H * 0.3, H * 0.9)
-    r = random.uniform(1.5, 3.5)
-    d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 250, 200))
+for _ in range(26):
+    x = random.uniform(W * 0.36, W * 0.64)
+    y = random.uniform(horizon + 20, H * 0.99)
+    glow(x, y, random.uniform(8, 16), "#ffb45e" if random.random() < 0.7 else "#6fe3c1", 200)
+    p.setBrush(QColor("#ffd9a0") if random.random() < 0.7 else QColor("#b8f4e4"))
+    p.drawEllipse(QPointF(x, y), 2.2, 2.2)
 
-img = img.filter(ImageFilter.GaussianBlur(0.6))
-img.save("cocoon/resources/images/home_landscape.jpg", quality=92)
-print("image générée:", img.size)
+for _ in range(10):
+    x = random.uniform(W * 0.38, W * 0.62)
+    y = random.uniform(H * 0.72, H * 0.98)
+    p.setBrush(QColor("#d8cbb0"))
+    p.drawRect(QRectF(x - 2, y, 4, 10))
+    glow(x, y - 2, 14, "#ff9d4d", 220)
+    p.setBrush(QColor("#ff9d4d"))
+    p.drawEllipse(QPointF(x, y - 2), 6, 3.5)
+
+lx = W * 0.155
+for i, ly in enumerate((H * 0.30, H * 0.42, H * 0.54)):
+    p.setPen(QColor("#0a1420"))
+    p.setBrush(QColor("#0a1420"))
+    p.drawLine(QPointF(lx - 40 + i * 8, H * 0.16), QPointF(lx + i * 6, ly))
+    glow(lx + i * 6, ly, 26, "#ffc46b", 230)
+    p.setBrush(QColor("#ffe2ae"))
+    p.drawEllipse(QPointF(lx + i * 6, ly), 5, 6.5)
+
+for _ in range(46):
+    x = random.uniform(0, W)
+    y = random.uniform(H * 0.35, H * 0.95)
+    warm = random.random() < 0.75
+    glow(x, y, random.uniform(5, 10), "#ffd27a" if warm else "#8fe8d2", 190)
+    p.setBrush(QColor("#fff3d0") if warm else QColor("#d2fff2"))
+    p.drawEllipse(QPointF(x, y), 1.6, 1.6)
+
+vig = QRadialGradient(QPointF(W / 2, H * 0.55), W * 0.75)
+vig.setColorAt(0.0, QColor(0, 0, 0, 0))
+vig.setColorAt(0.62, QColor(2, 4, 14, 60))
+vig.setColorAt(1.0, QColor(2, 4, 14, 190))
+p.setPen(Qt.PenStyle.NoPen)
+p.setBrush(vig)
+p.drawRect(QRectF(0, 0, W, H))
+
+center = QRadialGradient(QPointF(W / 2, H * 0.5), W * 0.30)
+center.setColorAt(0.0, QColor(4, 7, 20, 70))
+center.setColorAt(1.0, QColor(4, 7, 20, 0))
+p.setBrush(center)
+p.drawRect(QRectF(0, 0, W, H))
+
+p.end()
+pix.save(OUT, "PNG")
+print("saved", OUT, pix.width(), "x", pix.height())

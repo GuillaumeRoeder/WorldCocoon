@@ -738,8 +738,9 @@ def run() -> None:
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
         from cocoon.ui.home_page import HOME_BG_OPACITY
-        from cocoon.ui.icons import LANDSCAPE_PATH
-        assert LANDSCAPE_PATH.exists()
+        from cocoon.ui.icons import HOME_BG_PATH
+        assert HOME_BG_PATH.exists()
+        assert HOME_BG_PATH.suffix == ".png"
         assert HOME_BG_OPACITY == 0.75
         winH = MainWindow()
         winH.show()
@@ -757,6 +758,12 @@ def run() -> None:
         lst.setFixedHeight(empty_y + 40)
         QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, empty_y))
         assert lst.selectedItems() == [] and lst.currentRow() == -1
+        lst.setCurrentRow(0)
+        assert lst.currentRow() == 0 and len(lst.selectedItems()) == 1
+        QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert lst.selectedItems() == [] and lst.currentRow() == -1
+        QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert lst.currentRow() == 0 and len(lst.selectedItems()) == 1
         from cocoon.ui.icons import RESOURCES_DIR as _RES
         from cocoon.ui.themes import current_theme as _ct
         qss = (_RES / "styles" / f"{_ct()}.qss").read_text(encoding="utf-8")
