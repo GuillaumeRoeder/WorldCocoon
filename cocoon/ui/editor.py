@@ -45,11 +45,15 @@ class Editor(QTextEdit):
                 self._play_key(event)
                 return
         is_return = event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+        dialogue_before = is_return and self.textCursor().block().text().lstrip().startswith(EM_DASH)
         super().keyPressEvent(event)
-        if is_return and self._enter_indent and self.isEnabled():
+        if is_return and self.isEnabled():
             cursor = self.textCursor()
             cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
-            cursor.insertText("\t")
+            if dialogue_before:
+                cursor.insertText(EM_DASH + " ")
+            elif self._enter_indent:
+                cursor.insertText("\t")
         if self._autocompleter is not None:
             self._autocompleter.update()
         self._play_key(event)

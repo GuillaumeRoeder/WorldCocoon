@@ -952,8 +952,8 @@ class MainWindow(QMainWindow):
         for name, action in self._spell_lang_actions.items():
             action.setChecked(name == current)
 
-    def _on_editor_context_menu(self, pos) -> None:
-        """Menu contextuel de l'éditeur : si le mot sous le curseur est fautif, suggestions + « ajouter au dictionnaire » en tête, puis le menu standard."""
+    def _build_editor_context_menu(self, pos) -> QMenu:
+        """Construit le menu contextuel de l'éditeur (testable hors UI, sans l'ouvrir) : si le mot sous le curseur est fautif, suggestions + « ajouter au dictionnaire » en tête, puis le menu standard."""
         menu = QMenu(self)
         cursor = self.editor.cursorForPosition(pos)
         cursor.select(QTextCursor.SelectionType.WordUnderCursor)
@@ -969,6 +969,11 @@ class MainWindow(QMainWindow):
             menu.addSeparator()
         standard = self.editor.createStandardContextMenu()
         menu.addActions(standard.actions())
+        return menu
+
+    def _on_editor_context_menu(self, pos) -> None:
+        """Ouvre le menu contextuel de l'éditeur (suggestions du correcteur en tête si mot fautif, puis menu standard)."""
+        menu = self._build_editor_context_menu(pos)
         menu.exec(self.editor.viewport().mapToGlobal(pos))
 
     def _replace_word(self, cursor: QTextCursor, text: str) -> None:

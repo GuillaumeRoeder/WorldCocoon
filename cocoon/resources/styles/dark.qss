@@ -41,6 +41,7 @@ HomePage QPushButton#home_action:hover { background-color: #3c3f41; }
 HomePage QListWidget#recent_list { border: none; background: transparent; }
 HomePage QListWidget#recent_list::item { padding: 4px; border-radius: 6px; }
 HomePage QListWidget#recent_list::item:selected { background-color: #e8862e; }
+HomePage QListWidget#recent_list::item:hover { background-color: #3c3f41; }
 HomePage QLabel#recent_name { font-size: 12pt; font-weight: 600; }
 HomePage QLabel#recent_path_label { font-size: 9pt; color: #777777; }
 

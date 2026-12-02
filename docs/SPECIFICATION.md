@@ -97,7 +97,7 @@ cocoon/
     stats_dialog.py   # dialogue des statistiques (radios : document courant / projet / par sticker + historique)
     stats_charts.py   # graphiques par sticker : camembert (compteurs) + barres (indices), pur QPainter
     backup_dialog.py  # gestionnaire de backups (liste + menu contextuel écraser/supprimer)
-    sticker_dialog.py # gestionnaire de stickers (ajout / édition couleur+nom / suppression)
+    sticker_dialog.py # gestionnaire de stickers (ajout / « changer la couleur… » et « renommer… » séparés / suppression)
 tests/test_smoke.py   # test offscreen de bout en bout
 run.sh / run.bat      # lanceurs dev (venv auto)
 ```

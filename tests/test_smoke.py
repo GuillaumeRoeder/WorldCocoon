@@ -57,6 +57,21 @@ def run() -> None:
         assert win.editor.word_count() == 1
         assert win.editor.char_count() == len(text)
 
+        from PySide6.QtGui import QTextCursor as _QTC2
+        win.editor.setPlainText(f"{EM_DASH} Bonjour.")
+        _cur = win.editor.textCursor()
+        _cur.movePosition(_QTC2.MoveOperation.End)
+        win.editor.setTextCursor(_cur)
+        QTest.keyClick(win.editor, Qt.Key.Key_Return)
+        assert win.editor.toPlainText() == f"{EM_DASH} Bonjour.\n{EM_DASH} "
+        win.editor.setPlainText("Texte normal.")
+        _cur = win.editor.textCursor()
+        _cur.movePosition(_QTC2.MoveOperation.End)
+        win.editor.setTextCursor(_cur)
+        QTest.keyClick(win.editor, Qt.Key.Key_Return)
+        assert win.editor.toPlainText() == "Texte normal.\n\t"
+        win.editor.setPlainText(f"abc{EM_DASH}def")
+
         w1 = win.project.add_wikinode(title="Noms")
         w2 = win.project.add_wikinode(w1["id"], "Aeliana")
         win.project.set_wikinode_content(w2["id"], "elfe")
@@ -507,12 +522,13 @@ def run() -> None:
             dlg._on_add()
         assert any(s["color"] == "#00ff00" for s in Project.open(root).list_stickers())
         dlg_edit = StickerDialog(Project.open(root))
-        with patch.object(QColorDialog, "getColor", return_value=QColor("#0000FF")), patch.object(
-            QInputDialog, "getText", return_value=("Urgent v2", True)
-        ):
-            dlg_edit._edit_sticker(st["id"])
+        with patch.object(QColorDialog, "getColor", return_value=QColor("#0000FF")):
+            dlg_edit._change_color(st["id"])
+        assert next(s for s in Project.open(root).list_stickers() if s["id"] == st["id"])["color"] == "#0000ff"
+        with patch.object(QInputDialog, "getText", return_value=("Urgent v2", True)):
+            dlg_edit._rename_sticker(st["id"])
         edited = next(s for s in Project.open(root).list_stickers() if s["id"] == st["id"])
-        assert edited["color"] == "#0000ff" and edited["label"] == "Urgent v2"
+        assert edited["label"] == "Urgent v2" and edited["color"] == "#0000ff"
         assert Project.open(root).find(n1["id"])["sticker"] == st["id"]
         assert dlg_edit.list.count() == 2 and not dlg_edit.list.item(0).icon().isNull()
         Project.open(root).remove_sticker(st["id"])
@@ -714,6 +730,22 @@ def run() -> None:
         winH = MainWindow()
         winH.show()
         winH.home.grab()
+        from cocoon.core.recents import add_recent as _add_recent
+        _add_recent(root, "TestRecent")
+        winH.home.refresh()
+        lst = winH.home.recent_list
+        assert lst.count() >= 1
+        lst.setCurrentRow(0)
+        assert lst.currentRow() == 0
+        from PySide6.QtCore import QPoint as _QPoint
+        empty_y = lst.sizeHintForRow(0) * lst.count() + 20
+        lst.setFixedHeight(empty_y + 40)
+        QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, empty_y))
+        assert lst.selectedItems() == [] and lst.currentRow() == -1
+        from cocoon.ui.icons import RESOURCES_DIR as _RES
+        from cocoon.ui.themes import current_theme as _ct
+        qss = (_RES / "styles" / f"{_ct()}.qss").read_text(encoding="utf-8")
+        assert "::item:hover" in qss
         winH.close()
         assert tr("warmth_orange") == "Orange"
         assert winE.open_project(root) is True
@@ -927,6 +959,25 @@ def run() -> None:
         assert sc.check("maisonn")
         sc_en = SpellChecker("en")
         assert sc_en.active and sc_en.check("house") and not sc_en.check("houze")
+
+        winS = MainWindow()
+        winS.show()
+        assert winS.open_project(root) is True
+        winS._on_tree_clicked(winS.tree.topLevelItem(0).child(0), 0)
+        winS._refresh_spell_checker()
+        assert winS._spell_checker is not None and winS._spell_checker.active
+        winS.editor.setPlainText("maisonn bleue")
+        _c = winS.editor.textCursor()
+        _c.setPosition(2)
+        winS.editor.setTextCursor(_c)
+        menu = winS._build_editor_context_menu(winS.editor.cursorRect(_c).center())
+        texts = [a.text() for a in menu.actions()]
+        assert "maison" in texts
+        assert tr("spell_add_dict") in texts
+        sugg = next(a for a in menu.actions() if a.text() == "maison")
+        sugg.trigger()
+        assert winS.editor.toPlainText() == "maison bleue"
+        winS.close()
 
         assert Project.open(root).get_spell_lang() == "fr"
         winE.project.set_spell_lang("en")

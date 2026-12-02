@@ -72,6 +72,8 @@ class HomePage(QWidget):
         self.recent_list.setObjectName("recent_list")
         self.recent_list.setMaximumWidth(720)
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
+        self._list_viewport = self.recent_list.viewport()
+        self._list_viewport.installEventFilter(self)
         layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
         self._bg_cache: QPixmap | None = None
@@ -158,7 +160,13 @@ class HomePage(QWidget):
             self.recent_list.setItemWidget(item, row)
 
     def eventFilter(self, obj, event) -> bool:
-        """Intercepte double-clic (ouverture) et clic droit (menu contextuel) sur une ligne de récent."""
+        """Intercepte le clic dans le vide de la liste (désélectionne le projet), le double-clic (ouverture) et le clic droit (menu) sur une ligne de récent."""
+        if obj is self._list_viewport and event.type() == QEvent.Type.MouseButtonPress:
+            pos = event.position().toPoint() if hasattr(event, "position") else event.pos()
+            if self.recent_list.itemAt(pos) is None:
+                self.recent_list.clearSelection()
+                self.recent_list.setCurrentRow(-1)
+            return False
         if event.type() == QEvent.Type.MouseButtonDblClick and obj.property("recent_path"):
             self.openRecentRequested.emit(obj.property("recent_path"))
             return True
