@@ -17,13 +17,12 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
-from .castle_widget import CastleWidget
 from .icons import LANDSCAPE_PATH
 
-HOME_BG_OPACITY = 0.28
-"""Opacité du paysage de fond (bien visible, le voile du thème adoucit pour ne pas agresser)."""
+HOME_BG_OPACITY = 0.85
+"""Opacité du paysage de fond (statique, bien visible ; le voile du thème adoucit légèrement)."""
 
-HOME_BG_TINT_ALPHA = 50
+HOME_BG_TINT_ALPHA = 30
 """Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
 
 
@@ -42,10 +41,6 @@ class HomePage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(48, 48, 48, 48)
         layout.addStretch(1)
-        self.castle = CastleWidget()
-        self.castle.setObjectName("home_castle")
-        self.castle.setMaximumHeight(200)
-        layout.addWidget(self.castle, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.title_label = QLabel()
         self.title_label.setObjectName("home_title")
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)

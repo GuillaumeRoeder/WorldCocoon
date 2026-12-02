@@ -707,29 +707,12 @@ def run() -> None:
         assert not winE.statusBar().isVisible()
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
-        from cocoon.ui.castle_widget import CastleWidget
+        from cocoon.ui.home_page import HOME_BG_OPACITY
         from cocoon.ui.icons import LANDSCAPE_PATH
         assert LANDSCAPE_PATH.exists()
+        assert HOME_BG_OPACITY == 0.85
         winH = MainWindow()
         winH.show()
-        assert isinstance(winH.home.castle, CastleWidget)
-        assert winH.home.castle._timer.isActive()
-        ph0 = winH.home.castle._phase
-        winH.home.castle._tick()
-        assert winH.home.castle._phase > ph0
-        cw = winH.home.castle
-        cw._timer.stop()
-        cw.resize(300, 200)
-        cw._phase = 0.0
-        img1 = cw.grab().toImage()
-        for _ in range(12):
-            cw._tick()
-        img2 = cw.grab().toImage()
-        diff = sum(1 for y in range(img1.height()) for x in range(img1.width()) if img1.pixel(x, y) != img2.pixel(x, y))
-        assert diff > 100, f"drapeaux immobiles? diff={diff}"
-        bg = img1.pixel(2, 2)
-        drawn = sum(1 for y in range(0, img1.height(), 4) for x in range(0, img1.width(), 4) if img1.pixel(x, y) != bg)
-        assert drawn > 200, "château non dessiné dans la zone visible"
         winH.home.grab()
         winH.close()
         assert tr("warmth_orange") == "Orange"
