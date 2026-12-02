@@ -86,12 +86,23 @@ class WordAutocompleter:
             return True
         return False
 
+    def _match_first_letter_case(self, word: str) -> str:
+        """Recopie la casse de la première lettre tapée (self._prefix) sur la suggestion : « Ae » → « Aeliana », « ae » → « aeliana »."""
+        if not self._prefix or not word:
+            return word
+        first = self._prefix[0]
+        if first.isupper():
+            return word[0].upper() + word[1:]
+        if first.islower():
+            return word[0].lower() + word[1:]
+        return word
+
     def _insert_selected(self, item) -> None:
-        """Insère la suggestion choisie en remplaçant le préfixe courant, puis masque le popup."""
+        """Insère la suggestion choisie en remplaçant le préfixe courant (en gardant la casse de sa 1re lettre), puis masque le popup."""
         if item is None:
             return
         cursor = self.editor.textCursor()
         if self._prefix:
             cursor.movePosition(QTextCursor.MoveOperation.Left, QTextCursor.MoveMode.KeepAnchor, len(self._prefix))
-        cursor.insertText(item.text())
+        cursor.insertText(self._match_first_letter_case(item.text()))
         self.hide()

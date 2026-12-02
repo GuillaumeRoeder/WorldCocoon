@@ -1074,6 +1074,27 @@ def run() -> None:
         assert not ed._autocompleter.popup.isVisible()
         prefs.set_ac_enabled(True)
 
+        ac = ed._autocompleter
+        ac._prefix = "Ae"
+        assert ac._match_first_letter_case("Aeliana") == "Aeliana"
+        ac._prefix = "ae"
+        assert ac._match_first_letter_case("Aeliana") == "aeliana"
+        ac._prefix = ""
+        assert ac._match_first_letter_case("Aeliana") == "Aeliana"
+        ed2 = Editor()
+        ed2.set_autocompleter(WordAutocompleter(ed2, lambda: ["Aeliana", "Aelfric"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed2, "Ae")
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText() == "Aeliana"
+        ed2.setPlainText("")
+        QTest.keyClicks(ed2, "ae")
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText() == "aeliana"
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "Ma")
+        QTest.keyClick(ed, Qt.Key.Key_Return)
+        assert ed.toPlainText() == "Maison"
+
         assert Project.open(root).get_glossary() == []
         winE.side.words_edit.setText("Aeliana")
         winE.side.words_add_btn.click()
