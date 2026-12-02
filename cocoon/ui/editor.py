@@ -51,6 +51,8 @@ class Editor(QTextEdit):
             cursor = self.textCursor()
             cursor.movePosition(QTextCursor.MoveOperation.StartOfBlock)
             if dialogue_before:
+                if self._enter_indent:
+                    cursor.insertText("\t")
                 cursor.insertText(EM_DASH + " ")
             elif self._enter_indent:
                 cursor.insertText("\t")

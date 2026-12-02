@@ -63,7 +63,7 @@ def run() -> None:
         _cur.movePosition(_QTC2.MoveOperation.End)
         win.editor.setTextCursor(_cur)
         QTest.keyClick(win.editor, Qt.Key.Key_Return)
-        assert win.editor.toPlainText() == f"{EM_DASH} Bonjour.\n{EM_DASH} "
+        assert win.editor.toPlainText() == f"{EM_DASH} Bonjour.\n\t{EM_DASH} "
         win.editor.setPlainText("Texte normal.")
         _cur = win.editor.textCursor()
         _cur.movePosition(_QTC2.MoveOperation.End)
@@ -726,9 +726,10 @@ def run() -> None:
         from cocoon.ui.home_page import HOME_BG_OPACITY
         from cocoon.ui.icons import LANDSCAPE_PATH
         assert LANDSCAPE_PATH.exists()
-        assert HOME_BG_OPACITY == 0.85
+        assert HOME_BG_OPACITY == 0.75
         winH = MainWindow()
         winH.show()
+        assert winH.home.panel.objectName() == "home_panel"
         winH.home.grab()
         from cocoon.core.recents import add_recent as _add_recent
         _add_recent(root, "TestRecent")
@@ -746,6 +747,7 @@ def run() -> None:
         from cocoon.ui.themes import current_theme as _ct
         qss = (_RES / "styles" / f"{_ct()}.qss").read_text(encoding="utf-8")
         assert "::item:hover" in qss
+        assert "#home_panel" in qss
         winH.close()
         assert tr("warmth_orange") == "Orange"
         assert winE.open_project(root) is True

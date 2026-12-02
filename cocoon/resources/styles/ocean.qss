@@ -58,3 +58,5 @@ HomePage QToolButton:disabled { color: #7d93a8; }
     font-weight: 600;
     padding: 2px 4px;
 }
+
+HomePage #home_panel { background-color: rgba(22,50,79,230); border-radius: 10px; }

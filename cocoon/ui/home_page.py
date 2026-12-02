@@ -3,6 +3,8 @@
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QContextMenuEvent, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
+    QGraphicsBlurEffect,
+    QGraphicsScene,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -19,8 +21,11 @@ from ..core.i18n import tr
 from ..core.recents import load_recents
 from .icons import LANDSCAPE_PATH
 
-HOME_BG_OPACITY = 0.85
+HOME_BG_OPACITY = 0.75
 """Opacité du paysage de fond (statique, bien visible ; le voile du thème adoucit légèrement)."""
+
+HOME_BG_BLUR_RADIUS = 6.0
+"""Rayon du flou appliqué au paysage de fond (rendu « flouté » derrière le panneau central)."""
 
 HOME_BG_TINT_ALPHA = 30
 """Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
@@ -47,6 +52,12 @@ class HomePage(QWidget):
         layout.addWidget(self.title_label)
         layout.addSpacing(24)
 
+        self.panel = QWidget()
+        self.panel.setObjectName("home_panel")
+        self.panel.setMaximumWidth(640)
+        panel_layout = QVBoxLayout(self.panel)
+        panel_layout.setContentsMargins(16, 16, 16, 16)
+
         container = QWidget()
         container.setObjectName("home_container")
         container.setMaximumWidth(560)
@@ -62,32 +73,44 @@ class HomePage(QWidget):
         self.btn_open.setMinimumHeight(40)
         self.btn_open.clicked.connect(self.openProjectRequested)
         container_layout.addWidget(self.btn_open)
-        layout.addWidget(container, alignment=Qt.AlignmentFlag.AlignHCenter)
-        layout.addSpacing(24)
+        panel_layout.addWidget(container, alignment=Qt.AlignmentFlag.AlignHCenter)
+        panel_layout.addSpacing(24)
 
         self.recent_label = QLabel()
         self.recent_label.setObjectName("recent_label")
-        layout.addWidget(self.recent_label, alignment=Qt.AlignmentFlag.AlignHCenter)
+        panel_layout.addWidget(self.recent_label, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.recent_list = QListWidget()
         self.recent_list.setObjectName("recent_list")
         self.recent_list.setMaximumWidth(720)
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
         self._list_viewport = self.recent_list.viewport()
         self._list_viewport.installEventFilter(self)
-        layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
+        panel_layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.panel, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
         self._bg_cache: QPixmap | None = None
         self.retranslate()
 
     def _background_pixmap(self) -> QPixmap | None:
-        """Retourne le paysage de fond mis à l'échelle du widget (cover, mis en cache) ; None si le fichier est absent."""
+        """Retourne le paysage de fond mis à l'échelle du widget (cover) puis flouté (QGraphicsBlurEffect), mis en cache ; None si le fichier est absent."""
         if not LANDSCAPE_PATH.exists():
             return None
         if self._bg_cache is None or self._bg_cache.size() != self.size():
             base = QPixmap(str(LANDSCAPE_PATH))
-            self._bg_cache = base.scaled(
+            scaled = base.scaled(
                 self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation
             )
+            scene = QGraphicsScene()
+            item = scene.addPixmap(scaled)
+            blur = QGraphicsBlurEffect()
+            blur.setBlurRadius(HOME_BG_BLUR_RADIUS)
+            item.setGraphicsEffect(blur)
+            out = QPixmap(scaled.size())
+            out.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(out)
+            scene.render(painter)
+            painter.end()
+            self._bg_cache = out
         return self._bg_cache
 
     def paintEvent(self, event) -> None:
