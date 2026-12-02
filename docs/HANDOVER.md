@@ -19,7 +19,8 @@
   - Barre de formatage : combos police/taille avec **largeur min** (pas écrasées)
   - **Thème « Forêt »** (5e thème, vert profond : `forest.qss` + palette dans `themes.py`, libellé i18n `theme_forest`) ; **fix lisibilité des menus** : règles `QMenuBar` + `QMenu::item` explicites dans les 5 QSS (avant, les menus étaient noirs sur fond sombre en Océan)
   - Slider de chaleur **plafonné à 40** (`EDITOR_WARMTH_MAX`, ratio max 0,4 — au-delà la page est trop teintée), noté au cahier (SPEC §12)
-  - **v1.6 au cahier (SPEC §12, à coder)** : recherche — Ctrl+F dans l'éditeur façon VS Code (barre flottante + compteur x/y + remplacement), recherche/remplacement projet au-dessus de l'arbre des nodes, barre de recherche wiki au-dessus de l'arbre wiki
+  - **v1.6 au cahier (SPEC §12, à coder)** : recherche
+  - **v1.7 au cahier (SPEC §12)** : **board visuel** — bouton 🗺 tout en haut à droite de la barre de menu → canvas façon Canva (QGraphicsView/Scene) où l'on drop des images ; images copiées dans `board/` du cocon + positions dans `project.json` (`board`) ; mood board / références visuelles / carte. Backend prévu `core/board.py`, UI `ui/board_dialog.py`. — Ctrl+F dans l'éditeur façon VS Code (barre flottante + compteur x/y + remplacement), recherche/remplacement projet au-dessus de l'arbre des nodes, barre de recherche wiki au-dessus de l'arbre wiki
 - **Prérequis compte GitHub** : Settings → Actions → General → « Allow all actions » (le token agent a 403) pour que la CI tourne ; puis tag `v1.5.0` pour publier la release.
 - Métriques de complexité tranchées (SPEC §15) : longueur moyenne des phrases, TTR, Flesch adapté au français, proportion de dialogues.
 
