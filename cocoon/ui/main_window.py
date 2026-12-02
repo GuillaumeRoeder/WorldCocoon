@@ -119,6 +119,9 @@ class MainWindow(QMainWindow):
         self.editor_container = QWidget()
         editor_layout = QVBoxLayout(self.editor_container)
         editor_layout.setContentsMargins(0, 0, 0, 0)
+        self.doc_header = QLabel()
+        self.doc_header.setObjectName("doc_header")
+        editor_layout.addWidget(self.doc_header)
         self.format_bar = FormatBar()
         self.format_bar.set_editor(self.editor)
         editor_layout.addWidget(self.format_bar)
@@ -265,9 +268,9 @@ class MainWindow(QMainWindow):
         else:
             self.setWindowTitle(f"{tr('app_title')} — {self.project.data.get('name', '')}")
         self.home.retranslate()
-        self.side.setTabText(0, tr("tab_notes"))
-        self.side.setTabText(1, tr("tab_wiki"))
-        self.side.setTabText(2, tr("tab_glossary"))
+        self.side.tabs.setTabText(0, tr("tab_wiki"))
+        self.side.tabs.setTabText(1, tr("tab_glossary"))
+        self._update_doc_header()
         self.mode_label.setText(tr("save_mode"))
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
@@ -677,6 +680,7 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.blockSignals(True)
         self.side.notes_edit.setHtml(self.project.get_notes(doc_id))
         self.side.notes_edit.blockSignals(False)
+        self._update_doc_header()
         self._update_status()
 
     def _on_text_changed(self) -> None:
@@ -741,6 +745,22 @@ class MainWindow(QMainWindow):
             and self.project.get_wikinode(self.current_wiki) is not None
         )
 
+    def _update_doc_header(self) -> None:
+        """Met à jour l'en-tête au-dessus de l'éditeur (fil d'Ariane « racine › … › node ») et l'en-tête du bloc Notes (« Notes · <node> » + couleur de son sticker) ; vide les deux sans node ouvert."""
+        if self.project is None or self.current_doc_id is None:
+            self.doc_header.setText("")
+            self.side.set_notes_node(None)
+            return
+        path = self.project.node_path(self.current_doc_id)
+        self.doc_header.setText(" › ".join(path))
+        color = None
+        node = self.project.find(self.current_doc_id)
+        if node is not None and node.get("sticker"):
+            sticker = next((s for s in self.project.list_stickers() if s.get("id") == node["sticker"]), None)
+            if sticker is not None:
+                color = sticker.get("color")
+        self.side.set_notes_node(path[-1] if path else None, color)
+
     def _sync_editors_enabled(self) -> None:
         """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
 
@@ -752,13 +772,16 @@ class MainWindow(QMainWindow):
         self.editor.setEnabled(enabled)
         self.format_bar.setEnabled(enabled)
         self.format_bar.setVisible(enabled and not self._focus_mode)
+        self.doc_header.setVisible(enabled and not self._focus_mode)
         self.warmth_slider.setEnabled(enabled)
         self.warmth_bar.setVisible(enabled and not self._focus_mode)
         self.side.notes_edit.setEnabled(enabled)
+        self.side.notes_container.setVisible(enabled)
         wiki_enabled = self._wiki_editing_enabled()
         self.side.wiki_edit.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setVisible(wiki_enabled and not self._focus_mode)
+        self._update_doc_header()
 
     def _sync_statusbar(self) -> None:
         """Affiche la barre de statut (compteurs, mode de sauvegarde, bouton Backup) uniquement avec un projet ouvert, hors mode sans distraction."""

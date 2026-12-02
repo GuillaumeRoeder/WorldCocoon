@@ -1,8 +1,9 @@
-"""Panneau latéral droit : onglets Notes (node courant), Wiki (arbre repliable + éditeur rich text) et Mots (glossaire du projet)."""
+"""Panneau latéral droit : bloc Notes en haut (en-tête « Notes · <node ouvert> », couleur du sticker), puis onglets Wiki (arbre repliable + éditeur rich text) et Glossaire (mots reconnus du projet)."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QListWidget,
     QMenu,
@@ -20,18 +21,29 @@ from .format_bar import FormatBar
 from .tree_widget import WikiTree
 
 
-class SidePanel(QTabWidget):
-    """Onglets latéraux : Notes, Wiki (arbre repliable ◂/▸ + éditeur rich text) et Mots (glossaire « mots reconnus » du projet)."""
+class SidePanel(QWidget):
+    """Panneau latéral droit : bloc Notes en haut (en-tête « Notes · <titre du node ouvert> » avec la couleur de son sticker), puis onglets Wiki et Glossaire en dessous."""
 
     wordAddRequested = Signal(str)
     wordRemoveRequested = Signal(str)
 
     def __init__(self, parent=None):
-        """Construit les trois onglets : Notes, Wiki et Mots (champ + bouton d'ajout, liste avec suppression par clic droit)."""
+        """Construit le panneau : conteneur Notes (en-tête + éditeur rich text) en haut, puis le QTabWidget Wiki / Glossaire en dessous."""
         super().__init__(parent)
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        self.notes_container = QWidget()
+        notes_layout = QVBoxLayout(self.notes_container)
+        notes_layout.setContentsMargins(4, 4, 4, 0)
+        self.notes_header = QLabel(tr("tab_notes"))
+        self.notes_header.setObjectName("notes_header")
+        notes_layout.addWidget(self.notes_header)
         self.notes_edit = QTextEdit()
         self.notes_edit.setAcceptRichText(True)
-        self.addTab(self.notes_edit, tr("tab_notes"))
+        notes_layout.addWidget(self.notes_edit)
+        main_layout.addWidget(self.notes_container)
+        self.tabs = QTabWidget()
+        main_layout.addWidget(self.tabs)
 
         wiki_widget = QWidget()
         layout = QVBoxLayout(wiki_widget)
@@ -62,7 +74,7 @@ class SidePanel(QTabWidget):
         self.wiki_splitter.setStretchFactor(0, 0)
         self.wiki_splitter.setStretchFactor(1, 1)
         layout.addWidget(self.wiki_splitter)
-        self.addTab(wiki_widget, tr("tab_wiki"))
+        self.tabs.addTab(wiki_widget, tr("tab_wiki"))
         self._wiki_tree_visible = True
         self._wiki_sizes = None
         self.wiki_toggle.setText("◂")
@@ -83,7 +95,18 @@ class SidePanel(QTabWidget):
         self.words_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.words_list.customContextMenuRequested.connect(self._on_words_context_menu)
         words_layout.addWidget(self.words_list)
-        self.addTab(words_widget, tr("tab_glossary"))
+        self.tabs.addTab(words_widget, tr("tab_glossary"))
+
+    def set_notes_node(self, title: str | None, color: str | None = None) -> None:
+        """Met à jour l'en-tête du bloc Notes : « Notes · <titre du node ouvert> » quand un node est ouvert, « Notes » sinon ; `color` = couleur du sticker du node (bordure gauche colorée), None pour l'effacer."""
+        if title:
+            self.notes_header.setText(f"{tr('tab_notes')} · {title}")
+        else:
+            self.notes_header.setText(tr("tab_notes"))
+        if color:
+            self.notes_header.setStyleSheet(f"border-left: 4px solid {color}; padding-left: 6px;")
+        else:
+            self.notes_header.setStyleSheet("")
 
     def toggle_wiki_tree(self) -> None:
         """Bascule l'affichage de l'arbre wiki : replié sur le côté, la page wiki ouverte prend toute la largeur."""

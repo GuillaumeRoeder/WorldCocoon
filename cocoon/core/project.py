@@ -276,6 +276,21 @@ class Project:
                 return found
         return None
 
+    def node_path(self, item_id: str, nodes: list | None = None, trail: list | None = None) -> list:
+        """Retourne le fil d'Ariane des titres depuis la racine jusqu'au node (ex. ["Chapitre 1", "Scène 1.1"]) ; liste vide si le node est introuvable."""
+        if nodes is None:
+            nodes = self.data["tree"]
+        if trail is None:
+            trail = []
+        for node in nodes:
+            path = trail + [node.get("title", "")]
+            if node.get("id") == item_id:
+                return path
+            found = self.node_path(item_id, node.get("children", []), path)
+            if found:
+                return found
+        return []
+
     def _pop(self, item_id: str, nodes: list) -> dict | None:
         """Retire et retourne le node d'id donné dans la liste (récursif)."""
         for index, node in enumerate(nodes):
