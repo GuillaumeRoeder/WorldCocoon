@@ -7,7 +7,6 @@ from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QPolygon
 
 RESOURCES_DIR = Path(__file__).resolve().parent.parent / "resources"
 LOGO_PATH = RESOURCES_DIR / "logos" / "logo.png"
-HOME_BG_PATH = RESOURCES_DIR / "images" / "home_bg.png"
 LEGACY_LOGO_PATH = RESOURCES_DIR / "logo.png"
 
 BLUE = QColor("#3a6ea5")

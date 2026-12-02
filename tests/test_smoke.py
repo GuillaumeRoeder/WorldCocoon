@@ -737,11 +737,12 @@ def run() -> None:
         assert not winE.statusBar().isVisible()
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
-        from cocoon.ui.home_page import HOME_BG_OPACITY
-        from cocoon.ui.icons import HOME_BG_PATH
-        assert HOME_BG_PATH.exists()
-        assert HOME_BG_PATH.suffix == ".png"
-        assert HOME_BG_OPACITY == 0.75
+        from PySide6.QtWidgets import QWidget as _QWidget
+
+        from cocoon.ui.home_page import HomePage
+
+        assert "_background_pixmap" not in vars(HomePage)
+        assert HomePage.paintEvent is _QWidget.paintEvent
         winH = MainWindow()
         winH.show()
         assert winH.home.panel.objectName() == "home_panel"
