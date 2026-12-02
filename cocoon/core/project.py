@@ -10,6 +10,12 @@ from . import fonts, spell, stats, storage
 
 DEFAULT_TAB_STOP_CM = 1.25
 
+WARMTH_COLORS = ["orange", "green"]
+"""Couleurs de chauffe de page disponibles (menu déroulant à côté du slider)."""
+
+WARMTH_TARGETS = {"orange": (255, 214, 150), "green": (170, 225, 170)}
+"""Couleur cible (R,G,B) atteinte à 100 % de chaleur, par couleur choisie."""
+
 
 def new_id() -> str:
     """Génère un identifiant court (12 caractères hexadécimaux) pour un node."""
@@ -106,6 +112,17 @@ class Project:
             return
         self.data["editor_warmth"] = value
         self.save()
+
+    def get_editor_warmth_color(self) -> str:
+        """Retourne la couleur de chauffe de page persistée (« orange » par défaut, « green » sinon) — voir WARMTH_COLORS."""
+        color = self.data.get("editor_warmth_color", "orange")
+        return color if color in WARMTH_COLORS else "orange"
+
+    def set_editor_warmth_color(self, color: str) -> None:
+        """Persiste la couleur de chauffe de page (« orange » ou « green ») dans le projet."""
+        if color in WARMTH_COLORS:
+            self.data["editor_warmth_color"] = color
+            self.save()
 
     def get_tab_stop_cm(self) -> float:
         """Retourne la tabulation par défaut du projet en cm (retrait de première ligne façon manuscrit : 1,25 cm par défaut)."""

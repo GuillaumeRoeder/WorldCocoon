@@ -529,12 +529,24 @@ def run() -> None:
         win.warmth_slider.setValue(65)
         assert win.project.get_editor_warmth() == 65
         assert Project.open(root).get_editor_warmth() == 65
-        assert "background-color" in win.editor.styleSheet()
+        orange_style = win.editor.styleSheet()
+        assert "background-color" in orange_style
+        assert win.warmth_color_combo.count() == 2
+        assert win.warmth_color_combo.currentData() == "orange"
+        win.warmth_color_combo.setCurrentIndex(1)
+        assert win.project.get_editor_warmth_color() == "green"
+        assert Project.open(root).get_editor_warmth_color() == "green"
+        assert win.warmth_color_combo.currentText() == tr("warmth_green")
+        green_style = win.editor.styleSheet()
+        assert "background-color" in green_style and green_style != orange_style
         win2w = MainWindow()
         win2w.show()
         assert win2w.open_project(root) is True
         assert win2w.warmth_slider.value() == 65
+        assert win2w.warmth_color_combo.currentData() == "green"
         win2w.close_project()
+        win.warmth_color_combo.setCurrentIndex(0)
+        assert Project.open(root).get_editor_warmth_color() == "orange"
 
         dlg_opt = ProjectOptionsDialog(win.project)
         dlg_opt.name_edit.setText("Roman v2")

@@ -8,6 +8,7 @@ from PySide6.QtCore import QSettings, QSize, Qt
 from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -32,7 +33,7 @@ from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript, iter_nodes
 from ..core.stats import html_to_text
-from ..core.project import DEFAULT_TAB_STOP_CM, Project
+from ..core.project import DEFAULT_TAB_STOP_CM, WARMTH_COLORS, WARMTH_TARGETS, Project
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
 from ..core.spell import SpellChecker, split_words
@@ -133,8 +134,13 @@ class MainWindow(QMainWindow):
         self.warmth_slider.setRange(0, 100)
         self.warmth_slider.setMaximumWidth(220)
         self.warmth_slider.valueChanged.connect(self._on_warmth_changed)
+        self.warmth_color_combo = QComboBox()
+        for color in WARMTH_COLORS:
+            self.warmth_color_combo.addItem(tr("warmth_" + color), color)
+        self.warmth_color_combo.currentIndexChanged.connect(self._on_warmth_color_changed)
         warmth_layout.addWidget(self.warmth_label)
         warmth_layout.addWidget(self.warmth_slider)
+        warmth_layout.addWidget(self.warmth_color_combo)
         warmth_layout.addStretch(1)
         editor_layout.addWidget(self.warmth_bar)
         self.splitter.addWidget(self.tree)
@@ -271,6 +277,8 @@ class MainWindow(QMainWindow):
         self.btn_backup.setText(tr("backup"))
         self.btn_home.setToolTip(tr("home_button"))
         self.warmth_label.setText(tr("warmth"))
+        for index, color in enumerate(WARMTH_COLORS):
+            self.warmth_color_combo.setItemText(index, tr("warmth_" + color))
         self.format_bar.retranslate()
         self.side.wiki_format_bar.retranslate()
         self._build_menus()
@@ -830,24 +838,41 @@ class MainWindow(QMainWindow):
             self._touch()
 
     def _apply_warmth(self, value: int) -> None:
-        """Applique au fond de l'éditeur un dégradé blanc → orange chaud selon la valeur 0–100."""
+        """Applique au fond de l'éditeur un dégradé blanc → couleur choisie (orange ou vert) selon la valeur 0–100."""
         try:
             ratio = max(0, min(100, int(value))) / 100.0
         except (TypeError, ValueError):
             ratio = 0.0
+        warmth_color = self.project.get_editor_warmth_color() if self.project is not None else "orange"
+        target = WARMTH_TARGETS.get(warmth_color, WARMTH_TARGETS["orange"])
         color = QColor(
-            int(255 + (255 - 255) * ratio),
-            int(255 + (214 - 255) * ratio),
-            int(255 + (150 - 255) * ratio),
+            int(255 + (target[0] - 255) * ratio),
+            int(255 + (target[1] - 255) * ratio),
+            int(255 + (target[2] - 255) * ratio),
         )
         self.editor.setStyleSheet(f"QTextEdit {{ background-color: {color.name()}; }}")
 
+    def _on_warmth_color_changed(self, index: int) -> None:
+        """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
+        color = self.warmth_color_combo.itemData(index)
+        if color is None:
+            return
+        if self.project is not None:
+            self.project.set_editor_warmth_color(str(color))
+            self._touch()
+        self._apply_warmth(self.warmth_slider.value())
+
     def _load_warmth(self) -> None:
-        """Charge la chaleur persistée du projet dans le slider (sans émettre) et applique la couleur."""
+        """Charge la chaleur et la couleur persistées du projet (slider + menu déroulant, sans émettre) et applique la couleur."""
         value = self.project.get_editor_warmth() if self.project is not None else 0
+        warmth_color = self.project.get_editor_warmth_color() if self.project is not None else "orange"
         self.warmth_slider.blockSignals(True)
         self.warmth_slider.setValue(value)
         self.warmth_slider.blockSignals(False)
+        index = self.warmth_color_combo.findData(warmth_color)
+        self.warmth_color_combo.blockSignals(True)
+        self.warmth_color_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.warmth_color_combo.blockSignals(False)
         self._apply_warmth(value)
 
     def toggle_focus(self) -> None:
