@@ -9,6 +9,7 @@ ROLE_TYPE = Qt.ItemDataRole.UserRole + 1
 ROLE_PARENT = Qt.ItemDataRole.UserRole + 2
 ROLE_STICKER = Qt.ItemDataRole.UserRole + 3
 ROLE_CONTENT = Qt.ItemDataRole.UserRole + 4
+ROLE_ROOT = Qt.ItemDataRole.UserRole + 5
 
 TRASH_ID = "__trash__"
 
@@ -50,6 +51,8 @@ class BaseTree(QTreeWidget):
             item.setData(0, ROLE_TYPE, node.get("type"))
             item.setData(0, ROLE_PARENT, parent_id)
             item.setData(0, ROLE_STICKER, node.get("sticker"))
+            if node.get("root"):
+                item.setData(0, ROLE_ROOT, True)
             if "content" in node:
                 item.setData(0, ROLE_CONTENT, node["content"])
             sticker_id = node.get("sticker")
@@ -58,14 +61,13 @@ class BaseTree(QTreeWidget):
             self.build(node.get("children", []), item, node["id"], stickers)
 
     def build_with_trash(self, nodes: list, trash: list, trash_title: str, stickers: dict | None = None) -> None:
-        """Construit l'arbre puis ajoute la corbeille (item racine « 🗑 trash ») si elle contient des nodes."""
+        """Construit l'arbre puis ajoute TOUJOURS la corbeille (item racine « 🗑 trash », même vide) : elle reste au niveau de la racine, non supprimable, sans sticker, sans parent."""
         self.build(nodes, stickers=stickers)
-        if trash:
-            trash_item = QTreeWidgetItem(self.invisibleRootItem())
-            trash_item.setText(0, "🗑 " + trash_title)
-            trash_item.setData(0, ROLE_ID, TRASH_ID)
-            trash_item.setData(0, ROLE_TYPE, "trash")
-            self.build(trash, trash_item, TRASH_ID, stickers)
+        trash_item = QTreeWidgetItem(self.invisibleRootItem())
+        trash_item.setText(0, "🗑 " + trash_title)
+        trash_item.setData(0, ROLE_ID, TRASH_ID)
+        trash_item.setData(0, ROLE_TYPE, "trash")
+        self.build(trash, trash_item, TRASH_ID, stickers)
 
     def dropEvent(self, event) -> None:
         """Après un glisser-déposer interne, émet orderChanged pour persister le nouvel ordre."""
@@ -74,13 +76,16 @@ class BaseTree(QTreeWidget):
 
     def node_from_item(self, item: QTreeWidgetItem) -> dict:
         """Convertit un item (et ses enfants) en dict de node."""
-        return {
+        node = {
             "id": item.data(0, ROLE_ID),
             "type": item.data(0, ROLE_TYPE),
             "title": item.text(0),
             "sticker": item.data(0, ROLE_STICKER),
             "children": self.collect_nodes(item),
         }
+        if item.data(0, ROLE_ROOT):
+            node["root"] = True
+        return node
 
     def collect_nodes(self, parent_item=None) -> list:
         """Collecte les dicts de tous les items sous parent_item (ou racine)."""

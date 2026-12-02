@@ -18,21 +18,29 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Mise en forme WYSIWYG : sélectionner du texte, `Ctrl+B` gras, `Ctrl+I` italique, `Ctrl+U` souligné, changer la police/taille dans la barre d'outils implicite (ou menu Format si présent), aligner à droite/centrer/justifier
 - [ ] Taper `---` (trois tirets) → remplacé automatiquement par un tiret cadratin —
 - [ ] Appuyer sur Entrée → nouveau paragraphe immédiat (pas besoin de ligne vide)
+- [ ] **Entrée après une ligne de dialogue** (qui commence par « — ») → le nouveau paragraphe garde **l'indentation (tabulation 1,25 cm) puis démarre par un tiret cadratin « — »** : « \t— » (le paragraphe du dialogue est conservé et continue)
 - [ ] Panneau droit, onglet **Notes** : la note du node courant est éditable et persiste au rechargement
 - [ ] Panneau droit, onglet **Wiki** : **clic droit** (zone vide → wikinode racine ; sur un wikinode → enfant / même niveau) ajoute des wikinodes ; renommer / supprimer disponibles au clic droit ; la note reste éditable après rechargement du projet ; **pas de stickers** dans le wiki ; **corbeille en bas** de l'arbre wiki (clic droit → « Vider la corbeille »)
 - [ ] Sans projet ouvert, les boutons et menus affichent un avertissement au lieu de ne rien faire
 - [ ] Barre de statut : radios « dynamique / contrôlée » ; en mode « contrôlée », taper du texte n'écrit rien sur disque (indicateur « non sauvegardé »), puis Fichier → Sauvegarder (Ctrl+S) écrit tout ; le mode est mémorisé dans le projet (`project.json`) : fermer/rouvrir conserve le mode, et un nouveau projet démarre en « dynamique »
 - [ ] Bouton « Backup » (barre de statut) : fige le projet dans `backups/` ; Fichier → « Ouvrir un backup » liste les backups ; « Gérer les backups… » ouvre le gestionnaire (clic droit = écraser / supprimer un backup)
+- [ ] Page d'accueil : **fond statique = paysage** (`resources/images/home_landscape.jpg`) à **opacité 75 %**, légèrement voilé de la couleur du thème ; le rendu s'adapte au thème choisi (clair/sombre/sépia/océan)
+- [ ] Si spylls/dictionnaire manquant alors que le correcteur est activé → message « Correcteur indisponible… » dans la barre de statut (sinon fautes ondulées rouges + suggestions au clic droit)
 - [ ] Page d'accueil : chaque ligne de « Projets récents » a un label **« Backups »** puis un bouton **▸ aligné à droite** (grisé si le projet n'a aucun backup) → clic → menu des backups du projet → choisir un backup = le freeze s'ouvre **en mémoire** par-dessus le projet : rien n'est écrit sur disque ; fermer sans sauvegarder → rouvrir le projet retrouve l'ancienne dernière sauvegarde ; sauvegarder ensuite (double popup) en fait la nouvelle dernière sauvegarde ; le backup reste conservé tel quel
 - [ ] Projet ouvert depuis un backup, puis première sauvegarde (dynamique ou Ctrl+S) → double popup (« écraser la dernière sauvegarde du projet ? » puis « Tu es sûr ? ») ; Non = rien n'est écrit (et plus de popup) ; Oui/Oui = écrit dans le projet, le backup inchangé
 - [ ] « Gérer les backups… » → « Nouveau projet depuis ce backup… » → dossier vide → nouveau projet ouvert avec le contenu du backup comme état initial
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, **supprimer (le node part dans la corbeille en bas de l'arbre)**
+- [ ] **Racine « Livre »** en haut de l'arbre : clic droit dessus → seulement « ajouter un enfant » et « renommer » (pas de supprimer/sticker/parent) ; `move_to_trash`/`set_node_sticker`/`wrap_in_parent` la refusent ; les nouveaux nodes « racine » partent sous « Livre » ; après un drag&drop, tout reste sous « Livre »
+- [ ] **Corbeille** 🗑 toujours visible à côté de « Livre » (même vide) : clic droit → uniquement « Vider la corbeille » ; pas de sticker, pas de renommage, pas de suppression du dossier ; un node glissé dessus y part ; la racine ne peut pas y aller
+- [ ] Wiki : racine **« Wiki »** avec les mêmes protections (enfant + renommer seulement), corbeille wiki en dessous
 - [ ] **Corbeille** en bas de l'arbre : suppression par clic droit sur un node → « Supprimer » (sélection multiple → toute la sélection part en corbeille) ; clic droit sur la corbeille → « Vider la corbeille » ; cliquer sur un node dans la corbeille ne l'ouvre pas
 - [ ] Clic droit → ajouter un node, puis valider un nom **vide ou uniquement des espaces** → aucun node n'est créé (idem wikinode et renommage)
 - [ ] Sélectionner plusieurs nodes puis clic droit → « créer un node parent pour la sélection » → les nodes sélectionnées passent sous le nouveau node parent
 - [ ] Clic droit sur un node → « Sticker ▸ » → « Gérer les stickers… » → « Ajouter une couleur… » (sélecteur de couleur + nom) → retour au sous-menu Sticker → choisir la couleur : coche sur l'action active + pastille colorée sur le titre du node dans l'arbre ; « Aucun sticker » retire la pastille
+- [ ] Dans « Gérer les stickers… », clic droit sur un sticker → **deux actions séparées** : « Changer la couleur… » (seulement la couleur change) et « Renommer… » (seulement le nom change) — les nodes assignés suivent dans les deux cas (même id)
+- [ ] Accueil : **clic dans le vide** de la liste des récents → le projet sélectionné est **désélectionné** ; **survol** d'une ligne de projet → fond surligné comme les boutons « Nouveau projet… » (règle `::item:hover` du thème)
 - [ ] Dans « Gérer les stickers… », clic droit sur un sticker → « Supprimer ce sticker » → il disparaît de la liste ET de tous les nodes qui l'avaient
 - [ ] Glisser-déposer un node pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
 - [ ] Changer de document → le contenu précédent est bien sauvegardé (fichier `documents/<id>.html` modifié sur disque)
@@ -44,7 +52,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 
 - [ ] Menu **Affichage → Mode sans distraction** (ou F11) : plein écran, arbre/panneau/menus/barres masqués, seul l'éditeur reste ; Échap ou F11 restaure tout (tailles du splitter conservées)
 - [ ] Menu **Affichage → Sons de machine à écrire** : décoché par défaut ; coché → un clic se joue à chaque frappe (touche/espace/retour), silence sinon ; le réglage persiste au redémarrage
-- [ ] Menu **Affichage → Statistiques…** : onglets « Document courant » et « Projet entier » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
+- [ ] Menu **Affichage → Statistiques…** : **radios** « Document courant » / « Projet entier » / « Par sticker » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
+- [ ] Stats **« Par sticker »** : un onglet par métrique ; **camembert** pour mots/caractères/phrases (parts = stickers, légende colorée avec valeur), **barres horizontales** pour les indices ; un node compte dans chaque sticker qu'il porte ; aucun sticker posé → message « Aucun node n'a de sticker »
 - [ ] Barre de statut : compteur du document courant **+ total du projet** (mots)
 - [ ] Barre de formatage au-dessus de l'éditeur : sélectionner du texte → B/I/U appliquent gras/italique/souligné, la combo applique la taille, le bouton « A » ouvre le sélecteur de couleur et applique la couleur de texte (persistée dans le HTML du document)
 - [ ] Onglet **Wiki** : flèche **◂/▸** en haut à gauche → clic masque l'arborescence (elle se rétracte sur le côté, la page wiki prend toute la largeur) et la flèche devient ▸ ; reclic → arbre réaffiché avec ses tailles d'avant
@@ -56,6 +65,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] **Accueil** : contenu centré, boutons « Nouveau projet… / Ouvrir un projet… » larges ; **aucune barre de statut** en bas (compteurs/sauvegarde/backup) tant qu'aucun projet n'est ouvert ; elle réapparaît à l'ouverture d'un projet ; lignes de récents : gros titre du projet + chemin en petit, label Backups + ▸ à droite
 - [ ] Menu **Fichier → Ouvrir un backup** grisé quand le projet n'a aucun backup ; actif dès qu'un backup existe
 - [ ] Menu **Son** (dédié, hors Affichage) : checkbox « Sons de machine à écrire » persistée
+- [ ] Slider de chaleur **plafonné à 40** (ratio max 0,4 — au-delà la page est trop teintée) + **menu déroulant de couleur** à côté (Orange / Vert) : changer la couleur → la page vire au vert ; valeur et couleur persistées par projet (`editor_warmth`, `editor_warmth_color`) et restaurées à la réouverture
+- [ ] Thèmes : 5 disponibles (Clair, Sombre, Sépia, Océan, **Forêt**) ; en Océan, les menus (barre + déroulants) restent **lisibles** (texte clair) ; chaque thème a son QSS + sa QPalette
 - [ ] Tant qu'aucun node n'est ouvert : éditeur et Notes **grisés**, barre de formatage (formatage + police) et slider de chaleur **masqués** ; clic sur un node → tout réapparaît ; idem wiki tant qu'aucun wikinode n'est ouvert (barre wiki masquée). **Clic dans la zone vide de l'arbre (désélection du node) → document fermé, barre de formatage masquée** ; idem dans l'arbre wiki (désélection du wikinode → barre wiki masquée) En mode sans distraction (F11), les barres sont masquées même avec un node ouvert
 - [ ] Barre de formatage : **alignements** (boutons ←/≡/→/☰ ou Ctrl+L/E/R/J) appliqués au paragraphe ; menu **¶** : retrait de première ligne ±, interligne (simple/1,15/1,5/double), espace après (0/6/12/18 pt)
 - [ ] Tabulation par défaut = **1,25 cm** (retrait manuscrit) ; Projet → Options du projet → modifier la valeur (cm) → appliquée aux éditeurs et persistée (`tab_stop_cm` dans `project.json`)
@@ -63,7 +74,26 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Barre de formatage : le sélecteur de police (à côté de la taille) liste les polices système, reflète la police courante et est **recherchable en tapant** (champ éditable + compléteur par sous-chaîne, ex. « garam » → Garamond) ; changer la police avec du texte sélectionné → appliqué (`font-family` dans le HTML)
 - [ ] Appuyer sur **Entrée** → nouveau paragraphe qui démarre par une **tabulation** (retrait 1,25 cm) ; Projet → Options du projet → décocher « Entrée avec tabulation » → Entrée = paragraphe simple, sans tab ; option persistée (`enter_indent`)
 - [ ] À l'accueil, le bouton **▸** des backups d'une ligne de récent prend la couleur du thème (et gris quand désactivé)
+- [ ] **« Nouveau projet… »** : choisir un **dossier racine** → saisir le **nom** → le cocon est créé dans `<racine>/<nom nettoyé>` (ex. « Mon/Projet:*Test » → dossier « Mon_Projet__Test », `project.json` avec le nom d'origine) ; racine annulée ou nom vide → rien n'est créé ; sous-dossier déjà existant/non vide → avertissement, aucun écrasement
+- [ ] Le troisième onglet du panneau droit s'appelle **« Glossaire »**
+
+- [ ] **Déplacer un projet sur une autre machine** : copier le dossier du cocon à la main, puis « Ouvrir un projet… » sur l'autre machine → tout le contenu est là (nodes, wiki, notes, backups, stats) ; le menu Fichier ne propose **plus** d'export/import `.cocoon` (feature retirée : inutile, le cocon est un simple dossier)
+
+- [ ] Menu **Affichage → Correcteur orthographique** (checkbox, activé par défaut, persisté) : fautes soulignées en **ondulé rouge** dans l'éditeur ; décocher → plus de soulignement
+- [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
+- [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
+
+- [ ] Onglet **Glossaire** (panneau droit, onglet sous le bloc Notes, à côté de Wiki) : champ + bouton d'ajout → le mot apparaît dans la liste, dans `glossary` de `project.json` et dans les sources de l'autocomplétion ; clic droit sur un mot → « Supprimer » → il disparaît
+- [ ] **Lien visuel Notes ↔ node** : en-tête au-dessus de l'éditeur avec le fil d'Ariane du node ouvert (« Chapitre 1 › Scène 1.1 ») ; bloc Notes en haut à droite avec en-tête « Notes · <titre du node> » ; si le node a un sticker, l'en-tête Notes a une bordure de la couleur du sticker ; sans node ouvert → en-tête et bloc Notes masqués
+- [ ] Taper **2 lettres** d'un mot connu (glossaire ou mot fréquent du projet) dans l'éditeur → popup de suggestions sous le curseur ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
+- [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
 
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
+
+## Packaging (binaires standalone)
+
+- [ ] `pip install -r requirements.txt -r requirements-build.txt` puis `pyinstaller cocoon.spec --clean --noconfirm` → `dist/Cocoon(.exe)` existe et démarre sans erreur
+- [ ] Dans le binaire gelé, logo + thèmes QSS + dictionnaires du correcteur sont trouvés (chemins `Path(__file__)` → `sys._MEIPASS`) : ouvrir un projet, changer de thème, activer le correcteur FR → fautes soulignées en rouge
+- [ ] Tag `v*` poussé → workflow `release.yml` build les 2 binaires et crée la Release GitHub (nécessite « Allow all actions » dans Settings → Actions → General)

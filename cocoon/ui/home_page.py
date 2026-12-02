@@ -1,8 +1,10 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : contenu centré, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = paysage (resources/images/home_landscape.jpg) en transparence teinté du thème, château vectoriel animé (drapeaux au vent), contenu centré, gros boutons d'action, liste de récents soignée."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QContextMenuEvent
+from PySide6.QtGui import QColor, QContextMenuEvent, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
+    QGraphicsBlurEffect,
+    QGraphicsScene,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -17,6 +19,16 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
+from .icons import LANDSCAPE_PATH
+
+HOME_BG_OPACITY = 0.75
+"""Opacité du paysage de fond (statique, bien visible ; le voile du thème adoucit légèrement)."""
+
+HOME_BG_BLUR_RADIUS = 6.0
+"""Rayon du flou appliqué au paysage de fond (rendu « flouté » derrière le panneau central)."""
+
+HOME_BG_TINT_ALPHA = 30
+"""Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
 
 
 class HomePage(QWidget):
@@ -40,6 +52,12 @@ class HomePage(QWidget):
         layout.addWidget(self.title_label)
         layout.addSpacing(24)
 
+        self.panel = QWidget()
+        self.panel.setObjectName("home_panel")
+        self.panel.setMaximumWidth(640)
+        panel_layout = QVBoxLayout(self.panel)
+        panel_layout.setContentsMargins(16, 16, 16, 16)
+
         container = QWidget()
         container.setObjectName("home_container")
         container.setMaximumWidth(560)
@@ -55,19 +73,66 @@ class HomePage(QWidget):
         self.btn_open.setMinimumHeight(40)
         self.btn_open.clicked.connect(self.openProjectRequested)
         container_layout.addWidget(self.btn_open)
-        layout.addWidget(container, alignment=Qt.AlignmentFlag.AlignHCenter)
-        layout.addSpacing(24)
+        panel_layout.addWidget(container, alignment=Qt.AlignmentFlag.AlignHCenter)
+        panel_layout.addSpacing(24)
 
         self.recent_label = QLabel()
         self.recent_label.setObjectName("recent_label")
-        layout.addWidget(self.recent_label, alignment=Qt.AlignmentFlag.AlignHCenter)
+        panel_layout.addWidget(self.recent_label, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.recent_list = QListWidget()
         self.recent_list.setObjectName("recent_list")
         self.recent_list.setMaximumWidth(720)
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
-        layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
+        self._list_viewport = self.recent_list.viewport()
+        self._list_viewport.installEventFilter(self)
+        panel_layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
+        layout.addWidget(self.panel, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
+        self._bg_cache: QPixmap | None = None
         self.retranslate()
+
+    def _background_pixmap(self) -> QPixmap | None:
+        """Retourne le paysage de fond mis à l'échelle du widget (cover) puis flouté (QGraphicsBlurEffect), mis en cache ; None si le fichier est absent."""
+        if not LANDSCAPE_PATH.exists():
+            return None
+        if self._bg_cache is None or self._bg_cache.size() != self.size():
+            base = QPixmap(str(LANDSCAPE_PATH))
+            scaled = base.scaled(
+                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation
+            )
+            scene = QGraphicsScene()
+            item = scene.addPixmap(scaled)
+            blur = QGraphicsBlurEffect()
+            blur.setBlurRadius(HOME_BG_BLUR_RADIUS)
+            item.setGraphicsEffect(blur)
+            out = QPixmap(scaled.size())
+            out.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(out)
+            scene.render(painter)
+            painter.end()
+            self._bg_cache = out
+        return self._bg_cache
+
+    def paintEvent(self, event) -> None:
+        """Peint le fond : couleur de fenêtre du thème, puis le paysage en transparence (HOME_BG_OPACITY) voilé de la couleur du thème (HOME_BG_TINT_ALPHA) — le tout derrière les widgets enfants."""
+        super().paintEvent(event)
+        pix = self._background_pixmap()
+        painter = QPainter(self)
+        window_color = self.palette().color(QPalette.ColorRole.Window)
+        painter.fillRect(self.rect(), window_color)
+        if pix is not None:
+            painter.setOpacity(HOME_BG_OPACITY)
+            painter.drawPixmap(self.rect(), pix)
+            painter.setOpacity(1.0)
+            tint = QColor(window_color)
+            tint.setAlpha(HOME_BG_TINT_ALPHA)
+            painter.fillRect(self.rect(), tint)
+        painter.end()
+
+    def resizeEvent(self, event) -> None:
+        """Invalide le cache du fond quand la page est redimensionnée."""
+        super().resizeEvent(event)
+        self._bg_cache = None
 
     def retranslate(self) -> None:
         """Met à jour les textes traduits et rafraîchit la liste des récents."""
@@ -118,7 +183,13 @@ class HomePage(QWidget):
             self.recent_list.setItemWidget(item, row)
 
     def eventFilter(self, obj, event) -> bool:
-        """Intercepte double-clic (ouverture) et clic droit (menu contextuel) sur une ligne de récent."""
+        """Intercepte le clic dans le vide de la liste (désélectionne le projet), le double-clic (ouverture) et le clic droit (menu) sur une ligne de récent."""
+        if obj is self._list_viewport and event.type() == QEvent.Type.MouseButtonPress:
+            pos = event.position().toPoint() if hasattr(event, "position") else event.pos()
+            if self.recent_list.itemAt(pos) is None:
+                self.recent_list.clearSelection()
+                self.recent_list.setCurrentRow(-1)
+            return False
         if event.type() == QEvent.Type.MouseButtonDblClick and obj.property("recent_path"):
             self.openRecentRequested.emit(obj.property("recent_path"))
             return True

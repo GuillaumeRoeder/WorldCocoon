@@ -5,9 +5,10 @@ import shutil
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QSize, Qt
-from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QInputDialog,
@@ -26,14 +27,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import backup, stats, storage
+from ..core import backup, prefs, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
-from ..core.manuscript import build_manuscript
-from ..core.project import DEFAULT_TAB_STOP_CM, Project
+from ..core.manuscript import build_manuscript, iter_nodes
+from ..core.stats import html_to_text
+from ..core.project import DEFAULT_TAB_STOP_CM, EDITOR_WARMTH_MAX, WARMTH_COLORS, WARMTH_TARGETS, Project
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
+from ..core.spell import SpellChecker, split_words
+from ..core import spell as spell_core
+from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
 from .editor import Editor
 from .format_bar import FormatBar
@@ -41,6 +46,7 @@ from .home_page import HomePage
 from .icons import logo_icon
 from .project_options import ProjectOptionsDialog
 from .side_panel import SidePanel
+from .spell_highlighter import SpellHighlighter
 from .stats_dialog import StatsDialog
 from .sticker_dialog import StickerDialog
 from .themes import THEMES, apply_theme, current_theme, set_theme
@@ -63,6 +69,7 @@ class MainWindow(QMainWindow):
         self.backup_save_refused = False
         self._focus_mode = False
         self._focus_sizes: list | None = None
+        self._ac_words_cache: list | None = None
         self._build_ui()
         apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
@@ -89,6 +96,12 @@ class MainWindow(QMainWindow):
         self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.editor = Editor()
         self.editor.textChanged.connect(self._on_text_changed)
+        self._spell_checker: SpellChecker | None = None
+        self.spell_highlighter = SpellHighlighter(
+            self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
+        )
+        self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
         self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
         self.side.wiki_tree.itemSelectionChanged.connect(self._on_wiki_selection_changed)
@@ -97,9 +110,18 @@ class MainWindow(QMainWindow):
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
         self.side.notes_edit.textChanged.connect(self._on_notes_changed)
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
+        self.side.wordAddRequested.connect(self._on_word_add)
+        self.side.wordRemoveRequested.connect(self._on_word_remove)
+        self.autocompleter = WordAutocompleter(
+            self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
+        )
+        self.editor.set_autocompleter(self.autocompleter)
         self.editor_container = QWidget()
         editor_layout = QVBoxLayout(self.editor_container)
         editor_layout.setContentsMargins(0, 0, 0, 0)
+        self.doc_header = QLabel()
+        self.doc_header.setObjectName("doc_header")
+        editor_layout.addWidget(self.doc_header)
         self.format_bar = FormatBar()
         self.format_bar.set_editor(self.editor)
         editor_layout.addWidget(self.format_bar)
@@ -109,11 +131,16 @@ class MainWindow(QMainWindow):
         warmth_layout.setContentsMargins(6, 0, 6, 0)
         self.warmth_label = QLabel()
         self.warmth_slider = QSlider(Qt.Orientation.Horizontal)
-        self.warmth_slider.setRange(0, 100)
+        self.warmth_slider.setRange(0, EDITOR_WARMTH_MAX)
         self.warmth_slider.setMaximumWidth(220)
         self.warmth_slider.valueChanged.connect(self._on_warmth_changed)
+        self.warmth_color_combo = QComboBox()
+        for color in WARMTH_COLORS:
+            self.warmth_color_combo.addItem(tr("warmth_" + color), color)
+        self.warmth_color_combo.currentIndexChanged.connect(self._on_warmth_color_changed)
         warmth_layout.addWidget(self.warmth_label)
         warmth_layout.addWidget(self.warmth_slider)
+        warmth_layout.addWidget(self.warmth_color_combo)
         warmth_layout.addStretch(1)
         editor_layout.addWidget(self.warmth_bar)
         self.splitter.addWidget(self.tree)
@@ -207,6 +234,25 @@ class MainWindow(QMainWindow):
             self._theme_group.addAction(action)
             self._theme_actions[name] = action
         menu_view.addSeparator()
+        self.action_autocomplete = menu_view.addAction(tr("autocomplete_enable"))
+        self.action_autocomplete.setCheckable(True)
+        self.action_autocomplete.setChecked(prefs.ac_enabled())
+        self.action_autocomplete.triggered.connect(lambda checked: prefs.set_ac_enabled(checked))
+        self.action_spell = menu_view.addAction(tr("spell_enable"))
+        self.action_spell.setCheckable(True)
+        self.action_spell.setChecked(spell_core.spell_enabled())
+        self.action_spell.triggered.connect(lambda checked: self._set_spell_enabled(checked))
+        menu_spell_lang = menu_view.addMenu(tr("spell_lang_menu"))
+        self._spell_lang_group = QActionGroup(self)
+        self._spell_lang_actions = {}
+        for lang in spell_core.available_languages() or ["fr"]:
+            label = "Français" if lang == "fr" else "English"
+            action = menu_spell_lang.addAction(label)
+            action.setCheckable(True)
+            action.triggered.connect(lambda checked=False, value=lang: self._set_spell_lang(value))
+            self._spell_lang_group.addAction(action)
+            self._spell_lang_actions[lang] = action
+        menu_view.addSeparator()
         action_stats = menu_view.addAction(tr("stats_menu"))
         action_stats.triggered.connect(self.open_stats_dialog)
         menu_sound = self.menuBar().addMenu(tr("menu_sound"))
@@ -222,19 +268,27 @@ class MainWindow(QMainWindow):
         else:
             self.setWindowTitle(f"{tr('app_title')} — {self.project.data.get('name', '')}")
         self.home.retranslate()
-        self.side.setTabText(0, tr("tab_notes"))
-        self.side.setTabText(1, tr("tab_wiki"))
+        self.side.tabs.setTabText(0, tr("tab_wiki"))
+        self.side.tabs.setTabText(1, tr("tab_glossary"))
+        self._update_doc_header()
         self.mode_label.setText(tr("save_mode"))
         self.radio_auto.setText(tr("mode_auto"))
         self.radio_manual.setText(tr("mode_manual"))
         self.btn_backup.setText(tr("backup"))
         self.btn_home.setToolTip(tr("home_button"))
         self.warmth_label.setText(tr("warmth"))
+        for index, color in enumerate(WARMTH_COLORS):
+            self.warmth_color_combo.setItemText(index, tr("warmth_" + color))
         self.format_bar.retranslate()
         self.side.wiki_format_bar.retranslate()
         self._build_menus()
         self.action_focus.setChecked(self._focus_mode)
         self.action_sounds.setChecked(sounds_enabled())
+        self.action_spell.setChecked(spell_core.spell_enabled())
+        self.action_autocomplete.setChecked(prefs.ac_enabled())
+        current_spell_lang = self.project.get_spell_lang() if self.project is not None else "fr"
+        for lang, action in self._spell_lang_actions.items():
+            action.setChecked(lang == current_spell_lang)
         for name, action in self._theme_actions.items():
             action.setChecked(name == current_theme())
         self._update_status()
@@ -341,17 +395,19 @@ class MainWindow(QMainWindow):
             self._mark_dirty()
 
     def new_project(self) -> None:
-        """Crée un nouveau projet (dossier vide + nom) avec un node « Première note » par défaut."""
-        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
-        if not folder:
-            return
-        if storage.project_file(folder).exists():
-            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+        """Crée un nouveau projet : on choisit d'abord le dossier racine, puis le nom du projet, et le cocon est créé dans <racine>/<nom nettoyé> ; un node « Première note » est ajouté par défaut."""
+        root = QFileDialog.getExistingDirectory(self, tr("choose_root_folder"))
+        if not root:
             return
         name, ok = QInputDialog.getText(self, tr("new_project"), tr("project_name"))
         if not ok or not name.strip():
             return
-        self.project = Project.create(folder, name.strip(), current_language())
+        name = name.strip()
+        folder = str(Path(root) / storage.sanitize_folder_name(name))
+        if storage.project_file(folder).exists() or (Path(folder).exists() and any(Path(folder).iterdir())):
+            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
+            return
+        self.project = Project.create(folder, name, current_language())
         default_mode = str(QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto"))
         self.project.set_save_mode(default_mode)
         self.project.autosave = default_mode == "auto"
@@ -366,6 +422,8 @@ class MainWindow(QMainWindow):
         default_node = self.project.add_node(title=tr("default_node"))
         add_recent(folder, name.strip())
         self._exit_focus()
+        self._refresh_spell_checker()
+        self._refresh_glossary()
         self._reload_tree(reveal_id=default_node["id"] if default_node else None)
         self._reload_wiki()
         self._reload_backup_menu()
@@ -434,6 +492,8 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.blockSignals(False)
         add_recent(folder, project.data.get("name", ""))
         self._exit_focus()
+        self._refresh_spell_checker()
+        self._refresh_glossary()
         self._reload_tree()
         self._reload_wiki()
         self._reload_backup_menu()
@@ -464,6 +524,8 @@ class MainWindow(QMainWindow):
         self._reload_tree()
         self._reload_wiki()
         self.home.refresh()
+        self._refresh_spell_checker()
+        self._refresh_glossary()
         self._load_warmth()
         self._apply_tab_stops()
         self._apply_default_font()
@@ -620,12 +682,48 @@ class MainWindow(QMainWindow):
         self.side.notes_edit.blockSignals(True)
         self.side.notes_edit.setHtml(self.project.get_notes(doc_id))
         self.side.notes_edit.blockSignals(False)
+        self._update_doc_header()
         self._update_status()
 
     def _on_text_changed(self) -> None:
-        """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
+        """À chaque frappe dans l'éditeur : sauvegarde le document courant, invalide le cache de complétion, met à jour la barre de statut."""
         self._save_current_document()
+        self._ac_words_cache = None
         self._update_status()
+
+    def _autocomplete_words(self) -> list:
+        """Mots proposés à la complétion : glossaire « Mots » du projet (prioritaires) + mots du manuscrit (fréquence ≥ 2, longueur ≥ 3), triés par fréquence desc puis alpha. Mis en cache, invalidé à chaque frappe."""
+        if self.project is None:
+            return []
+        if self._ac_words_cache is None:
+            counts = {}
+            for node in iter_nodes(self.project.data["tree"]):
+                html = self.pending_docs.get(node["id"])
+                if html is None:
+                    html = self.project.load_document(node["id"])
+                for word, _start, _length in split_words(html_to_text(html)):
+                    if len(word) >= 3:
+                        counts[word.lower()] = counts.get(word.lower(), 0) + 1
+            for word in self.project.get_glossary():
+                counts[word.lower()] = counts.get(word.lower(), 0) + 100
+            self._ac_words_cache = sorted(counts, key=lambda w: (-counts[w], w))
+        return self._ac_words_cache
+
+    def _refresh_glossary(self) -> None:
+        """Recharge l'onglet Mots depuis le glossaire du projet et invalide le cache de complétion."""
+        self._ac_words_cache = None
+        self.side.refresh_glossary(self.project.get_glossary() if self.project is not None else [])
+
+    def _on_word_add(self, word: str) -> None:
+        """Ajoute un mot au glossaire du projet (onglet Mots) et rafraîchit la liste + la complétion."""
+        if self.project is not None and self.project.add_glossary_word(word):
+            self._refresh_glossary()
+
+    def _on_word_remove(self, word: str) -> None:
+        """Retire un mot du glossaire du projet (clic droit dans l'onglet Mots)."""
+        if self.project is not None:
+            self.project.remove_glossary_word(word)
+            self._refresh_glossary()
 
     def _on_notes_changed(self) -> None:
         """Enregistre la note (HTML) du node courant à chaque modification."""
@@ -649,6 +747,22 @@ class MainWindow(QMainWindow):
             and self.project.get_wikinode(self.current_wiki) is not None
         )
 
+    def _update_doc_header(self) -> None:
+        """Met à jour l'en-tête au-dessus de l'éditeur (fil d'Ariane « racine › … › node ») et l'en-tête du bloc Notes (« Notes · <node> » + couleur de son sticker) ; vide les deux sans node ouvert."""
+        if self.project is None or self.current_doc_id is None:
+            self.doc_header.setText("")
+            self.side.set_notes_node(None)
+            return
+        path = self.project.node_path(self.current_doc_id)
+        self.doc_header.setText(" › ".join(path))
+        color = None
+        node = self.project.find(self.current_doc_id)
+        if node is not None and node.get("sticker"):
+            sticker = next((s for s in self.project.list_stickers() if s.get("id") == node["sticker"]), None)
+            if sticker is not None:
+                color = sticker.get("color")
+        self.side.set_notes_node(path[-1] if path else None, color)
+
     def _sync_editors_enabled(self) -> None:
         """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
 
@@ -660,13 +774,16 @@ class MainWindow(QMainWindow):
         self.editor.setEnabled(enabled)
         self.format_bar.setEnabled(enabled)
         self.format_bar.setVisible(enabled and not self._focus_mode)
+        self.doc_header.setVisible(enabled and not self._focus_mode)
         self.warmth_slider.setEnabled(enabled)
         self.warmth_bar.setVisible(enabled and not self._focus_mode)
         self.side.notes_edit.setEnabled(enabled)
+        self.side.notes_container.setVisible(enabled)
         wiki_enabled = self._wiki_editing_enabled()
         self.side.wiki_edit.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setVisible(wiki_enabled and not self._focus_mode)
+        self._update_doc_header()
 
     def _sync_statusbar(self) -> None:
         """Affiche la barre de statut (compteurs, mode de sauvegarde, bouton Backup) uniquement avec un projet ouvert, hors mode sans distraction."""
@@ -721,24 +838,41 @@ class MainWindow(QMainWindow):
             self._touch()
 
     def _apply_warmth(self, value: int) -> None:
-        """Applique au fond de l'éditeur un dégradé blanc → orange chaud selon la valeur 0–100."""
+        """Applique au fond de l'éditeur un dégradé blanc → couleur choisie (orange ou vert) selon la valeur 0–100."""
         try:
             ratio = max(0, min(100, int(value))) / 100.0
         except (TypeError, ValueError):
             ratio = 0.0
+        warmth_color = self.project.get_editor_warmth_color() if self.project is not None else "orange"
+        target = WARMTH_TARGETS.get(warmth_color, WARMTH_TARGETS["orange"])
         color = QColor(
-            int(255 + (255 - 255) * ratio),
-            int(255 + (214 - 255) * ratio),
-            int(255 + (150 - 255) * ratio),
+            int(255 + (target[0] - 255) * ratio),
+            int(255 + (target[1] - 255) * ratio),
+            int(255 + (target[2] - 255) * ratio),
         )
         self.editor.setStyleSheet(f"QTextEdit {{ background-color: {color.name()}; }}")
 
+    def _on_warmth_color_changed(self, index: int) -> None:
+        """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
+        color = self.warmth_color_combo.itemData(index)
+        if color is None:
+            return
+        if self.project is not None:
+            self.project.set_editor_warmth_color(str(color))
+            self._touch()
+        self._apply_warmth(self.warmth_slider.value())
+
     def _load_warmth(self) -> None:
-        """Charge la chaleur persistée du projet dans le slider (sans émettre) et applique la couleur."""
+        """Charge la chaleur et la couleur persistées du projet (slider + menu déroulant, sans émettre) et applique la couleur."""
         value = self.project.get_editor_warmth() if self.project is not None else 0
+        warmth_color = self.project.get_editor_warmth_color() if self.project is not None else "orange"
         self.warmth_slider.blockSignals(True)
         self.warmth_slider.setValue(value)
         self.warmth_slider.blockSignals(False)
+        index = self.warmth_color_combo.findData(warmth_color)
+        self.warmth_color_combo.blockSignals(True)
+        self.warmth_color_combo.setCurrentIndex(index if index >= 0 else 0)
+        self.warmth_color_combo.blockSignals(False)
         self._apply_warmth(value)
 
     def toggle_focus(self) -> None:
@@ -795,6 +929,65 @@ class MainWindow(QMainWindow):
             self._apply_default_font()
             self.home.refresh()
 
+    def _refresh_spell_checker(self) -> None:
+        """Recrée le SpellChecker (langue du projet + mots perso user.dic) et relance le soulignement de l'éditeur."""
+        lang = self.project.get_spell_lang() if self.project is not None else spell_core.DEFAULT_LANG
+        user_words = self.project.load_user_words() if self.project is not None else []
+        self._spell_checker = SpellChecker(lang, user_words)
+        self.spell_highlighter.rehighlight()
+        if spell_core.spell_enabled() and not self._spell_checker.active:
+            self.statusBar().showMessage(tr("spell_unavailable"), 10000)
+
+    def _set_spell_enabled(self, enabled: bool) -> None:
+        """Active/désactive le correcteur (persisté globalement) et relance le soulignement."""
+        spell_core.set_spell_enabled(enabled)
+        self.spell_highlighter.rehighlight()
+
+    def _set_spell_lang(self, lang: str) -> None:
+        """Change la langue du correcteur (persistée par projet) et recrée le SpellChecker."""
+        if self.project is not None:
+            self.project.set_spell_lang(lang)
+        self._refresh_spell_checker()
+        current = self.project.get_spell_lang() if self.project is not None else spell_core.DEFAULT_LANG
+        for name, action in self._spell_lang_actions.items():
+            action.setChecked(name == current)
+
+    def _build_editor_context_menu(self, pos) -> QMenu:
+        """Construit le menu contextuel de l'éditeur (testable hors UI, sans l'ouvrir) : si le mot sous le curseur est fautif, suggestions + « ajouter au dictionnaire » en tête, puis le menu standard."""
+        menu = QMenu(self)
+        cursor = self.editor.cursorForPosition(pos)
+        cursor.select(QTextCursor.SelectionType.WordUnderCursor)
+        word = cursor.selectedText()
+        checker = self._spell_checker
+        if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
+            for suggestion in checker.suggest(word)[:8]:
+                action = menu.addAction(suggestion)
+                action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
+            menu.addSeparator()
+            action_add = menu.addAction(tr("spell_add_dict"))
+            action_add.triggered.connect(lambda checked=False, w=word: self._add_spell_word(w))
+            menu.addSeparator()
+        standard = self.editor.createStandardContextMenu()
+        menu.addActions(standard.actions())
+        return menu
+
+    def _on_editor_context_menu(self, pos) -> None:
+        """Ouvre le menu contextuel de l'éditeur (suggestions du correcteur en tête si mot fautif, puis menu standard)."""
+        menu = self._build_editor_context_menu(pos)
+        menu.exec(self.editor.viewport().mapToGlobal(pos))
+
+    def _replace_word(self, cursor: QTextCursor, text: str) -> None:
+        """Remplace le mot sélectionné par la suggestion choisie."""
+        cursor.insertText(text)
+
+    def _add_spell_word(self, word: str) -> None:
+        """Ajoute le mot au user.dic du projet et au SpellChecker, puis relance le soulignement."""
+        if self.project is not None:
+            self.project.add_user_word(word)
+        if self._spell_checker is not None:
+            self._spell_checker.add_user_word(word)
+        self.spell_highlighter.rehighlight()
+
     def open_stats_dialog(self) -> None:
         """Ouvre le dialogue des statistiques (document courant, projet, historique)."""
         if not self._ensure_project():
@@ -840,6 +1033,22 @@ class MainWindow(QMainWindow):
                 self._touch()
                 self._reload_tree()
             return
+        if item is not None:
+            node = self.project.find(item.data(0, ROLE_ID))
+            if node is not None and node.get("root"):
+                menu = QMenu(self)
+                action_child = menu.addAction(tr("add_child_node"))
+                action_rename = menu.addAction(tr("rename"))
+                chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
+                if chosen == action_child:
+                    self._ask_add_node(item.data(0, ROLE_ID))
+                elif chosen == action_rename:
+                    title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
+                    if ok and title.strip():
+                        self.project.rename(item.data(0, ROLE_ID), title.strip())
+                        self._touch()
+                        self._reload_tree()
+                return
         menu = QMenu(self)
         action_add = action_child = action_sibling = action_wrap = None
         action_rename = action_delete = None
@@ -909,6 +1118,7 @@ class MainWindow(QMainWindow):
         """Ouvre le gestionnaire de stickers (ajout/suppression de couleurs)."""
         dialog = StickerDialog(self.project, self)
         dialog.changed.connect(self._reload_tree)
+        dialog.changed.connect(self._update_doc_header)
         dialog.exec()
 
     def _ensure_project(self) -> bool:
@@ -942,6 +1152,22 @@ class MainWindow(QMainWindow):
                 self._touch()
                 self._reload_wiki()
             return
+        if item is not None:
+            wnode = self.project.get_wikinode(item.data(0, ROLE_ID))
+            if wnode is not None and wnode.get("root"):
+                menu = QMenu(self)
+                action_child = menu.addAction(tr("wikinode_child"))
+                action_rename = menu.addAction(tr("rename"))
+                chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+                if chosen == action_child:
+                    self._ask_add_wikinode(item.data(0, ROLE_ID))
+                elif chosen == action_rename:
+                    title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
+                    if ok and title.strip():
+                        self.project.rename_wikinode(item.data(0, ROLE_ID), title.strip())
+                        self._touch()
+                        self._reload_wiki()
+                return
         menu = QMenu(self)
         action_add = action_child = action_sibling = None
         action_rename = action_delete = None
@@ -1007,8 +1233,9 @@ class MainWindow(QMainWindow):
         self.side.wiki_tree.sync_contents(self.project.data["wiki"])
         self.side.wiki_tree.sync_contents(self.project.data.get("wiki_trash", []))
         wiki, wiki_trash = self.side.wiki_tree.collect_with_trash()
+        wiki, wiki_trash_extra = self.project.sanitize_tree(wiki)
         self.project.data["wiki"] = wiki
-        self.project.data["wiki_trash"] = wiki_trash
+        self.project.data["wiki_trash"] = wiki_trash + wiki_trash_extra
         self.project.save()
         self._touch()
 
@@ -1017,8 +1244,9 @@ class MainWindow(QMainWindow):
         if self.project is None:
             return
         nodes, trash = self.tree.collect_with_trash()
+        nodes, trash_extra = self.project.sanitize_tree(nodes)
         self.project.data["tree"] = nodes
-        self.project.data["trash"] = trash
+        self.project.data["trash"] = trash + trash_extra
         self.project.save()
         self._touch()
 

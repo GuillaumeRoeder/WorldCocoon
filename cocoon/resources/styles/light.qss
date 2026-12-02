@@ -33,9 +33,27 @@ HomePage QPushButton#home_action:hover { background-color: #e8e8e8; }
 HomePage QListWidget#recent_list { border: none; background: transparent; }
 HomePage QListWidget#recent_list::item { padding: 4px; border-radius: 6px; }
 HomePage QListWidget#recent_list::item:selected { background-color: #3a6ea5; }
+HomePage QListWidget#recent_list::item:hover { background-color: #e8e8e8; }
 HomePage QLabel#recent_name { font-size: 12pt; font-weight: 600; }
 HomePage QLabel#recent_path_label { font-size: 9pt; color: #9a9a9a; }
 
 HomePage QToolButton { color: #1a1a1a; background: transparent; border: none; font-size: 12pt; padding: 2px 6px; }
 HomePage QToolButton:hover { background-color: #e8e8e8; border-radius: 4px; }
 HomePage QToolButton:disabled { color: #9a9a9a; }
+
+#doc_header {
+    font-weight: 600;
+    font-size: 13pt;
+    padding: 2px 8px;
+}
+#notes_header {
+    font-weight: 600;
+    padding: 2px 4px;
+}
+
+HomePage #home_panel { background-color: rgba(240,240,240,225); border-radius: 10px; }
+
+QMenuBar { background-color: #f0f0f0; color: #1a1a1a; }
+QMenuBar::item:selected { background-color: #e8e8e8; color: #1a1a1a; }
+QMenu::item { color: #1a1a1a; }
+QMenu::item:disabled { color: #e8e8e8; }

@@ -6,7 +6,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
-THEMES = ["light", "dark", "sepia", "ocean"]
+THEMES = ["light", "dark", "sepia", "ocean", "forest"]
 
 RESOURCES_DIR = Path(__file__).resolve().parent.parent / "resources"
 STYLES_DIR = RESOURCES_DIR / "styles"
@@ -75,6 +75,22 @@ _THEME_COLORS = {
         "tooltip_base": "#1d3d5c",
         "tooltip_text": "#dce9f5",
         "link": "#4fc3f7",
+    },
+    "forest": {
+        "window": "#1e2b1e",
+        "window_text": "#dcecd8",
+        "base": "#243524",
+        "alternate_base": "#2f4430",
+        "text": "#dcecd8",
+        "button": "#2f4430",
+        "button_text": "#dcecd8",
+        "highlight": "#7cb342",
+        "highlighted_text": "#10200f",
+        "disabled_text": "#7a8f76",
+        "disabled_button_text": "#7a8f76",
+        "tooltip_base": "#243524",
+        "tooltip_text": "#dcecd8",
+        "link": "#7cb342",
     },
 }
 

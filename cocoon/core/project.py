@@ -6,9 +6,28 @@ Aucune widget Qt ici : ce module est testable hors interface.
 import uuid
 from pathlib import Path
 
-from . import fonts, stats, storage
+from . import fonts, spell, stats, storage
 
 DEFAULT_TAB_STOP_CM = 1.25
+
+WARMTH_COLORS = ["orange", "green"]
+"""Couleurs de chauffe de page disponibles (menu déroulant à côté du slider)."""
+
+EDITOR_WARMTH_MAX = 40
+"""Plafond du slider de chaleur (0–40, soit un ratio max de 0,4) : au-delà, la page est trop teintée pour rester lisible."""
+
+WARMTH_TARGETS = {"orange": (255, 214, 150), "green": (170, 225, 170)}
+"""Couleur cible (R,G,B) atteinte à 100 % de chaleur, par couleur choisie."""
+
+
+def root_title(language: str = "fr") -> str:
+    """Titre du node racine du manuscrit selon la langue du projet (« Livre » en FR, « Book » sinon)."""
+    return {"fr": "Livre"}.get(language, "Book")
+
+
+def wiki_root_title(language: str = "fr") -> str:
+    """Titre du wikinode racine du wiki (« Wiki »)."""
+    return "Wiki"
 
 
 def new_id() -> str:
@@ -56,6 +75,8 @@ class Project:
         """Construit le projet depuis un dossier racine et son dict (déjà normalisé)."""
         self.root = root
         self.data = _normalize(data)
+        self.ensure_root()
+        self.ensure_wiki_root()
         self.autosave = True
         self.view_dir = None
 
@@ -92,20 +113,31 @@ class Project:
         return None
 
     def get_editor_warmth(self) -> int:
-        """Retourne la chaleur de page persistée (0–100), 0 par défaut."""
+        """Retourne la chaleur de page persistée (bornée à 0–EDITOR_WARMTH_MAX = 0–40), 0 par défaut."""
         try:
-            return max(0, min(100, int(self.data.get("editor_warmth", 0))))
+            return max(0, min(EDITOR_WARMTH_MAX, int(self.data.get("editor_warmth", 0))))
         except (TypeError, ValueError):
             return 0
 
     def set_editor_warmth(self, value: int) -> None:
-        """Persiste la chaleur de page (bornée à 0–100) dans le projet."""
+        """Persiste la chaleur de page (bornée à 0–EDITOR_WARMTH_MAX) dans le projet."""
         try:
-            value = max(0, min(100, int(value)))
+            value = max(0, min(EDITOR_WARMTH_MAX, int(value)))
         except (TypeError, ValueError):
             return
         self.data["editor_warmth"] = value
         self.save()
+
+    def get_editor_warmth_color(self) -> str:
+        """Retourne la couleur de chauffe de page persistée (« orange » par défaut, « green » sinon) — voir WARMTH_COLORS."""
+        color = self.data.get("editor_warmth_color", "orange")
+        return color if color in WARMTH_COLORS else "orange"
+
+    def set_editor_warmth_color(self, color: str) -> None:
+        """Persiste la couleur de chauffe de page (« orange » ou « green ») dans le projet."""
+        if color in WARMTH_COLORS:
+            self.data["editor_warmth_color"] = color
+            self.save()
 
     def get_tab_stop_cm(self) -> float:
         """Retourne la tabulation par défaut du projet en cm (retrait de première ligne façon manuscrit : 1,25 cm par défaut)."""
@@ -122,6 +154,64 @@ class Project:
             return
         self.data["tab_stop_cm"] = round(cm, 2)
         self.save()
+
+    def get_glossary(self) -> list:
+        """Retourne le glossaire « Mots » du projet (liste triée de mots uniques, insensible à la casse)."""
+        words = [str(w) for w in self.data.get("glossary", []) if str(w).strip()]
+        return sorted(set(words), key=str.lower)
+
+    def add_glossary_word(self, word: str) -> bool:
+        """Ajoute un mot au glossaire (persisté dans project.json) ; retourne False si vide ou déjà présent."""
+        word = (word or "").strip()
+        if not word:
+            return False
+        glossary = self.get_glossary()
+        if word.lower() in {w.lower() for w in glossary}:
+            return False
+        glossary.append(word)
+        glossary.sort(key=str.lower)
+        self.data["glossary"] = glossary
+        self.save()
+        return True
+
+    def remove_glossary_word(self, word: str) -> None:
+        """Retire un mot du glossaire (persisté)."""
+        glossary = [w for w in self.get_glossary() if w.lower() != (word or "").lower()]
+        self.data["glossary"] = glossary
+        self.save()
+
+    def get_spell_lang(self) -> str:
+        """Retourne la langue du correcteur du projet (« fr » par défaut, « en » si disponible)."""
+        lang = self.data.get("spell_lang", "fr")
+        return lang if lang in spell.LANG_DICTS else "fr"
+
+    def set_spell_lang(self, lang: str) -> None:
+        """Persiste la langue du correcteur dans project.json."""
+        if lang in spell.LANG_DICTS:
+            self.data["spell_lang"] = lang
+            self.save()
+
+    def user_dic_path(self) -> Path:
+        """Retourne le chemin du dictionnaire perso du projet (`user.dic` à la racine du cocon)."""
+        return Path(self.root) / "user.dic"
+
+    def load_user_words(self) -> list:
+        """Charge les mots perso du projet (user.dic, un mot par ligne)."""
+        path = self.user_dic_path()
+        if not path.exists():
+            return []
+        return [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+    def add_user_word(self, word: str) -> None:
+        """Ajoute un mot au dictionnaire perso du projet (user.dic), sans doublon."""
+        word = (word or "").strip()
+        if not word:
+            return
+        words = self.load_user_words()
+        if word.lower() not in {w.lower() for w in words}:
+            words.append(word)
+            words.sort(key=str.lower)
+            self.user_dic_path().write_text("\n".join(words) + "\n", encoding="utf-8")
 
     def get_default_font(self) -> str:
         """Retourne la police par défaut du projet (preset manuscrit/roman ; Times New Roman par défaut)."""
@@ -154,14 +244,73 @@ class Project:
         self.data["save_mode"] = mode
         storage.save_project(self.root, self.data)
 
+    def new_root_node(self) -> dict:
+        """Crée le dict du node racine « Livre » (marqué root=True), sans l'insérer dans l'arbre."""
+        return {
+            "id": new_id(),
+            "type": "node",
+            "title": root_title(self.data.get("language", "fr")),
+            "sticker": None,
+            "root": True,
+            "children": [],
+        }
+
+    def ensure_root(self) -> dict:
+        """Garantit l'existence du node racine « Livre » (root=True), toujours parent de tous les autres : s'il manque, les nodes existants passent dessous. Retourne la racine."""
+        tree = self.data.setdefault("tree", [])
+        root = self.root_node()
+        if root is not None:
+            return root
+        root = self.new_root_node()
+        root["children"] = list(tree)
+        tree[:] = [root]
+        return root
+
+    def root_node(self) -> dict | None:
+        """Retourne le node racine du manuscrit (root=True, en haut de l'arbre), ou None."""
+        for node in self.data.get("tree", []):
+            if node.get("root"):
+                return node
+        return None
+
+    def is_root(self, item_id: str) -> bool:
+        """True si l'id donné est celui du node racine « Livre » (non supprimable, non stickerable, toujours parent)."""
+        root = self.root_node()
+        return root is not None and root.get("id") == item_id
+
+    def sanitize_tree(self, tree: list) -> tuple:
+        """Normalise un arbre collecté après glisser-déposer : un seul node racine (root=True) en haut, tous les autres nodes en dessous (même ceux lâchés à la racine), la corbeille (type « trash ») remontée à part. Retourne (tree, trash_extra)."""
+        trash_extra: list = []
+        found_root: list = []
+
+        def _extract(nodes: list) -> list:
+            kept = []
+            for node in nodes:
+                if node.get("type") == "trash":
+                    trash_extra.extend(node.get("children", []))
+                    continue
+                if node.get("root") and not found_root:
+                    found_root.append(node)
+                    node["children"] = _extract(node.get("children", []))
+                    continue
+                node.pop("root", None)
+                node["children"] = _extract(node.get("children", []))
+                kept.append(node)
+            return kept
+
+        others = _extract(list(tree))
+        root = found_root[0] if found_root else self.new_root_node()
+        root["children"] = root.get("children", []) + others
+        return [root], trash_extra
+
     def add_node(self, parent_id: str | None = None, title: str = "") -> dict | None:
-        """Ajoute un node (fichier HTML vide créé) ; retourne le node ou None si le titre est vide."""
+        """Ajoute un node (fichier HTML vide créé) sous le parent donné, ou sous la racine « Livre » si parent_id=None ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
         node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, node["id"], "")
-        self._insert(parent_id, node)
+        self._insert(parent_id or self.ensure_root()["id"], node)
         self.save()
         return node
 
@@ -175,13 +324,15 @@ class Project:
             parent["children"].append(node)
 
     def wrap_in_parent(self, node_ids: list, title: str = "") -> dict | None:
-        """Regroupe les nodes donnés sous un nouveau node parent ; retourne le parent ou None."""
+        """Regroupe les nodes donnés sous un nouveau node parent placé sous la racine « Livre » ; refuse si la racine elle-même est dans la sélection. Retourne le parent ou None."""
         title = (title or "").strip()
         if not node_ids or not title:
             return None
+        if any(self.is_root(nid) for nid in node_ids):
+            return None
         parent_node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, parent_node["id"], "")
-        if not self._wrap_into(self.data["tree"], set(node_ids), parent_node):
+        if not self._wrap_into(self.ensure_root()["children"], set(node_ids), parent_node):
             return None
         self.save()
         return parent_node
@@ -218,6 +369,21 @@ class Project:
                 return found
         return None
 
+    def node_path(self, item_id: str, nodes: list | None = None, trail: list | None = None) -> list:
+        """Retourne le fil d'Ariane des titres depuis la racine jusqu'au node (ex. ["Chapitre 1", "Scène 1.1"]) ; liste vide si le node est introuvable."""
+        if nodes is None:
+            nodes = self.data["tree"]
+        if trail is None:
+            trail = []
+        for node in nodes:
+            path = trail + [node.get("title", "")]
+            if node.get("id") == item_id:
+                return path
+            found = self.node_path(item_id, node.get("children", []), path)
+            if found:
+                return found
+        return []
+
     def _pop(self, item_id: str, nodes: list) -> dict | None:
         """Retire et retourne le node d'id donné dans la liste (récursif)."""
         for index, node in enumerate(nodes):
@@ -229,7 +395,9 @@ class Project:
         return None
 
     def move_to_trash(self, item_id: str) -> dict | None:
-        """Envoie un node (et ses enfants) dans la corbeille ; retourne le node déplacé."""
+        """Envoie un node (et ses enfants) dans la corbeille ; refuse la racine « Livre » (non supprimable). Retourne le node déplacé ou None."""
+        if self.is_root(item_id):
+            return None
         node = self._pop(item_id, self.data["tree"])
         if node is not None:
             self.data.setdefault("trash", []).append(node)
@@ -261,6 +429,15 @@ class Project:
         self.save()
         return sticker
 
+    def update_sticker(self, sticker_id: str, color: str, label: str = "") -> None:
+        """Modifie un sticker existant (couleur + label) en conservant son id : les nodes assignés suivent automatiquement, puisqu'ils ne stockent que l'id."""
+        for sticker in self.list_stickers():
+            if sticker["id"] == sticker_id:
+                sticker["color"] = color
+                sticker["label"] = label
+                self.save()
+                return
+
     def remove_sticker(self, sticker_id: str) -> None:
         """Supprime un sticker et le retire de tous les nodes qui l'avaient."""
         self.data["stickers"] = [s for s in self.data.get("stickers", []) if s["id"] != sticker_id]
@@ -275,7 +452,9 @@ class Project:
         self.save()
 
     def set_node_sticker(self, node_id: str, sticker_id: str | None) -> None:
-        """Pose (ou retire, sticker_id=None) un sticker sur un node."""
+        """Pose (ou retire, sticker_id=None) un sticker sur un node ; refusé sur la racine « Livre »."""
+        if self.is_root(node_id):
+            return
         node = self.find(node_id)
         if node is not None:
             node["sticker"] = sticker_id
@@ -306,14 +485,48 @@ class Project:
         """Retourne la liste des wikinodes racine."""
         return self.data["wiki"]
 
+    def new_wiki_root(self) -> dict:
+        """Crée le dict du wikinode racine « Wiki » (marqué root=True), sans l'insérer."""
+        return {
+            "id": new_id(),
+            "type": "wiki",
+            "title": wiki_root_title(self.data.get("language", "fr")),
+            "content": "",
+            "root": True,
+            "children": [],
+        }
+
+    def ensure_wiki_root(self) -> dict:
+        """Garantit l'existence du wikinode racine « Wiki » (root=True), toujours parent des autres wikinodes : s'il manque, les wikinodes existants passent dessous. Retourne la racine."""
+        wiki = self.data.setdefault("wiki", [])
+        root = self.wiki_root_node()
+        if root is not None:
+            return root
+        root = self.new_wiki_root()
+        root["children"] = list(wiki)
+        wiki[:] = [root]
+        return root
+
+    def wiki_root_node(self) -> dict | None:
+        """Retourne le wikinode racine (root=True), ou None."""
+        for node in self.data.get("wiki", []):
+            if node.get("root"):
+                return node
+        return None
+
+    def is_wiki_root(self, wid: str) -> bool:
+        """True si l'id donné est celui du wikinode racine « Wiki » (non supprimable, toujours parent)."""
+        root = self.wiki_root_node()
+        return root is not None and root.get("id") == wid
+
     def add_wikinode(self, parent_id: str | None = None, title: str = "") -> dict | None:
-        """Ajoute un wikinode ; retourne le node ou None si le titre est vide."""
+        """Ajoute un wikinode sous le parent donné, ou sous la racine « Wiki » si parent_id=None ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
         node = {"id": new_id(), "type": "wiki", "title": title, "content": "", "children": []}
         if parent_id is None:
-            self.data["wiki"].append(node)
+            self.ensure_wiki_root()["children"].append(node)
         else:
             parent = self.get_wikinode(parent_id)
             if parent is not None:
@@ -349,7 +562,9 @@ class Project:
             self.save()
 
     def move_wikinode_to_trash(self, wid: str) -> dict | None:
-        """Envoie un wikinode (et ses enfants) dans la corbeille wiki ; retourne le node déplacé."""
+        """Envoie un wikinode (et ses enfants) dans la corbeille wiki ; refuse la racine « Wiki » (non supprimable). Retourne le node déplacé ou None."""
+        if self.is_wiki_root(wid):
+            return None
         node = self._pop(wid, self.data["wiki"])
         if node is not None:
             self.data.setdefault("wiki_trash", []).append(node)

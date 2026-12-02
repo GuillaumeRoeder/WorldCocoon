@@ -43,7 +43,11 @@ def run() -> None:
         win.open_project(root)
         assert win.project is not None
 
-        top = win.tree.topLevelItem(0)
+        root_item = win.tree.topLevelItem(0)
+        assert root_item.text(0) == "Livre"
+        assert win.project.is_root(root_item.data(0, ROLE_ID))
+        assert win.tree.topLevelItem(1).data(0, ROLE_TYPE) == "trash"
+        top = root_item.child(0)
         win._on_tree_clicked(top, 0)
         assert win.current_doc_id == n1["id"]
 
@@ -53,14 +57,30 @@ def run() -> None:
         assert win.editor.word_count() == 1
         assert win.editor.char_count() == len(text)
 
+        from PySide6.QtGui import QTextCursor as _QTC2
+        win.editor.setPlainText(f"{EM_DASH} Bonjour.")
+        _cur = win.editor.textCursor()
+        _cur.movePosition(_QTC2.MoveOperation.End)
+        win.editor.setTextCursor(_cur)
+        QTest.keyClick(win.editor, Qt.Key.Key_Return)
+        assert win.editor.toPlainText() == f"{EM_DASH} Bonjour.\n\t{EM_DASH} "
+        win.editor.setPlainText("Texte normal.")
+        _cur = win.editor.textCursor()
+        _cur.movePosition(_QTC2.MoveOperation.End)
+        win.editor.setTextCursor(_cur)
+        QTest.keyClick(win.editor, Qt.Key.Key_Return)
+        assert win.editor.toPlainText() == "Texte normal.\n\t"
+        win.editor.setPlainText(f"abc{EM_DASH}def")
+
         w1 = win.project.add_wikinode(title="Noms")
         w2 = win.project.add_wikinode(w1["id"], "Aeliana")
         win.project.set_wikinode_content(w2["id"], "elfe")
         win._reload_wiki(reveal_id=w2["id"])
-        assert win.side.wiki_tree.topLevelItemCount() == 1
+        assert win.side.wiki_tree.topLevelItemCount() == 2
         wiki_root_item = win.side.wiki_tree.topLevelItem(0)
+        assert wiki_root_item.text(0) == "Wiki"
         assert wiki_root_item.childCount() == 1
-        win._on_wiki_clicked(wiki_root_item.child(0), 0)
+        win._on_wiki_clicked(wiki_root_item.child(0).child(0), 0)
         assert win.current_wiki == w2["id"]
         assert win.side.wiki_edit.toPlainText() == "elfe"
         from PySide6.QtGui import QTextCursor as _QTC
@@ -74,21 +94,22 @@ def run() -> None:
 
         reloaded = Project.open(root)
         assert EM_DASH in reloaded.load_document(n1["id"])
-        assert len(list(iter_nodes(reloaded.data["tree"]))) == 3
+        assert len(list(iter_nodes(reloaded.data["tree"]))) == 4
         assert len(reloaded.data["wiki"]) == 1
         w_root = reloaded.data["wiki"][0]
-        assert w_root["title"] == "Noms"
-        assert w_root["children"][0]["title"] == "Aeliana"
-        assert html_to_text(w_root["children"][0]["content"]) == "elfe!"
+        assert w_root["title"] == "Wiki" and w_root.get("root")
+        assert w_root["children"][0]["title"] == "Noms"
+        assert w_root["children"][0]["children"][0]["title"] == "Aeliana"
+        assert html_to_text(w_root["children"][0]["children"][0]["content"]) == "elfe!"
         reloaded2 = Project.open(root)
 
         tmp = win.project.add_node(title="Temporaire")
         win._reload_tree()
-        assert win.tree.topLevelItemCount() == 3
+        assert win.tree.topLevelItemCount() == 2
         win.project.move_to_trash(tmp["id"])
         win._reload_tree()
-        assert win.tree.topLevelItemCount() == 3
-        trash_item = win.tree.topLevelItem(2)
+        assert win.tree.topLevelItemCount() == 2
+        trash_item = win.tree.topLevelItem(1)
         assert trash_item.data(0, ROLE_TYPE) == "trash"
         assert trash_item.childCount() == 1
         assert win.tree.is_in_trash(trash_item.child(0))
@@ -101,7 +122,9 @@ def run() -> None:
         win.project.empty_trash()
         win._reload_tree()
         assert win.tree.topLevelItemCount() == 2
-        assert all(win.tree.topLevelItem(i).data(0, ROLE_TYPE) != "trash" for i in range(2))
+        assert win.tree.topLevelItem(0).data(0, ROLE_TYPE) != "trash"
+        assert win.tree.topLevelItem(1).data(0, ROLE_TYPE) == "trash"
+        assert win.tree.topLevelItem(1).childCount() == 0
 
         win.project.move_wikinode_to_trash(w2["id"])
         win._reload_wiki()
@@ -115,7 +138,33 @@ def run() -> None:
         assert len(win.project.data["wiki_trash"]) == 2
         win.project.empty_wiki_trash()
         win._reload_wiki()
-        assert win.side.wiki_tree.topLevelItemCount() == 1
+        assert win.side.wiki_tree.topLevelItemCount() == 2
+
+        import copy as _copy
+        root_id = win.project.root_node()["id"]
+        assert win.project.move_to_trash(root_id) is None
+        assert win.project.root_node()["id"] == root_id
+        stR = win.project.add_sticker("#ABCDEF", "R")
+        win.project.set_node_sticker(root_id, stR["id"])
+        assert win.project.find(root_id).get("sticker") is None
+        win.project.remove_sticker(stR["id"])
+        assert win.project.wrap_in_parent([root_id, n1["id"]], "Nope") is None
+        assert win.project.root_node()["id"] == root_id
+        orphan = win.project.add_node(title="Orphelin")
+        assert win.project.node_path(orphan["id"])[0] == "Livre"
+        fake = {"id": "x", "type": "node", "title": "X", "sticker": None, "children": []}
+        tree_s, trash_s = win.project.sanitize_tree([fake, _copy.deepcopy(win.project.root_node())])
+        assert len(tree_s) == 1 and tree_s[0]["id"] == root_id and trash_s == []
+        assert any(c["id"] == "x" for c in tree_s[0]["children"])
+        fake_trash = {"id": "t", "type": "trash", "title": "t", "children": [{"id": "z", "type": "node", "title": "Z", "children": []}]}
+        tree_s2, trash_s2 = win.project.sanitize_tree([fake_trash, _copy.deepcopy(win.project.root_node())])
+        assert len(tree_s2) == 1 and trash_s2 and trash_s2[0]["id"] == "z"
+        wroot = win.project.wiki_root_node()
+        assert wroot is not None and wroot["title"] == "Wiki"
+        assert win.project.move_wikinode_to_trash(wroot["id"]) is None
+        assert win.project.wiki_root_node()["id"] == wroot["id"]
+        wnew = win.project.add_wikinode(title="PageTest")
+        assert wroot["children"][-1]["id"] == wnew["id"]
 
         nodes_before = len(list(iter_nodes(win.project.data["tree"])))
         wiki_before = (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"]))
@@ -142,32 +191,62 @@ def run() -> None:
         with tempfile.TemporaryDirectory() as rootN:
             winN = MainWindow()
             winN.show()
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=""):
+                winN.new_project()
+            assert winN.project is None
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("", True)
+            ):
+                winN.new_project()
+            assert winN.project is None
             with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
                 QInputDialog, "getText", return_value=("ProjetDef", True)
             ):
                 winN.new_project()
             assert winN.project is not None
+            proj_folder = os.path.join(rootN, "ProjetDef")
+            assert os.path.normpath(str(winN.project.root)) == os.path.normpath(proj_folder)
+            assert storage.project_file(proj_folder).exists()
             new_tree = winN.project.data["tree"]
             assert len(new_tree) == 1
-            assert new_tree[0]["title"] == tr("default_node")
-            assert winN.tree.topLevelItemCount() == 1
+            assert new_tree[0]["title"] == "Livre" and new_tree[0].get("root")
+            assert new_tree[0]["children"][0]["title"] == tr("default_node")
+            assert winN.tree.topLevelItemCount() == 2
             assert winN.tree.topLevelItem(0).data(0, ROLE_ID) == new_tree[0]["id"]
-            assert storage.read_document(rootN, new_tree[0]["id"]) == ""
+            assert winN.tree.topLevelItem(0).child(0).data(0, ROLE_ID) == new_tree[0]["children"][0]["id"]
+            assert storage.read_document(proj_folder, new_tree[0]["children"][0]["id"]) == ""
+            winN.close_project()
+            assert winN.project is None
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("ProjetDef", True)
+            ), patch.object(QMessageBox, "warning") as warn_exists:
+                winN.new_project()
+            assert winN.project is None
+            assert warn_exists.called
+            with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
+                QInputDialog, "getText", return_value=("Mon/Projet:*Test", True)
+            ):
+                winN.new_project()
+            assert winN.project is not None
+            assert os.path.normpath(str(winN.project.root)) == os.path.normpath(os.path.join(rootN, "Mon_Projet__Test"))
+            assert winN.project.data["name"] == "Mon/Projet:*Test"
             winN.close_project()
             assert winN.project is None
 
         manuscript = build_manuscript(reloaded2)
         assert manuscript.blockCount() >= 4
         assert manuscript.begin().blockFormat().headingLevel() == 1
-        assert manuscript.begin().text() == "Chapitre 1"
+        assert manuscript.begin().text() == "Livre"
 
         wrap = reloaded2.wrap_in_parent([n1["id"], n2["id"]], "Partie 1")
         assert wrap is not None
         tree = reloaded2.data["tree"]
-        assert [n["id"] for n in tree] == [wrap["id"]]
+        assert [n["id"] for n in tree] == [reloaded2.root_node()["id"]]
+        assert [c["id"] for c in tree[0]["children"]] == [wrap["id"]]
         assert {c["id"] for c in wrap["children"]} == {n1["id"], n2["id"]}
         reloaded3 = Project.open(root)
-        assert [n["id"] for n in reloaded3.data["tree"]] == [wrap["id"]]
+        assert [n["id"] for n in reloaded3.data["tree"]] == [reloaded3.root_node()["id"]]
+        assert [c["id"] for c in reloaded3.data["tree"][0]["children"]] == [wrap["id"]]
 
         exports = os.path.join(root, "exports")
         os.makedirs(exports, exist_ok=True)
@@ -254,12 +333,12 @@ def run() -> None:
             win4 = MainWindow()
             win4.show()
             win4.open_project(root4)
-            parent_item = win4.tree.topLevelItem(0)
+            parent_item = win4._find_item(parent["id"])
             parent_item.setExpanded(True)
             child = p4.add_node(parent["id"], "Enfant 2")
             win4.project = p4
             win4._reload_tree(reveal_id=child["id"])
-            new_parent_item = win4.tree.topLevelItem(0)
+            new_parent_item = win4._find_item(parent["id"])
             assert new_parent_item.isExpanded()
             assert new_parent_item.childCount() == 2
             assert win4._find_item(child["id"]) is not None
@@ -442,6 +521,16 @@ def run() -> None:
             dlg = StickerDialog(Project.open(root))
             dlg._on_add()
         assert any(s["color"] == "#00ff00" for s in Project.open(root).list_stickers())
+        dlg_edit = StickerDialog(Project.open(root))
+        with patch.object(QColorDialog, "getColor", return_value=QColor("#0000FF")):
+            dlg_edit._change_color(st["id"])
+        assert next(s for s in Project.open(root).list_stickers() if s["id"] == st["id"])["color"] == "#0000ff"
+        with patch.object(QInputDialog, "getText", return_value=("Urgent v2", True)):
+            dlg_edit._rename_sticker(st["id"])
+        edited = next(s for s in Project.open(root).list_stickers() if s["id"] == st["id"])
+        assert edited["label"] == "Urgent v2" and edited["color"] == "#0000ff"
+        assert Project.open(root).find(n1["id"])["sticker"] == st["id"]
+        assert dlg_edit.list.count() == 2 and not dlg_edit.list.item(0).icon().isNull()
         Project.open(root).remove_sticker(st["id"])
         reloaded_st = Project.open(root)
         assert reloaded_st.find(n1["id"]).get("sticker") is None
@@ -500,15 +589,29 @@ def run() -> None:
         win._update_status()
         assert tr("project_total") in win.status.text()
 
+        assert win.warmth_slider.maximum() == 40
         win.warmth_slider.setValue(65)
-        assert win.project.get_editor_warmth() == 65
-        assert Project.open(root).get_editor_warmth() == 65
-        assert "background-color" in win.editor.styleSheet()
+        assert win.warmth_slider.value() == 40
+        assert win.project.get_editor_warmth() == 40
+        assert Project.open(root).get_editor_warmth() == 40
+        orange_style = win.editor.styleSheet()
+        assert "background-color" in orange_style
+        assert win.warmth_color_combo.count() == 2
+        assert win.warmth_color_combo.currentData() == "orange"
+        win.warmth_color_combo.setCurrentIndex(1)
+        assert win.project.get_editor_warmth_color() == "green"
+        assert Project.open(root).get_editor_warmth_color() == "green"
+        assert win.warmth_color_combo.currentText() == tr("warmth_green")
+        green_style = win.editor.styleSheet()
+        assert "background-color" in green_style and green_style != orange_style
         win2w = MainWindow()
         win2w.show()
         assert win2w.open_project(root) is True
-        assert win2w.warmth_slider.value() == 65
+        assert win2w.warmth_slider.value() == 40
+        assert win2w.warmth_color_combo.currentData() == "green"
         win2w.close_project()
+        win.warmth_color_combo.setCurrentIndex(0)
+        assert Project.open(root).get_editor_warmth_color() == "orange"
 
         dlg_opt = ProjectOptionsDialog(win.project)
         dlg_opt.name_edit.setText("Roman v2")
@@ -523,6 +626,8 @@ def run() -> None:
         cursor = win.editor.textCursor()
         cursor.select(QTextCursor.SelectionType.Document)
         win.editor.setTextCursor(cursor)
+        assert win.format_bar.size_box.minimumWidth() >= 50
+        assert win.format_bar.font_box.minimumWidth() >= 100
         win.format_bar._toggle_bold(True)
         assert "font-weight" in win.editor.toHtml()
         with patch.object(QColorDialog, "getColor", return_value=QColor("#ff0000")):
@@ -548,6 +653,18 @@ def run() -> None:
         assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#2b2d30")
         set_theme("sepia")
         assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#efe6d0")
+        from cocoon.ui.icons import RESOURCES_DIR
+        from cocoon.ui.themes import THEMES, apply_theme, stylesheet_for
+        assert "forest" in THEMES and len(THEMES) == 5
+        assert (RESOURCES_DIR / "styles" / "forest.qss").exists()
+        assert apply_theme("forest") == "forest"
+        assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#1e2b1e")
+        assert "#7cb342" in stylesheet_for("forest")
+        ocean_qss = (RESOURCES_DIR / "styles" / "ocean.qss").read_text(encoding="utf-8")
+        assert "QMenuBar { background-color: #16324f; color: #dce9f5; }" in ocean_qss
+        assert "QMenu::item { color: #dce9f5; }" in ocean_qss
+        assert len(win._theme_actions) == 5 and "forest" in win._theme_actions
+        assert tr("theme_forest") == "Forêt"
         set_theme("light")
         assert current_theme() == "light"
 
@@ -575,6 +692,41 @@ def run() -> None:
         assert tr("stat_words") in dlg_stats.project_labels["words"].text()
         assert tr("stat_readability") in dlg_stats.node_labels["readability"].text()
         assert dlg_stats.history_table.rowCount() == len(stats_core.load_history(root))
+        assert dlg_stats.radio_group.button(0) is dlg_stats.radio_node
+        assert dlg_stats.radio_group.button(1) is dlg_stats.radio_project
+        assert dlg_stats.radio_group.button(2) is dlg_stats.radio_stickers
+        assert dlg_stats.stack.currentIndex() == 0
+        assert dlg_stats.sticker_tabs.count() == len(dlg_stats.sticker_charts) == 7
+        from cocoon.ui.stats_charts import BarChartWidget, PieChartWidget
+        assert isinstance(dlg_stats.sticker_charts["words"], PieChartWidget)
+        assert isinstance(dlg_stats.sticker_charts["chars"], PieChartWidget)
+        assert isinstance(dlg_stats.sticker_charts["ttr"], BarChartWidget)
+        assert isinstance(dlg_stats.sticker_charts["readability"], BarChartWidget)
+        assert not dlg_stats.sticker_empty.isHidden() or dlg_stats.sticker_charts["words"]._items
+
+        stA = win.project.add_sticker("#FF0000", "Urgent")
+        stB = win.project.add_sticker("#00AA00", "À relire")
+        win.project.set_node_sticker(n1["id"], stA["id"])
+        win.project.set_node_sticker(n2["id"], stB["id"])
+        overrides_st = {n["id"]: f"<p>Texte du node {n['title']} avec quelques mots en plus ici.</p>" for n in (n1, n2)}
+        by_st = stats_core.stats_by_sticker(win.project, overrides_st)
+        assert set(by_st) == {stA["id"], stB["id"]}
+        assert by_st[stA["id"]]["label"] == "Urgent"
+        assert by_st[stA["id"]]["color"] == "#FF0000"
+        assert by_st[stA["id"]]["stats"]["words"] > 0
+        dlg_st = StatsDialog(win.project, win.current_doc_id, overrides_st)
+        dlg_st.radio_stickers.click()
+        assert dlg_st.stack.currentIndex() == 2
+        assert dlg_st.sticker_empty.isHidden()
+        words_items = dlg_st.sticker_charts["words"]._items
+        assert len(words_items) == 2
+        assert {it[0] for it in words_items} == {"Urgent", "À relire"}
+        ttr_items = dlg_st.sticker_charts["ttr"]._items
+        assert len(ttr_items) == 2 and all("%" in it[3] for it in ttr_items)
+        dlg_st.radio_project.click()
+        assert dlg_st.stack.currentIndex() == 1
+        win.project.remove_sticker(stA["id"])
+        win.project.remove_sticker(stB["id"])
 
         from PySide6.QtGui import QTextBlockFormat
 
@@ -585,17 +737,57 @@ def run() -> None:
         assert not winE.statusBar().isVisible()
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
+        from cocoon.ui.home_page import HOME_BG_OPACITY
+        from cocoon.ui.icons import LANDSCAPE_PATH
+        assert LANDSCAPE_PATH.exists()
+        assert HOME_BG_OPACITY == 0.75
+        winH = MainWindow()
+        winH.show()
+        assert winH.home.panel.objectName() == "home_panel"
+        winH.home.grab()
+        from cocoon.core.recents import add_recent as _add_recent
+        _add_recent(root, "TestRecent")
+        winH.home.refresh()
+        lst = winH.home.recent_list
+        assert lst.count() >= 1
+        lst.setCurrentRow(0)
+        assert lst.currentRow() == 0
+        from PySide6.QtCore import QPoint as _QPoint
+        empty_y = lst.sizeHintForRow(0) * lst.count() + 20
+        lst.setFixedHeight(empty_y + 40)
+        QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, empty_y))
+        assert lst.selectedItems() == [] and lst.currentRow() == -1
+        from cocoon.ui.icons import RESOURCES_DIR as _RES
+        from cocoon.ui.themes import current_theme as _ct
+        qss = (_RES / "styles" / f"{_ct()}.qss").read_text(encoding="utf-8")
+        assert "::item:hover" in qss
+        assert "#home_panel" in qss
+        winH.close()
+        assert tr("warmth_orange") == "Orange"
         assert winE.open_project(root) is True
         assert winE.statusBar().isVisible()
         assert not winE.editor.isEnabled() and not winE.format_bar.isEnabled()
         assert winE.format_bar.isHidden() and winE.warmth_bar.isHidden()
+        assert winE.doc_header.isHidden() and winE.side.notes_container.isHidden()
+        assert winE.doc_header.text() == "" and winE.side.notes_header.text() == tr("tab_notes")
         assert not winE.warmth_slider.isEnabled() and not winE.side.notes_edit.isEnabled()
         assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
         assert winE.side.wiki_format_bar.isHidden()
         assert winE.tree.isEnabled()
-        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        winE._on_tree_clicked(winE.tree.topLevelItem(0).child(0), 0)
         assert winE.editor.isEnabled() and winE.format_bar.isEnabled() and not winE.format_bar.isHidden()
         assert not winE.warmth_bar.isHidden() and winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
+        clicked_item = winE.tree.topLevelItem(0).child(0)
+        assert not winE.doc_header.isHidden() and not winE.side.notes_container.isHidden()
+        assert clicked_item.text(0) in winE.doc_header.text()
+        assert winE.side.notes_header.text() == f"{tr('tab_notes')} · {clicked_item.text(0)}"
+        stN = winE.project.add_sticker("#123456", "TestCouleur")
+        winE.project.set_node_sticker(winE.current_doc_id, stN["id"])
+        winE._update_doc_header()
+        assert "#123456" in winE.side.notes_header.styleSheet()
+        winE.project.remove_sticker(stN["id"])
+        winE._update_doc_header()
+        assert winE.side.notes_header.styleSheet() == ""
         assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
         winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
         assert winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isEnabled()
@@ -761,11 +953,121 @@ def run() -> None:
 
         wnew = winE.project.add_wikinode(title="Wikinode test")
         winE._reload_wiki()
-        winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
+        winE._on_wiki_clicked(winE.side.wiki_tree.find_item(wnew["id"]), 0)
         assert winE.current_wiki == wnew["id"] and not winE.side.wiki_format_bar.isHidden()
         winE.side.wiki_tree.clearSelection()
         winE._on_wiki_selection_changed()
         assert winE.current_wiki is None and winE.side.wiki_format_bar.isHidden()
+
+        from PySide6.QtGui import QTextCharFormat
+
+        from cocoon.core import spell as spell_core
+        from cocoon.core.spell import SpellChecker
+
+        assert "fr" in spell_core.available_languages()
+        assert "en" in spell_core.available_languages()
+        sc = SpellChecker("fr")
+        assert sc.active
+        assert sc.check("maison") and sc.check("château")
+        assert not sc.check("maisonn")
+        assert isinstance(sc.suggest("maisonn"), list) and len(sc.suggest("maisonn")) > 0
+        sc.add_user_word("maisonn")
+        assert sc.check("maisonn")
+        sc_en = SpellChecker("en")
+        assert sc_en.active and sc_en.check("house") and not sc_en.check("houze")
+
+        winS = MainWindow()
+        winS.show()
+        assert winS.open_project(root) is True
+        winS._on_tree_clicked(winS.tree.topLevelItem(0).child(0), 0)
+        winS._refresh_spell_checker()
+        assert winS._spell_checker is not None and winS._spell_checker.active
+        winS.editor.setPlainText("maisonn bleue")
+        _c = winS.editor.textCursor()
+        _c.setPosition(2)
+        winS.editor.setTextCursor(_c)
+        menu = winS._build_editor_context_menu(winS.editor.cursorRect(_c).center())
+        texts = [a.text() for a in menu.actions()]
+        assert "maison" in texts
+        assert tr("spell_add_dict") in texts
+        sugg = next(a for a in menu.actions() if a.text() == "maison")
+        sugg.trigger()
+        assert winS.editor.toPlainText() == "maison bleue"
+        winS.close()
+
+        assert Project.open(root).get_spell_lang() == "fr"
+        winE.project.set_spell_lang("en")
+        assert Project.open(root).get_spell_lang() == "en"
+        winE.project.set_spell_lang("fr")
+        assert Project.open(root).get_spell_lang() == "fr"
+
+        winE.project.add_user_word("Zorglub")
+        assert "Zorglub" in Project.open(root).load_user_words()
+        winE._refresh_spell_checker()
+        assert winE._spell_checker.active
+        assert winE._spell_checker.check("Zorglub")
+        assert not winE._spell_checker.check("maisonn")
+
+        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        winE.editor.blockSignals(True)
+        winE.editor.setPlainText("maison maisonn château")
+        winE.editor.blockSignals(False)
+        winE.spell_highlighter.rehighlight()
+        formats = winE.editor.document().firstBlock().layout().formats()
+        assert any(fr.format.underlineStyle() == QTextCharFormat.UnderlineStyle.WaveUnderline for fr in formats)
+
+        view_menu2 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
+        assert winE.action_spell in view_menu2.actions() and winE.action_spell.isCheckable()
+        assert spell_core.spell_enabled() is True
+        winE._set_spell_enabled(False)
+        assert spell_core.spell_enabled() is False
+        winE._set_spell_enabled(True)
+        assert spell_core.spell_enabled() is True
+        assert "fr" in winE._spell_lang_actions and "en" in winE._spell_lang_actions
+
+        from cocoon.core import prefs
+        from cocoon.ui.autocomplete import WordAutocompleter
+        from cocoon.ui.editor import Editor
+
+        ed = Editor()
+        ed.set_autocompleter(WordAutocompleter(ed, lambda: ["maison", "mairie", "chien"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed, "ma")
+        assert ed._autocompleter.popup.isVisible()
+        items = [ed._autocompleter.popup.item(i).text() for i in range(ed._autocompleter.popup.count())]
+        assert "maison" in items and "mairie" in items and "chien" not in items
+        QTest.keyClick(ed, Qt.Key.Key_Return)
+        assert ed.toPlainText() == "maison"
+        QTest.keyClicks(ed, "zz")
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClick(ed, Qt.Key.Key_Escape)
+        prefs.set_ac_min_chars(3)
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "ma")
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed, "i")
+        assert ed._autocompleter.popup.isVisible()
+        prefs.set_ac_min_chars(2)
+        prefs.set_ac_enabled(False)
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "ma")
+        assert not ed._autocompleter.popup.isVisible()
+        prefs.set_ac_enabled(True)
+
+        assert Project.open(root).get_glossary() == []
+        winE.side.words_edit.setText("Aeliana")
+        winE.side.words_add_btn.click()
+        assert "Aeliana" in Project.open(root).get_glossary()
+        assert winE.side.words_list.count() == 1
+        assert "aeliana" in [w.lower() for w in winE._autocomplete_words()]
+        winE._on_word_remove("Aeliana")
+        assert Project.open(root).get_glossary() == []
+        assert winE.side.words_list.count() == 0
+
+        view_menu3 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
+        assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
+        assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
+        assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
+        assert winE.side.tabs.count() == 2
 
     print("smoke OK")
 

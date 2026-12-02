@@ -1,6 +1,7 @@
-"""Gestionnaire de stickers : ajout d'une couleur (sélecteur + nom), suppression en cascade depuis tous les nodes."""
+"""Gestionnaire de stickers : ajout (sélecteur + nom), édition (couleur + nom, répercutée sur les nodes via l'id) et suppression en cascade."""
 
 from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QColorDialog,
     QDialog,
@@ -64,16 +65,51 @@ class StickerDialog(QDialog):
         self.refresh()
         self.changed.emit()
 
+    def _find_sticker(self, sticker_id: str) -> dict | None:
+        """Retourne le dict du sticker d'id donné, ou None."""
+        return next((s for s in self.project.list_stickers() if s["id"] == sticker_id), None)
+
+    def _change_color(self, sticker_id: str) -> None:
+        """Change uniquement la couleur d'un sticker (sélecteur de couleur) ; les nodes assignés suivent car ils stockent l'id."""
+        sticker = self._find_sticker(sticker_id)
+        if sticker is None:
+            return
+        color = QColorDialog.getColor(QColor(sticker.get("color", "#ffffff")), parent=self)
+        if not color.isValid():
+            return
+        self.project.update_sticker(sticker_id, color.name(), sticker.get("label", ""))
+        self.refresh()
+        self.changed.emit()
+
+    def _rename_sticker(self, sticker_id: str) -> None:
+        """Renomme uniquement un sticker (champ nom, défaut = code couleur)."""
+        sticker = self._find_sticker(sticker_id)
+        if sticker is None:
+            return
+        label, ok = QInputDialog.getText(self, tr("sticker_rename"), tr("sticker_label"), text=sticker.get("label", ""))
+        if not ok:
+            return
+        self.project.update_sticker(sticker_id, sticker.get("color", "#ffffff"), label.strip() or sticker.get("color", "#ffffff"))
+        self.refresh()
+        self.changed.emit()
+
     def _on_context_menu(self, pos) -> None:
-        """Menu contextuel d'un sticker : suppression (retiré de tous les nodes)."""
+        """Menu contextuel d'un sticker : « Changer la couleur… », « Renommer… », ou suppression (retiré de tous les nodes)."""
         item = self.list.itemAt(pos)
         if item is None:
             return
         bid = item.data(Qt.ItemDataRole.UserRole)
         menu = QMenu(self)
+        action_color = menu.addAction(tr("sticker_change_color"))
+        action_rename = menu.addAction(tr("sticker_rename"))
+        menu.addSeparator()
         action_delete = menu.addAction(tr("delete_sticker"))
         chosen = menu.exec(self.list.viewport().mapToGlobal(pos))
-        if chosen == action_delete:
+        if chosen == action_color:
+            self._change_color(bid)
+        elif chosen == action_rename:
+            self._rename_sticker(bid)
+        elif chosen == action_delete:
             self.project.remove_sticker(bid)
             self.refresh()
             self.changed.emit()
