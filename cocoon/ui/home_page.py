@@ -20,10 +20,10 @@ from ..core.recents import load_recents
 from .castle_widget import CastleWidget
 from .icons import LANDSCAPE_PATH
 
-HOME_BG_OPACITY = 0.18
-"""Opacité du paysage de fond (lisible mais discret, le voile du thème adoucit)."""
+HOME_BG_OPACITY = 0.28
+"""Opacité du paysage de fond (bien visible, le voile du thème adoucit pour ne pas agresser)."""
 
-HOME_BG_TINT_ALPHA = 70
+HOME_BG_TINT_ALPHA = 50
 """Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
 
 
@@ -44,7 +44,7 @@ class HomePage(QWidget):
         layout.addStretch(1)
         self.castle = CastleWidget()
         self.castle.setObjectName("home_castle")
-        self.castle.setMaximumHeight(170)
+        self.castle.setMaximumHeight(200)
         layout.addWidget(self.castle, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.title_label = QLabel()
         self.title_label.setObjectName("home_title")

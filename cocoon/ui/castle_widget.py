@@ -9,10 +9,10 @@ from PySide6.QtWidgets import QWidget
 TICK_MS = 50
 """Intervalle du timer d'animation (ms)."""
 
-WAVE_SPEED = 0.14
+WAVE_SPEED = 0.18
 """Avance de la phase du vent par tick."""
 
-WAVE_AMPLITUDE = 4.0
+WAVE_AMPLITUDE = 6.0
 """Amplitude (px) de l'ondulation des drapeaux."""
 
 
@@ -26,7 +26,7 @@ class CastleWidget(QWidget):
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self._tick)
-        self.setMinimumSize(240, 160)
+        self.setMinimumSize(280, 190)
 
     def _tick(self) -> None:
         """Fait avancer la phase du vent et repeint (les drapeaux bougent)."""
@@ -46,7 +46,7 @@ class CastleWidget(QWidget):
 
     def _flag_polygon(self, pole_top: QPointF, length: float, height: float, phase: float) -> QPolygonF:
         """Retourne la silhouette d'un drapeau flottant : le bord libre est ondulé par un sinus (effet vent), d'autant plus que l'on s'éloigne du mât."""
-        points = [QPointF(pole_top.x(), pole_top.y()), QPointF(pole_top.x() + length, pole_top.y() + height * 0.3)]
+        points = [QPointF(pole_top.x(), pole_top.y()), QPointF(pole_top.x() + length, pole_top.y() + height * 0.3 + math.sin(phase) * WAVE_AMPLITUDE * 0.4)]
         steps = 6
         for i in range(1, steps + 1):
             t = i / steps
@@ -64,8 +64,8 @@ class CastleWidget(QWidget):
         accent = QColor(palette.color(QPalette.ColorRole.Highlight))
         accent.setAlpha(230)
         door = palette.color(QPalette.ColorRole.Window)
-        scale = min(self.width() / 240.0, self.height() / 160.0)
-        painter.translate(self.width() / 2.0 - 120 * scale, self.height() - 8 - 150 * scale)
+        scale = min(self.width() / 240.0, self.height() / 190.0)
+        painter.translate(self.width() / 2.0, self.height() - 4.0)
         painter.scale(scale, scale)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(body)
@@ -84,5 +84,5 @@ class CastleWidget(QWidget):
             painter.drawLine(pole_top, QPointF(cx, -tower_h - 34))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(accent)
-            painter.drawPolygon(self._flag_polygon(pole_top, 22, 12, self._phase + cx * 0.05))
+            painter.drawPolygon(self._flag_polygon(pole_top, 28, 15, self._phase + cx * 0.05))
         painter.end()
