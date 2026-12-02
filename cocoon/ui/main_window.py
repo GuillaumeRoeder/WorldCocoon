@@ -37,7 +37,6 @@ from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
 from ..core.spell import SpellChecker, split_words
 from ..core import spell as spell_core
-from ..core.transfer import ARCHIVE_SUFFIX, export_project, import_project
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
 from .editor import Editor
@@ -199,11 +198,6 @@ class MainWindow(QMainWindow):
         self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
         action_manage = menu_file.addAction(tr("manage_backups"))
         action_manage.triggered.connect(self._manage_backups)
-        menu_file.addSeparator()
-        action_export_project = menu_file.addAction(tr("export_project"))
-        action_export_project.triggered.connect(self.export_project_dialog)
-        action_import_project = menu_file.addAction(tr("import_project"))
-        action_import_project.triggered.connect(self.import_project_dialog)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -1188,49 +1182,6 @@ class MainWindow(QMainWindow):
         self.project.data["trash"] = trash
         self.project.save()
         self._touch()
-
-    def export_project_dialog(self) -> None:
-        """Fichier → « Exporter le projet… » : sauvegarde puis archive `.cocoon` (zip) du cocon, backups inclus sur demande."""
-        if not self._ensure_project():
-            return
-        self.save_all()
-        default = (self.project.data.get("name") or "projet") + ARCHIVE_SUFFIX
-        path, _selected = QFileDialog.getSaveFileName(self, tr("export_project"), default, f"Cocoon (*{ARCHIVE_SUFFIX})")
-        if not path:
-            return
-        include_backups = (
-            QMessageBox.question(
-                self,
-                tr("app_title"),
-                tr("export_include_backups_q"),
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No,
-            )
-            == QMessageBox.StandardButton.Yes
-        )
-        try:
-            out = export_project(self.project.root, path, include_backups=include_backups)
-        except Exception as exc:
-            QMessageBox.warning(self, tr("app_title"), str(exc))
-            return
-        QMessageBox.information(self, tr("app_title"), tr("export_done").format(out))
-
-    def import_project_dialog(self) -> None:
-        """Fichier → « Importer un projet… » : choisit un `.cocoon` puis le dossier de destination, extrait (anti zip-slip) et ouvre."""
-        path, _selected = QFileDialog.getOpenFileName(self, tr("import_project"), "", f"Cocoon (*{ARCHIVE_SUFFIX})")
-        if not path:
-            return
-        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
-        if not folder:
-            return
-        if storage.project_file(folder).exists():
-            QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
-            return
-        dest = import_project(path, folder)
-        if dest is None:
-            QMessageBox.warning(self, tr("app_title"), tr("invalid_archive"))
-            return
-        self.open_project(dest)
 
     def export_manuscript(self, kind: str) -> None:
         """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter)."""

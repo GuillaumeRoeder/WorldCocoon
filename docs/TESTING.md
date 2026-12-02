@@ -67,8 +67,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] **« Nouveau projet… »** : choisir un **dossier racine** → saisir le **nom** → le cocon est créé dans `<racine>/<nom nettoyé>` (ex. « Mon/Projet:*Test » → dossier « Mon_Projet__Test », `project.json` avec le nom d'origine) ; racine annulée ou nom vide → rien n'est créé ; sous-dossier déjà existant/non vide → avertissement, aucun écrasement
 - [ ] Le troisième onglet du panneau droit s'appelle **« Glossaire »**
 
-- [ ] Menu **Fichier → Exporter le projet…** → archive `.cocoon` créée (zip : project.json + documents/ + stats.json ; question « inclure les backups ? ») ; rouvrir l'archive (zip) montre bien ces fichiers
-- [ ] Menu **Fichier → Importer un projet…** → choisir le `.cocoon` + un dossier vide → le projet s'ouvre, rejoint les récents, contenu identique (nodes, wiki, notes) ; archive invalide ou dossier déjà projet → avertissement
+- [ ] **Déplacer un projet sur une autre machine** : copier le dossier du cocon à la main, puis « Ouvrir un projet… » sur l'autre machine → tout le contenu est là (nodes, wiki, notes, backups, stats) ; le menu Fichier ne propose **plus** d'export/import `.cocoon` (feature retirée : inutile, le cocon est un simple dossier)
 
 - [ ] Menu **Affichage → Correcteur orthographique** (checkbox, activé par défaut, persisté) : fautes soulignées en **ondulé rouge** dans l'éditeur ; décocher → plus de soulignement
 - [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
