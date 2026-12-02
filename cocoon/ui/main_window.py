@@ -40,6 +40,7 @@ from ..core.spell import SpellChecker, split_words
 from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
+from .character_panel import CharacterPanel
 from .editor import Editor
 from .format_bar import FormatBar
 from .home_page import HomePage
@@ -143,7 +144,13 @@ class MainWindow(QMainWindow):
         warmth_layout.addWidget(self.warmth_color_combo)
         warmth_layout.addStretch(1)
         editor_layout.addWidget(self.warmth_bar)
-        self.splitter.addWidget(self.tree)
+        self.left_container = QWidget()
+        left_layout = QVBoxLayout(self.left_container)
+        left_layout.setContentsMargins(0, 0, 0, 0)
+        left_layout.addWidget(self.tree)
+        self.characters_panel = CharacterPanel()
+        left_layout.addWidget(self.characters_panel)
+        self.splitter.addWidget(self.left_container)
         self.splitter.addWidget(self.editor_container)
         self.splitter.addWidget(self.side)
         self.splitter.setStretchFactor(0, 1)
@@ -268,6 +275,7 @@ class MainWindow(QMainWindow):
         else:
             self.setWindowTitle(f"{tr('app_title')} — {self.project.data.get('name', '')}")
         self.home.retranslate()
+        self.characters_panel.retranslate()
         self.side.tabs.setTabText(0, tr("tab_wiki"))
         self.side.tabs.setTabText(1, tr("tab_glossary"))
         self._update_doc_header()
@@ -408,6 +416,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, tr("app_title"), tr("project_exists"))
             return
         self.project = Project.create(folder, name, current_language())
+        self.characters_panel.set_project(self.project)
         default_mode = str(QSettings("WorldCocoon", "Cocoon").value("save_mode", "auto"))
         self.project.set_save_mode(default_mode)
         self.project.autosave = default_mode == "auto"
@@ -475,6 +484,7 @@ class MainWindow(QMainWindow):
             project.data = copy.deepcopy(data)
             project.view_dir = str(backup.backup_dir_path(folder, backup_id))
         self.project = project
+        self.characters_panel.set_project(project)
         self.from_backup = from_backup or backup_id is not None
         self.backup_save_warned = False
         self.backup_save_refused = False
@@ -514,6 +524,7 @@ class MainWindow(QMainWindow):
             self._save_current_document()
             self.project.save()
         self.project = None
+        self.characters_panel.set_project(None)
         self.current_doc_id = None
         self.current_wiki = None
         self.pending_docs.clear()
@@ -890,7 +901,7 @@ class MainWindow(QMainWindow):
         self._focus_sizes = self.splitter.sizes()
         self.menuBar().hide()
         self._sync_statusbar()
-        self.tree.hide()
+        self.left_container.hide()
         self.side.hide()
         self._sync_editors_enabled()
         self.showFullScreen()
@@ -904,7 +915,7 @@ class MainWindow(QMainWindow):
         self.showNormal()
         self.menuBar().show()
         self._sync_statusbar()
-        self.tree.show()
+        self.left_container.show()
         self.side.show()
         self._sync_editors_enabled()
         if self._focus_sizes:

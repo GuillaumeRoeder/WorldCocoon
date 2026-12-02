@@ -89,6 +89,13 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Taper **2 lettres** d'un mot connu (glossaire ou mot fréquent du projet) dans l'éditeur → popup de suggestions sous le curseur ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
 - [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
 
+## Fiches personnages — à vérifier
+
+- [ ] Sous l'arborescence de gauche, le panneau **« Personnages »** liste les fiches du projet (ligne = « nom (âge) ») ; sans fiche : « Aucun personnage » ; sans projet ouvert : liste vide et bouton « Ajouter » grisé
+- [ ] **« Ajouter un personnage… »** crée une fiche (nom par défaut) et ouvre aussitôt la fiche ; **Annuler** supprime la fiche créée ; **OK** applique nom/âge/description
+- [ ] Bouton **▸** d'une ligne → rouvre la fiche pré-remplie ; modification + OK → persistée (recharger le projet = valeurs conservées, `characters` dans `project.json`)
+- [ ] Bouton **✕** d'une ligne → popup de confirmation (Non par défaut) ; Non = rien ne change, Oui = la fiche disparaît de la liste et du `project.json`
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

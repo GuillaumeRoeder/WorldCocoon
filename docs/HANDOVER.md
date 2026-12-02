@@ -46,6 +46,8 @@
 - `gh` peut renvoyer des erreurs fantômes (« Creating GitHub releases is not allowed ») sur certaines commandes → réessayer une fois. Écrire les fichiers PR (titre/body) avec l'outil fichier, pas en heredoc bash (le proxy bloque certaines commandes contenant « release »).
 - En sandbox, le proxy bloque aussi certaines commandes shell contenant des mots-clés ; préférer l'outil d'édition de fichiers.
 
+- **Fiches personnages** : panneau `CharacterPanel` (`ui/character_panel.py`) sous l'arbre de gauche (conteneur `left_container` dans le splitter, masqué en mode focus) — liste `characters` de `project.json` (id/name/age/description), ajout via `ui/character_dialog.py` (nom/âge/description), ▸ ouvrir la fiche, ✕ supprimer avec confirmation ; `Project.list/add/get/update/remove_character`.
+
 ## Roadmap
 - **Prochaine étape immédiate** : valider la PR #9 en local (`vibe/integration-v15-b94b65`), la passer en « ready for review », la merger dans `main` (squash conseillé), activer « Allow all actions » (Settings → Actions), puis tag `v1.5.0` → release automatique (binaires Windows/Linux). Ensuite : démarrer la **v1.6 = recherche** (cahier SPEC §12).
 - **v2** : cloud/synchro, collaboration, corkboard, recherche plein texte avancée. **Bonus v2** : import d'un vault Obsidian (`.md` → nodes HTML via `setMarkdown`, arborescence conservée, texte uniquement).

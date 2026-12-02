@@ -1090,6 +1090,66 @@ def run() -> None:
         assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert winE.side.tabs.count() == 2
 
+        from cocoon.ui.character_dialog import CharacterDialog
+
+        winCh = MainWindow()
+        winCh.show()
+        assert winCh.open_project(root) is True
+        panel = winCh.characters_panel
+        assert panel.list.count() == 1
+        p_ch = Project.open(root)
+        assert p_ch.list_characters() == []
+        c1 = p_ch.add_character("Aeliana", "127", "Elfe")
+        assert p_ch.get_character(c1["id"])["name"] == "Aeliana"
+        assert Project.open(root).list_characters()[0]["age"] == "127"
+        assert p_ch.update_character(c1["id"], "Aeliana V.", "128", "Elfe ancienne")
+        assert Project.open(root).get_character(c1["id"])["name"] == "Aeliana V."
+        assert p_ch.update_character("inconnu", "x", "", "") is False
+        panel.set_project(p_ch)
+        assert panel.list.count() == 1
+
+        def fill_kael(dlg):
+            dlg.name_edit.setText("Kael")
+            dlg.age_edit.setText("30")
+            dlg.desc_edit.setPlainText("Guerrier")
+            return 1
+
+        with patch.object(CharacterDialog, "exec", fill_kael):
+            panel._on_add()
+        assert panel.list.count() == 2
+        chars = {c["name"]: c for c in Project.open(root).list_characters()}
+        assert "Kael" in chars and chars["Kael"]["age"] == "30" and chars["Kael"]["description"] == "Guerrier"
+
+        with patch.object(CharacterDialog, "exec", lambda dlg: 0):
+            panel._on_add()
+        assert panel.list.count() == 2
+
+        cid = chars["Kael"]["id"]
+
+        def edit_kael(dlg):
+            dlg.name_edit.setText("Kael le Bravache")
+            return 1
+
+        with patch.object(CharacterDialog, "exec", edit_kael):
+            assert panel._open_sheet(cid) is True
+        assert Project.open(root).get_character(cid)["name"] == "Kael le Bravache"
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            panel._on_delete(cid, "Kael")
+        assert Project.open(root).get_character(cid) is not None
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            panel._on_delete(cid, "Kael")
+        assert Project.open(root).get_character(cid) is None
+        assert panel.list.count() == 1
+        assert p_ch.remove_character(cid) is False
+
+        panel.set_project(None)
+        assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
+        panel.set_project(winCh.project)
+        assert panel.list.count() == 1
+        winCh.close_project()
+        assert winCh.characters_panel.list.count() == 0
+
     print("smoke OK")
 
 
