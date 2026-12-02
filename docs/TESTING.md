@@ -95,6 +95,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] **« Ajouter un personnage… »** crée une fiche (nom par défaut) et ouvre aussitôt la fiche ; **Annuler** supprime la fiche créée ; **OK** applique nom/âge/description
 - [ ] Bouton **▸** d'une ligne → rouvre la fiche pré-remplie ; modification + OK → persistée (recharger le projet = valeurs conservées, `characters` dans `project.json`)
 - [ ] Bouton **✕** d'une ligne → popup de confirmation (Non par défaut) ; Non = rien ne change, Oui = la fiche disparaît de la liste et du `project.json`
+- [ ] Les lignes de la liste personnages **ne changent pas d'aspect au clic** (sélection désactivée, `NoSelection`) : le clic sert uniquement aux boutons ▸ / ✕
 
 ## Signaler un bug
 

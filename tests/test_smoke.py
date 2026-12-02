@@ -1147,6 +1147,11 @@ def run() -> None:
         assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
         panel.set_project(winCh.project)
         assert panel.list.count() == 1
+        from PySide6.QtWidgets import QAbstractItemView as _QAIV
+
+        assert panel.list.selectionMode() == _QAIV.SelectionMode.NoSelection
+        QTest.mouseClick(panel.list.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert panel.list.selectedItems() == [] and panel.list.currentRow() == -1
         winCh.close_project()
         assert winCh.characters_panel.list.count() == 0
 

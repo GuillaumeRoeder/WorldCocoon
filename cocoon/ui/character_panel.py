@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -39,6 +40,7 @@ class CharacterPanel(QWidget):
         layout.addLayout(header)
         self.list = QListWidget()
         self.list.setObjectName("character_list")
+        self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         layout.addWidget(self.list)
         self.retranslate()
         self.refresh()
