@@ -1028,6 +1028,22 @@ class MainWindow(QMainWindow):
                 self._touch()
                 self._reload_tree()
             return
+        if item is not None:
+            node = self.project.find(item.data(0, ROLE_ID))
+            if node is not None and node.get("root"):
+                menu = QMenu(self)
+                action_child = menu.addAction(tr("add_child_node"))
+                action_rename = menu.addAction(tr("rename"))
+                chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
+                if chosen == action_child:
+                    self._ask_add_node(item.data(0, ROLE_ID))
+                elif chosen == action_rename:
+                    title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
+                    if ok and title.strip():
+                        self.project.rename(item.data(0, ROLE_ID), title.strip())
+                        self._touch()
+                        self._reload_tree()
+                return
         menu = QMenu(self)
         action_add = action_child = action_sibling = action_wrap = None
         action_rename = action_delete = None
@@ -1131,6 +1147,22 @@ class MainWindow(QMainWindow):
                 self._touch()
                 self._reload_wiki()
             return
+        if item is not None:
+            wnode = self.project.get_wikinode(item.data(0, ROLE_ID))
+            if wnode is not None and wnode.get("root"):
+                menu = QMenu(self)
+                action_child = menu.addAction(tr("wikinode_child"))
+                action_rename = menu.addAction(tr("rename"))
+                chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+                if chosen == action_child:
+                    self._ask_add_wikinode(item.data(0, ROLE_ID))
+                elif chosen == action_rename:
+                    title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
+                    if ok and title.strip():
+                        self.project.rename_wikinode(item.data(0, ROLE_ID), title.strip())
+                        self._touch()
+                        self._reload_wiki()
+                return
         menu = QMenu(self)
         action_add = action_child = action_sibling = None
         action_rename = action_delete = None
@@ -1196,8 +1228,9 @@ class MainWindow(QMainWindow):
         self.side.wiki_tree.sync_contents(self.project.data["wiki"])
         self.side.wiki_tree.sync_contents(self.project.data.get("wiki_trash", []))
         wiki, wiki_trash = self.side.wiki_tree.collect_with_trash()
+        wiki, wiki_trash_extra = self.project.sanitize_tree(wiki)
         self.project.data["wiki"] = wiki
-        self.project.data["wiki_trash"] = wiki_trash
+        self.project.data["wiki_trash"] = wiki_trash + wiki_trash_extra
         self.project.save()
         self._touch()
 
@@ -1206,8 +1239,9 @@ class MainWindow(QMainWindow):
         if self.project is None:
             return
         nodes, trash = self.tree.collect_with_trash()
+        nodes, trash_extra = self.project.sanitize_tree(nodes)
         self.project.data["tree"] = nodes
-        self.project.data["trash"] = trash
+        self.project.data["trash"] = trash + trash_extra
         self.project.save()
         self._touch()
 

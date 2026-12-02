@@ -17,6 +17,16 @@ WARMTH_TARGETS = {"orange": (255, 214, 150), "green": (170, 225, 170)}
 """Couleur cible (R,G,B) atteinte à 100 % de chaleur, par couleur choisie."""
 
 
+def root_title(language: str = "fr") -> str:
+    """Titre du node racine du manuscrit selon la langue du projet (« Livre » en FR, « Book » sinon)."""
+    return {"fr": "Livre"}.get(language, "Book")
+
+
+def wiki_root_title(language: str = "fr") -> str:
+    """Titre du wikinode racine du wiki (« Wiki »)."""
+    return "Wiki"
+
+
 def new_id() -> str:
     """Génère un identifiant court (12 caractères hexadécimaux) pour un node."""
     return uuid.uuid4().hex[:12]
@@ -62,6 +72,8 @@ class Project:
         """Construit le projet depuis un dossier racine et son dict (déjà normalisé)."""
         self.root = root
         self.data = _normalize(data)
+        self.ensure_root()
+        self.ensure_wiki_root()
         self.autosave = True
         self.view_dir = None
 
@@ -229,14 +241,73 @@ class Project:
         self.data["save_mode"] = mode
         storage.save_project(self.root, self.data)
 
+    def new_root_node(self) -> dict:
+        """Crée le dict du node racine « Livre » (marqué root=True), sans l'insérer dans l'arbre."""
+        return {
+            "id": new_id(),
+            "type": "node",
+            "title": root_title(self.data.get("language", "fr")),
+            "sticker": None,
+            "root": True,
+            "children": [],
+        }
+
+    def ensure_root(self) -> dict:
+        """Garantit l'existence du node racine « Livre » (root=True), toujours parent de tous les autres : s'il manque, les nodes existants passent dessous. Retourne la racine."""
+        tree = self.data.setdefault("tree", [])
+        root = self.root_node()
+        if root is not None:
+            return root
+        root = self.new_root_node()
+        root["children"] = list(tree)
+        tree[:] = [root]
+        return root
+
+    def root_node(self) -> dict | None:
+        """Retourne le node racine du manuscrit (root=True, en haut de l'arbre), ou None."""
+        for node in self.data.get("tree", []):
+            if node.get("root"):
+                return node
+        return None
+
+    def is_root(self, item_id: str) -> bool:
+        """True si l'id donné est celui du node racine « Livre » (non supprimable, non stickerable, toujours parent)."""
+        root = self.root_node()
+        return root is not None and root.get("id") == item_id
+
+    def sanitize_tree(self, tree: list) -> tuple:
+        """Normalise un arbre collecté après glisser-déposer : un seul node racine (root=True) en haut, tous les autres nodes en dessous (même ceux lâchés à la racine), la corbeille (type « trash ») remontée à part. Retourne (tree, trash_extra)."""
+        trash_extra: list = []
+        found_root: list = []
+
+        def _extract(nodes: list) -> list:
+            kept = []
+            for node in nodes:
+                if node.get("type") == "trash":
+                    trash_extra.extend(node.get("children", []))
+                    continue
+                if node.get("root") and not found_root:
+                    found_root.append(node)
+                    node["children"] = _extract(node.get("children", []))
+                    continue
+                node.pop("root", None)
+                node["children"] = _extract(node.get("children", []))
+                kept.append(node)
+            return kept
+
+        others = _extract(list(tree))
+        root = found_root[0] if found_root else self.new_root_node()
+        root["children"] = root.get("children", []) + others
+        return [root], trash_extra
+
     def add_node(self, parent_id: str | None = None, title: str = "") -> dict | None:
-        """Ajoute un node (fichier HTML vide créé) ; retourne le node ou None si le titre est vide."""
+        """Ajoute un node (fichier HTML vide créé) sous le parent donné, ou sous la racine « Livre » si parent_id=None ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
         node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, node["id"], "")
-        self._insert(parent_id, node)
+        self._insert(parent_id or self.ensure_root()["id"], node)
         self.save()
         return node
 
@@ -250,13 +321,15 @@ class Project:
             parent["children"].append(node)
 
     def wrap_in_parent(self, node_ids: list, title: str = "") -> dict | None:
-        """Regroupe les nodes donnés sous un nouveau node parent ; retourne le parent ou None."""
+        """Regroupe les nodes donnés sous un nouveau node parent placé sous la racine « Livre » ; refuse si la racine elle-même est dans la sélection. Retourne le parent ou None."""
         title = (title or "").strip()
         if not node_ids or not title:
             return None
+        if any(self.is_root(nid) for nid in node_ids):
+            return None
         parent_node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, parent_node["id"], "")
-        if not self._wrap_into(self.data["tree"], set(node_ids), parent_node):
+        if not self._wrap_into(self.ensure_root()["children"], set(node_ids), parent_node):
             return None
         self.save()
         return parent_node
@@ -319,7 +392,9 @@ class Project:
         return None
 
     def move_to_trash(self, item_id: str) -> dict | None:
-        """Envoie un node (et ses enfants) dans la corbeille ; retourne le node déplacé."""
+        """Envoie un node (et ses enfants) dans la corbeille ; refuse la racine « Livre » (non supprimable). Retourne le node déplacé ou None."""
+        if self.is_root(item_id):
+            return None
         node = self._pop(item_id, self.data["tree"])
         if node is not None:
             self.data.setdefault("trash", []).append(node)
@@ -374,7 +449,9 @@ class Project:
         self.save()
 
     def set_node_sticker(self, node_id: str, sticker_id: str | None) -> None:
-        """Pose (ou retire, sticker_id=None) un sticker sur un node."""
+        """Pose (ou retire, sticker_id=None) un sticker sur un node ; refusé sur la racine « Livre »."""
+        if self.is_root(node_id):
+            return
         node = self.find(node_id)
         if node is not None:
             node["sticker"] = sticker_id
@@ -405,14 +482,48 @@ class Project:
         """Retourne la liste des wikinodes racine."""
         return self.data["wiki"]
 
+    def new_wiki_root(self) -> dict:
+        """Crée le dict du wikinode racine « Wiki » (marqué root=True), sans l'insérer."""
+        return {
+            "id": new_id(),
+            "type": "wiki",
+            "title": wiki_root_title(self.data.get("language", "fr")),
+            "content": "",
+            "root": True,
+            "children": [],
+        }
+
+    def ensure_wiki_root(self) -> dict:
+        """Garantit l'existence du wikinode racine « Wiki » (root=True), toujours parent des autres wikinodes : s'il manque, les wikinodes existants passent dessous. Retourne la racine."""
+        wiki = self.data.setdefault("wiki", [])
+        root = self.wiki_root_node()
+        if root is not None:
+            return root
+        root = self.new_wiki_root()
+        root["children"] = list(wiki)
+        wiki[:] = [root]
+        return root
+
+    def wiki_root_node(self) -> dict | None:
+        """Retourne le wikinode racine (root=True), ou None."""
+        for node in self.data.get("wiki", []):
+            if node.get("root"):
+                return node
+        return None
+
+    def is_wiki_root(self, wid: str) -> bool:
+        """True si l'id donné est celui du wikinode racine « Wiki » (non supprimable, toujours parent)."""
+        root = self.wiki_root_node()
+        return root is not None and root.get("id") == wid
+
     def add_wikinode(self, parent_id: str | None = None, title: str = "") -> dict | None:
-        """Ajoute un wikinode ; retourne le node ou None si le titre est vide."""
+        """Ajoute un wikinode sous le parent donné, ou sous la racine « Wiki » si parent_id=None ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
         node = {"id": new_id(), "type": "wiki", "title": title, "content": "", "children": []}
         if parent_id is None:
-            self.data["wiki"].append(node)
+            self.ensure_wiki_root()["children"].append(node)
         else:
             parent = self.get_wikinode(parent_id)
             if parent is not None:
@@ -448,7 +559,9 @@ class Project:
             self.save()
 
     def move_wikinode_to_trash(self, wid: str) -> dict | None:
-        """Envoie un wikinode (et ses enfants) dans la corbeille wiki ; retourne le node déplacé."""
+        """Envoie un wikinode (et ses enfants) dans la corbeille wiki ; refuse la racine « Wiki » (non supprimable). Retourne le node déplacé ou None."""
+        if self.is_wiki_root(wid):
+            return None
         node = self._pop(wid, self.data["wiki"])
         if node is not None:
             self.data.setdefault("wiki_trash", []).append(node)

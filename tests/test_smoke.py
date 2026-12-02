@@ -43,7 +43,11 @@ def run() -> None:
         win.open_project(root)
         assert win.project is not None
 
-        top = win.tree.topLevelItem(0)
+        root_item = win.tree.topLevelItem(0)
+        assert root_item.text(0) == "Livre"
+        assert win.project.is_root(root_item.data(0, ROLE_ID))
+        assert win.tree.topLevelItem(1).data(0, ROLE_TYPE) == "trash"
+        top = root_item.child(0)
         win._on_tree_clicked(top, 0)
         assert win.current_doc_id == n1["id"]
 
@@ -57,10 +61,11 @@ def run() -> None:
         w2 = win.project.add_wikinode(w1["id"], "Aeliana")
         win.project.set_wikinode_content(w2["id"], "elfe")
         win._reload_wiki(reveal_id=w2["id"])
-        assert win.side.wiki_tree.topLevelItemCount() == 1
+        assert win.side.wiki_tree.topLevelItemCount() == 2
         wiki_root_item = win.side.wiki_tree.topLevelItem(0)
+        assert wiki_root_item.text(0) == "Wiki"
         assert wiki_root_item.childCount() == 1
-        win._on_wiki_clicked(wiki_root_item.child(0), 0)
+        win._on_wiki_clicked(wiki_root_item.child(0).child(0), 0)
         assert win.current_wiki == w2["id"]
         assert win.side.wiki_edit.toPlainText() == "elfe"
         from PySide6.QtGui import QTextCursor as _QTC
@@ -74,21 +79,22 @@ def run() -> None:
 
         reloaded = Project.open(root)
         assert EM_DASH in reloaded.load_document(n1["id"])
-        assert len(list(iter_nodes(reloaded.data["tree"]))) == 3
+        assert len(list(iter_nodes(reloaded.data["tree"]))) == 4
         assert len(reloaded.data["wiki"]) == 1
         w_root = reloaded.data["wiki"][0]
-        assert w_root["title"] == "Noms"
-        assert w_root["children"][0]["title"] == "Aeliana"
-        assert html_to_text(w_root["children"][0]["content"]) == "elfe!"
+        assert w_root["title"] == "Wiki" and w_root.get("root")
+        assert w_root["children"][0]["title"] == "Noms"
+        assert w_root["children"][0]["children"][0]["title"] == "Aeliana"
+        assert html_to_text(w_root["children"][0]["children"][0]["content"]) == "elfe!"
         reloaded2 = Project.open(root)
 
         tmp = win.project.add_node(title="Temporaire")
         win._reload_tree()
-        assert win.tree.topLevelItemCount() == 3
+        assert win.tree.topLevelItemCount() == 2
         win.project.move_to_trash(tmp["id"])
         win._reload_tree()
-        assert win.tree.topLevelItemCount() == 3
-        trash_item = win.tree.topLevelItem(2)
+        assert win.tree.topLevelItemCount() == 2
+        trash_item = win.tree.topLevelItem(1)
         assert trash_item.data(0, ROLE_TYPE) == "trash"
         assert trash_item.childCount() == 1
         assert win.tree.is_in_trash(trash_item.child(0))
@@ -101,7 +107,9 @@ def run() -> None:
         win.project.empty_trash()
         win._reload_tree()
         assert win.tree.topLevelItemCount() == 2
-        assert all(win.tree.topLevelItem(i).data(0, ROLE_TYPE) != "trash" for i in range(2))
+        assert win.tree.topLevelItem(0).data(0, ROLE_TYPE) != "trash"
+        assert win.tree.topLevelItem(1).data(0, ROLE_TYPE) == "trash"
+        assert win.tree.topLevelItem(1).childCount() == 0
 
         win.project.move_wikinode_to_trash(w2["id"])
         win._reload_wiki()
@@ -115,7 +123,33 @@ def run() -> None:
         assert len(win.project.data["wiki_trash"]) == 2
         win.project.empty_wiki_trash()
         win._reload_wiki()
-        assert win.side.wiki_tree.topLevelItemCount() == 1
+        assert win.side.wiki_tree.topLevelItemCount() == 2
+
+        import copy as _copy
+        root_id = win.project.root_node()["id"]
+        assert win.project.move_to_trash(root_id) is None
+        assert win.project.root_node()["id"] == root_id
+        stR = win.project.add_sticker("#ABCDEF", "R")
+        win.project.set_node_sticker(root_id, stR["id"])
+        assert win.project.find(root_id).get("sticker") is None
+        win.project.remove_sticker(stR["id"])
+        assert win.project.wrap_in_parent([root_id, n1["id"]], "Nope") is None
+        assert win.project.root_node()["id"] == root_id
+        orphan = win.project.add_node(title="Orphelin")
+        assert win.project.node_path(orphan["id"])[0] == "Livre"
+        fake = {"id": "x", "type": "node", "title": "X", "sticker": None, "children": []}
+        tree_s, trash_s = win.project.sanitize_tree([fake, _copy.deepcopy(win.project.root_node())])
+        assert len(tree_s) == 1 and tree_s[0]["id"] == root_id and trash_s == []
+        assert any(c["id"] == "x" for c in tree_s[0]["children"])
+        fake_trash = {"id": "t", "type": "trash", "title": "t", "children": [{"id": "z", "type": "node", "title": "Z", "children": []}]}
+        tree_s2, trash_s2 = win.project.sanitize_tree([fake_trash, _copy.deepcopy(win.project.root_node())])
+        assert len(tree_s2) == 1 and trash_s2 and trash_s2[0]["id"] == "z"
+        wroot = win.project.wiki_root_node()
+        assert wroot is not None and wroot["title"] == "Wiki"
+        assert win.project.move_wikinode_to_trash(wroot["id"]) is None
+        assert win.project.wiki_root_node()["id"] == wroot["id"]
+        wnew = win.project.add_wikinode(title="PageTest")
+        assert wroot["children"][-1]["id"] == wnew["id"]
 
         nodes_before = len(list(iter_nodes(win.project.data["tree"])))
         wiki_before = (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"]))
@@ -160,10 +194,12 @@ def run() -> None:
             assert storage.project_file(proj_folder).exists()
             new_tree = winN.project.data["tree"]
             assert len(new_tree) == 1
-            assert new_tree[0]["title"] == tr("default_node")
-            assert winN.tree.topLevelItemCount() == 1
+            assert new_tree[0]["title"] == "Livre" and new_tree[0].get("root")
+            assert new_tree[0]["children"][0]["title"] == tr("default_node")
+            assert winN.tree.topLevelItemCount() == 2
             assert winN.tree.topLevelItem(0).data(0, ROLE_ID) == new_tree[0]["id"]
-            assert storage.read_document(proj_folder, new_tree[0]["id"]) == ""
+            assert winN.tree.topLevelItem(0).child(0).data(0, ROLE_ID) == new_tree[0]["children"][0]["id"]
+            assert storage.read_document(proj_folder, new_tree[0]["children"][0]["id"]) == ""
             winN.close_project()
             assert winN.project is None
             with patch.object(QFileDialog, "getExistingDirectory", return_value=rootN), patch.object(
@@ -185,15 +221,17 @@ def run() -> None:
         manuscript = build_manuscript(reloaded2)
         assert manuscript.blockCount() >= 4
         assert manuscript.begin().blockFormat().headingLevel() == 1
-        assert manuscript.begin().text() == "Chapitre 1"
+        assert manuscript.begin().text() == "Livre"
 
         wrap = reloaded2.wrap_in_parent([n1["id"], n2["id"]], "Partie 1")
         assert wrap is not None
         tree = reloaded2.data["tree"]
-        assert [n["id"] for n in tree] == [wrap["id"]]
+        assert [n["id"] for n in tree] == [reloaded2.root_node()["id"]]
+        assert [c["id"] for c in tree[0]["children"]] == [wrap["id"]]
         assert {c["id"] for c in wrap["children"]} == {n1["id"], n2["id"]}
         reloaded3 = Project.open(root)
-        assert [n["id"] for n in reloaded3.data["tree"]] == [wrap["id"]]
+        assert [n["id"] for n in reloaded3.data["tree"]] == [reloaded3.root_node()["id"]]
+        assert [c["id"] for c in reloaded3.data["tree"][0]["children"]] == [wrap["id"]]
 
         exports = os.path.join(root, "exports")
         os.makedirs(exports, exist_ok=True)
@@ -280,12 +318,12 @@ def run() -> None:
             win4 = MainWindow()
             win4.show()
             win4.open_project(root4)
-            parent_item = win4.tree.topLevelItem(0)
+            parent_item = win4._find_item(parent["id"])
             parent_item.setExpanded(True)
             child = p4.add_node(parent["id"], "Enfant 2")
             win4.project = p4
             win4._reload_tree(reveal_id=child["id"])
-            new_parent_item = win4.tree.topLevelItem(0)
+            new_parent_item = win4._find_item(parent["id"])
             assert new_parent_item.isExpanded()
             assert new_parent_item.childCount() == 2
             assert win4._find_item(child["id"]) is not None
@@ -692,10 +730,10 @@ def run() -> None:
         assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
         assert winE.side.wiki_format_bar.isHidden()
         assert winE.tree.isEnabled()
-        winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
+        winE._on_tree_clicked(winE.tree.topLevelItem(0).child(0), 0)
         assert winE.editor.isEnabled() and winE.format_bar.isEnabled() and not winE.format_bar.isHidden()
         assert not winE.warmth_bar.isHidden() and winE.warmth_slider.isEnabled() and winE.side.notes_edit.isEnabled()
-        clicked_item = winE.tree.topLevelItem(0)
+        clicked_item = winE.tree.topLevelItem(0).child(0)
         assert not winE.doc_header.isHidden() and not winE.side.notes_container.isHidden()
         assert clicked_item.text(0) in winE.doc_header.text()
         assert winE.side.notes_header.text() == f"{tr('tab_notes')} · {clicked_item.text(0)}"
@@ -871,7 +909,7 @@ def run() -> None:
 
         wnew = winE.project.add_wikinode(title="Wikinode test")
         winE._reload_wiki()
-        winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
+        winE._on_wiki_clicked(winE.side.wiki_tree.find_item(wnew["id"]), 0)
         assert winE.current_wiki == wnew["id"] and not winE.side.wiki_format_bar.isHidden()
         winE.side.wiki_tree.clearSelection()
         winE._on_wiki_selection_changed()

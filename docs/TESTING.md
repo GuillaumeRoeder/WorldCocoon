@@ -31,6 +31,9 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, **supprimer (le node part dans la corbeille en bas de l'arbre)**
+- [ ] **Racine « Livre »** en haut de l'arbre : clic droit dessus → seulement « ajouter un enfant » et « renommer » (pas de supprimer/sticker/parent) ; `move_to_trash`/`set_node_sticker`/`wrap_in_parent` la refusent ; les nouveaux nodes « racine » partent sous « Livre » ; après un drag&drop, tout reste sous « Livre »
+- [ ] **Corbeille** 🗑 toujours visible à côté de « Livre » (même vide) : clic droit → uniquement « Vider la corbeille » ; pas de sticker, pas de renommage, pas de suppression du dossier ; un node glissé dessus y part ; la racine ne peut pas y aller
+- [ ] Wiki : racine **« Wiki »** avec les mêmes protections (enfant + renommer seulement), corbeille wiki en dessous
 - [ ] **Corbeille** en bas de l'arbre : suppression par clic droit sur un node → « Supprimer » (sélection multiple → toute la sélection part en corbeille) ; clic droit sur la corbeille → « Vider la corbeille » ; cliquer sur un node dans la corbeille ne l'ouvre pas
 - [ ] Clic droit → ajouter un node, puis valider un nom **vide ou uniquement des espaces** → aucun node n'est créé (idem wikinode et renommage)
 - [ ] Sélectionner plusieurs nodes puis clic droit → « créer un node parent pour la sélection » → les nodes sélectionnées passent sous le nouveau node parent
