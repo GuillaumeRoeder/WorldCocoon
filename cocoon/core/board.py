@@ -78,6 +78,7 @@ def set_image_geom(data: dict, image_id: str, x: float | None = None, y: float |
 
 FRAMES_KEY = "board_frames"
 DEFAULT_FRAME_COLOR = "#e8862e"
+DEFAULT_FRAME_TITLE_SIZE = 32
 
 
 def list_frames(data: dict) -> list:
@@ -93,7 +94,7 @@ def get_frame(data: dict, frame_id: str) -> dict | None:
     return None
 
 
-def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None, title_size: int = 16) -> dict:
+def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None, title_size: int = DEFAULT_FRAME_TITLE_SIZE) -> dict:
     """Ajoute un encadrement au board (titre, couleur, pointillé, géométrie, images groupées) et retourne l'entrée créée."""
     entry = {
         "id": uuid.uuid4().hex[:12],

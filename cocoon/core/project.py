@@ -655,7 +655,7 @@ class Project:
         """Retourne les encadrements du board (`board_frames` : {id, title, color, dashed, x, y, w, h})."""
         return board.list_frames(self.data)
 
-    def add_board_frame(self, title: str = "", color: str = board.DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None, title_size: int = 16) -> dict:
+    def add_board_frame(self, title: str = "", color: str = board.DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None, title_size: int = board.DEFAULT_FRAME_TITLE_SIZE) -> dict:
         """Ajoute un encadrement au board (avec les images groupées éventuelles) et sauvegarde ; retourne l'entrée créée."""
         entry = board.add_frame(self.data, title=title, color=color, dashed=dashed, x=x, y=y, w=w, h=h, image_ids=image_ids, title_size=title_size)
         self.save()
