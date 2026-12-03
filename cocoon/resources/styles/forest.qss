@@ -1,53 +1,53 @@
 QToolTip {
-    background-color: #33452f;
-    color: #e6eedd;
-    border: 1px solid #557a4f;
+    background-color: #3d4f3a;
+    color: #ecf1e6;
+    border: 1px solid #5f7a5b;
 }
 QMenu {
-    background-color: #33452f;
-    color: #e6eedd;
-    border: 1px solid #557a4f;
+    background-color: #3d4f3a;
+    color: #ecf1e6;
+    border: 1px solid #5f7a5b;
 }
 QMenu::item:selected {
-    background-color: #9ab584;
-    color: #1c2a17;
+    background-color: #a9bfa2;
+    color: #24321f;
 }
 QToolBar {
-    background-color: #33452f;
+    background-color: #3d4f3a;
     border: none;
     spacing: 4px;
 }
 QToolBar QToolButton, QToolBar QComboBox {
-    color: #e6eedd;
+    color: #ecf1e6;
 }
 QScrollBar {
-    background: #33452f;
+    background: #3d4f3a;
 }
 QComboBox {
-    background-color: #3d523a;
-    color: #e6eedd;
-    border: 1px solid #557a4f;
+    background-color: #485c44;
+    color: #ecf1e6;
+    border: 1px solid #5f7a5b;
 }
 QComboBox QAbstractItemView {
-    background-color: #33452f;
-    color: #e6eedd;
-    selection-background-color: #9ab584;
+    background-color: #3d4f3a;
+    color: #ecf1e6;
+    selection-background-color: #a9bfa2;
 }
 
 HomePage QLabel#home_title { font-size: 20pt; font-weight: 600; }
-HomePage QLabel#recent_label { font-size: 10pt; color: #96a88e; padding-top: 12px; }
-HomePage QPushButton#home_action { text-align: left; padding: 10px 14px; border: 1px solid #557a4f; border-radius: 4px; font-size: 12pt; }
-HomePage QPushButton#home_action:hover { background-color: #475e43; }
+HomePage QLabel#recent_label { font-size: 10pt; color: #a4b59c; padding-top: 12px; }
+HomePage QPushButton#home_action { text-align: left; padding: 10px 14px; border: 1px solid #5f7a5b; border-radius: 4px; font-size: 12pt; }
+HomePage QPushButton#home_action:hover { background-color: #526649; }
 HomePage QListWidget#recent_list { border: none; background: transparent; }
 HomePage QListWidget#recent_list::item { padding: 4px; border-radius: 6px; }
-HomePage QListWidget#recent_list::item:selected { background-color: #9ab584; }
-HomePage QListWidget#recent_list::item:hover { background-color: #475e43; }
+HomePage QListWidget#recent_list::item:selected { background-color: #a9bfa2; }
+HomePage QListWidget#recent_list::item:hover { background-color: #526649; }
 HomePage QLabel#recent_name { font-size: 12pt; font-weight: 600; }
-HomePage QLabel#recent_path_label { font-size: 9pt; color: #96a88e; }
+HomePage QLabel#recent_path_label { font-size: 9pt; color: #a4b59c; }
 
-HomePage QToolButton { color: #e6eedd; background: transparent; border: none; font-size: 12pt; padding: 2px 6px; }
-HomePage QToolButton:hover { background-color: #475e43; border-radius: 4px; }
-HomePage QToolButton:disabled { color: #96a88e; }
+HomePage QToolButton { color: #ecf1e6; background: transparent; border: none; font-size: 12pt; padding: 2px 6px; }
+HomePage QToolButton:hover { background-color: #526649; border-radius: 4px; }
+HomePage QToolButton:disabled { color: #a4b59c; }
 
 #doc_header {
     font-weight: 600;
@@ -59,8 +59,8 @@ HomePage QToolButton:disabled { color: #96a88e; }
     padding: 2px 4px;
 }
 
-HomePage #home_panel { background-color: rgba(51,69,47,230); border-radius: 10px; }
+HomePage #home_panel { background-color: rgba(61,79,58,230); border-radius: 10px; }
 
-QMenuBar { background-color: #33452f; color: #e6eedd; }
-QMenuBar::item:selected { background-color: #475e43; color: #ffffff; }
-QMenu::item { color: #e6eedd; }
+QMenuBar { background-color: #3d4f3a; color: #ecf1e6; }
+QMenuBar::item:selected { background-color: #526649; color: #ffffff; }
+QMenu::item { color: #ecf1e6; }
