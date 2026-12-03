@@ -582,9 +582,9 @@ class Project:
         """Retourne la liste des fiches personnages (dicts id/name/age/description)."""
         return self.data.setdefault("characters", [])
 
-    def add_character(self, name: str = "", age: str = "", description: str = "") -> dict:
-        """Ajoute une fiche personnage (nom/âge/description, éditables ensuite) et la retourne."""
-        character = {"id": new_id(), "name": name, "age": age, "description": description}
+    def add_character(self, name: str = "", age: str = "", description: str = "", sticker: str | None = None) -> dict:
+        """Ajoute une fiche personnage (nom/âge/description/sticker, éditables ensuite) et la retourne."""
+        character = {"id": new_id(), "name": name, "age": age, "description": description, "sticker": sticker}
         self.list_characters().append(character)
         self.save()
         return character
@@ -596,14 +596,24 @@ class Project:
                 return character
         return None
 
-    def update_character(self, cid: str, name: str, age: str, description: str) -> bool:
-        """Met à jour les champs (nom/âge/description) d'une fiche personnage ; retourne True si trouvée."""
+    def update_character(self, cid: str, name: str, age: str, description: str, sticker: str | None = None) -> bool:
+        """Met à jour les champs (nom/âge/description/sticker) d'une fiche personnage ; retourne True si trouvée."""
         character = self.get_character(cid)
         if character is None:
             return False
         character["name"] = name
         character["age"] = age
         character["description"] = description
+        character["sticker"] = sticker
+        self.save()
+        return True
+
+    def set_character_sticker(self, cid: str, sticker_id: str | None) -> bool:
+        """Affecte (ou retire, avec None) un sticker à une fiche personnage ; retourne True si trouvée."""
+        character = self.get_character(cid)
+        if character is None:
+            return False
+        character["sticker"] = sticker_id
         self.save()
         return True
 

@@ -1093,6 +1093,20 @@ def run() -> None:
         QTest.keyClicks(ed2, "ae")
         QTest.keyClick(ed2, Qt.Key.Key_Return)
         assert ed2.toPlainText() == "aeliana"
+
+        # filtrage dynamique : chaque lettre raffine les propositions ; mot hors liste = popup fermé, texte conservé
+        ed2.setPlainText("")
+        QTest.keyClicks(ed2, "Ae")
+        assert ed2._autocompleter.popup.isVisible() and ed2._autocompleter.popup.count() == 2
+        QTest.keyClicks(ed2, "l")
+        assert ed2._autocompleter.popup.count() == 2
+        QTest.keyClicks(ed2, "f")
+        assert ed2._autocompleter.popup.count() == 1
+        QTest.keyClicks(ed2, "z")
+        assert not ed2._autocompleter.popup.isVisible()
+        assert ed2.toPlainText() == "Aelfz"
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText().startswith("Aelfz\n")
         ed.setPlainText("")
         QTest.keyClicks(ed, "Ma")
         QTest.keyClick(ed, Qt.Key.Key_Return)
@@ -1206,6 +1220,27 @@ def run() -> None:
         assert panel.list.count() == 1
         assert p_ch.remove_character(cid) is False
 
+        # --- pastilles (stickers) sur les personnages ---
+        s1 = p_ch.add_sticker("#e8862e", "Important")
+        assert p_ch.get_character(c1["id"]).get("sticker") is None
+        assert p_ch.set_character_sticker(c1["id"], s1["id"]) is True
+        assert Project.open(root).get_character(c1["id"])["sticker"] == s1["id"]
+        assert p_ch.set_character_sticker("inconnu", s1["id"]) is False
+        assert p_ch.update_character(c1["id"], "Aeliana", "127", "desc", s1["id"]) is True
+        assert Project.open(root).get_character(c1["id"])["sticker"] == s1["id"]
+        dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
+        assert dlg.sticker_combo.count() == 2 and dlg.sticker_combo.currentData() == s1["id"]
+        dlg.sticker_combo.setCurrentIndex(0)
+        assert dlg.apply()["sticker"] is None
+        panel.refresh()
+        item0 = panel.list.item(0)
+        menu_c = panel._build_context_menu(item0)
+        assert any(a.text() == tr("sticker_menu") for a in menu_c.actions())
+        sub = menu_c.actions()[0].menu()
+        assert sub is not None and sub.actions()[0].text() == tr("no_sticker")
+        assert p_ch.set_character_sticker(c1["id"], None) is True
+        assert Project.open(root).get_character(c1["id"])["sticker"] is None
+
         panel.set_project(None)
         assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
         panel.set_project(winCh.project)
@@ -1301,6 +1336,13 @@ def run() -> None:
         win.resize(1000, 700)
         QApplication.processEvents()
         assert win.find_bar.y() > win.editor_container.height() // 2
+        win.find_bar._toggle_replace_row()
+        QApplication.processEvents()
+        assert win.find_bar.replace_row.isVisible()
+        assert win.find_bar.search_edit.width() >= 150
+        assert win.find_bar.replace_edit.width() >= 150
+        assert win.find_bar.replace_all_btn.width() >= 110
+        win.find_bar._toggle_replace_row()
         win.find_bar.close_bar()
 
         # --- v1.6 : mini-correcteur de confusions (grammaire 100 % local) ---

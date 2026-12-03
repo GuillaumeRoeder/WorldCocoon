@@ -20,12 +20,12 @@ Cocoon est un logiciel d'écriture longue **100 % local** (Linux/Windows) : chaq
 - `---` → tiret cadratin — automatiquement. **Entrée** = nouveau paragraphe (avec retrait manuscrit par défaut).
 - **Autocomplétion** : dès 2 lettres tapées, un popup propose des mots (**glossaire uniquement** : un mot supprimé du glossaire n'est plus proposé) ; ↑/↓ + Entrée/Tab pour insérer (la 1re lettre garde votre casse), Échap ferme. Glossaire éditable dans l'onglet **Mots** du panneau droit.
 - **Correcteur** : fautes soulignées en rouge, suggestions au clic droit (orthographe + **confusions fréquentes** type a/à, sa/ça, ou/où avec indice), « ajouter au dictionnaire » (FR/EN, choix dans Affichage).
-- **Gestion des stickers** aussi dans le menu **Projet → Gérer les stickers…** (pas besoin du clic droit sur un node).
+- **Gestion des pastilles** aussi dans le menu **Projet → Gérer les pastilles…** (pas besoin du clic droit sur un node).
 
 ## 4. Autour du texte
 
 - **Panneau droit** : onglet **Notes** (du node courant) et **Wiki** (mini-wiki en wikinodes, rich text, flèche ◂/▸ pour replier l'arbre).
-- **Panneau « Personnages » sous l'arbre de gauche** : bouton « Ajouter un personnage… » → fiche (nom, âge, description) ; ▸ rouvre la fiche, ✕ supprime (avec confirmation).
+- **Panneau « Personnages » sous l'arbre de gauche** : bouton « Ajouter un personnage… » → fiche (nom, âge, description, **pastille** choisie dans la fiche) ; **clic droit sur une ligne** pour poser/retirer une pastille (pastille colorée affichée à côté du nom) ; ▸ rouvre la fiche, ✕ supprime (avec confirmation).
 - **Statistiques** (Affichage → Statistiques…) : mots, lisibilité, etc. + historique.
 - **Mode sans distraction** : F11 (plein écran, Échap pour sortir). Thèmes clair/sombre/sépia/océan/forêt dans Affichage.
 

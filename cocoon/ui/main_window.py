@@ -127,7 +127,7 @@ class MainWindow(QMainWindow):
         editor_layout.setContentsMargins(0, 0, 0, 0)
         self.find_bar = FindBar(self.editor_container)
         self.find_bar.set_editor(self.editor)
-        self.find_bar.setFixedWidth(460)
+        self.find_bar.setMinimumWidth(600)
         self.doc_header = QLabel()
         self.doc_header.setObjectName("doc_header")
         editor_layout.addWidget(self.doc_header)

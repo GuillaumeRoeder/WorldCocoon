@@ -35,6 +35,7 @@ class FindBar(QWidget):
         self.toggle_replace.clicked.connect(self._toggle_replace_row)
         row.addWidget(self.toggle_replace)
         self.search_edit = QLineEdit()
+        self.search_edit.setMinimumWidth(160)
         self.search_edit.setPlaceholderText(tr("search_placeholder"))
         self.search_edit.textChanged.connect(self.research)
         self.search_edit.returnPressed.connect(self.next_match)
@@ -71,11 +72,13 @@ class FindBar(QWidget):
         replace_row.addWidget(self.replace_edit, 1)
         self.replace_btn = QToolButton()
         self.replace_btn.setAutoRaise(True)
+        self.replace_btn.setMinimumWidth(90)
         self.replace_btn.setText(tr("search_replace"))
         self.replace_btn.clicked.connect(self.replace_current)
         replace_row.addWidget(self.replace_btn)
         self.replace_all_btn = QToolButton()
         self.replace_all_btn.setAutoRaise(True)
+        self.replace_all_btn.setMinimumWidth(120)
         self.replace_all_btn.setText(tr("search_replace_all"))
         self.replace_all_btn.clicked.connect(self.replace_all)
         replace_row.addWidget(self.replace_all_btn)
@@ -225,10 +228,14 @@ class FindBar(QWidget):
         self.count_label.setText(f"{current}/{len(self._matches)}")
 
     def _toggle_replace_row(self) -> None:
-        """Déploie/replie la ligne de remplacement."""
+        """Déploie/replie la ligne de remplacement, recalcule la taille de la barre et la repositionne en bas à droite."""
         visible = not self.replace_row.isVisible()
         self.replace_row.setVisible(visible)
         self.toggle_replace.setText("▾" if visible else "▸")
+        self.adjustSize()
+        parent = self.parentWidget()
+        if parent is not None:
+            self.move(parent.width() - self.width() - 8, parent.height() - self.height() - 8)
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Échap ferme la barre (si l'événement arrive jusqu'ici)."""

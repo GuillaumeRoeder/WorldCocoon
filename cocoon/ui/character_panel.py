@@ -1,4 +1,5 @@
-"""Panneau « Personnages » sous l'arborescence de gauche : liste des fiches personnages du projet, ajout, ouverture de fiche, suppression avec confirmation."""
+"""Panneau « Personnages » sous l'arborescence de gauche : liste des fiches (pastille de sticker + nom + âge,
+boutons ▸/✕), ajout, ouverture de fiche, suppression avec confirmation, et clic droit pour poser un sticker."""
 
 from PySide6.QtCore import Qt, QSize
 from PySide6.QtWidgets import (
@@ -7,6 +8,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
     QMessageBox,
     QPushButton,
     QToolButton,
@@ -17,10 +19,11 @@ from PySide6.QtWidgets import (
 from ..core.i18n import tr
 from ..core.project import Project
 from .character_dialog import CharacterDialog
+from .tree_widget import color_icon
 
 
 class CharacterPanel(QWidget):
-    """Liste des fiches personnages (nom + âge par ligne, bouton ▸ pour ouvrir la fiche, ✕ pour supprimer) + bouton d'ajout."""
+    """Liste des fiches personnages (pastille + nom/âge par ligne, ▸ ouvrir, ✕ supprimer) + bouton d'ajout + clic droit pour le sticker."""
 
     def __init__(self, parent=None):
         """Construit le panneau : en-tête « Personnages » + bouton ajouter, puis la liste (vide sans projet)."""
@@ -41,6 +44,8 @@ class CharacterPanel(QWidget):
         self.list = QListWidget()
         self.list.setObjectName("character_list")
         self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._on_context_menu)
         layout.addWidget(self.list)
         self.retranslate()
         self.refresh()
@@ -55,12 +60,19 @@ class CharacterPanel(QWidget):
         self.project = project
         self.refresh()
 
+    def _stickers_map(self) -> dict:
+        """Retourne {sticker_id: couleur} des stickers du projet courant (vide sans projet)."""
+        if self.project is None:
+            return {}
+        return {s["id"]: s["color"] for s in self.project.list_stickers()}
+
     def refresh(self) -> None:
-        """Reconstruit la liste : une ligne par fiche (nom + âge, id en UserRole), bouton ▸ (ouvrir) et ✕ (supprimer) à droite."""
+        """Reconstruit la liste : une ligne par fiche (pastille du sticker + nom + âge, id en UserRole), ▸ et ✕ à droite."""
         self.list.clear()
         self.btn_add.setEnabled(self.project is not None)
         if self.project is None:
             return
+        stickers = self._stickers_map()
         characters = self.project.list_characters()
         if not characters:
             placeholder = QListWidgetItem(tr("no_characters"))
@@ -75,6 +87,11 @@ class CharacterPanel(QWidget):
             row = QWidget()
             row_layout = QHBoxLayout(row)
             row_layout.setContentsMargins(8, 4, 4, 4)
+            sticker_id = character.get("sticker")
+            if sticker_id and sticker_id in stickers:
+                dot = QLabel()
+                dot.setPixmap(color_icon(stickers[sticker_id], 14).pixmap(QSize(14, 14)))
+                row_layout.addWidget(dot)
             name = character.get("name", "") or "?"
             age = character.get("age", "")
             label = QLabel(f"{name} ({age})" if age else name)
@@ -107,16 +124,16 @@ class CharacterPanel(QWidget):
             self.refresh()
 
     def _open_sheet(self, cid: str) -> bool:
-        """Ouvre la fiche du personnage (dialogue nom/âge/description) ; applique à l'acceptation. Retourne True si validé."""
+        """Ouvre la fiche du personnage (nom/âge/description/sticker) ; applique à l'acceptation. Retourne True si validé."""
         if self.project is None:
             return False
         character = self.project.get_character(cid)
         if character is None:
             return False
-        dialog = CharacterDialog(character, self)
+        dialog = CharacterDialog(character, self.project.list_stickers(), self)
         if dialog.exec():
             fields = dialog.apply()
-            self.project.update_character(cid, fields["name"], fields["age"], fields["description"])
+            self.project.update_character(cid, fields["name"], fields["age"], fields["description"], fields.get("sticker"))
             self.refresh()
             return True
         return False
@@ -134,4 +151,38 @@ class CharacterPanel(QWidget):
         )
         if answer == QMessageBox.StandardButton.Yes:
             self.project.remove_character(cid)
+            self.refresh()
+
+    def _build_context_menu(self, item: QListWidgetItem) -> QMenu:
+        """Construit le menu contextuel d'une ligne personnage (non modal, testable) : sous-menu « Sticker ▸ »."""
+        menu = QMenu(self)
+        cid = item.data(Qt.ItemDataRole.UserRole)
+        character = self.project.get_character(cid) if self.project is not None else None
+        sticker_menu = menu.addMenu(tr("sticker_menu"))
+        current = character.get("sticker") if character else None
+        action_none = sticker_menu.addAction(tr("no_sticker"))
+        action_none.setCheckable(True)
+        action_none.setChecked(current is None)
+        action_none.setData(None)
+        for sticker in self.project.list_stickers() if self.project is not None else []:
+            action = sticker_menu.addAction(color_icon(sticker["color"]), sticker.get("label") or sticker["color"])
+            action.setCheckable(True)
+            action.setChecked(current == sticker["id"])
+            action.setData(sticker["id"])
+        return menu
+
+    def _on_context_menu(self, pos) -> None:
+        """Clic droit sur une ligne personnage : ouvre le menu des stickers et applique le choix."""
+        if self.project is None:
+            return
+        item = self.list.itemAt(pos)
+        if item is None:
+            return
+        cid = item.data(Qt.ItemDataRole.UserRole)
+        if self.project.get_character(cid) is None:
+            return
+        menu = self._build_context_menu(item)
+        chosen = menu.exec(self.list.viewport().mapToGlobal(pos))
+        if chosen is not None and chosen.isCheckable():
+            self.project.set_character_sticker(cid, chosen.data())
             self.refresh()

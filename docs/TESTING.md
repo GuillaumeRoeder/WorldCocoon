@@ -20,7 +20,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Appuyer sur Entrée → nouveau paragraphe immédiat (pas besoin de ligne vide)
 - [ ] **Entrée après une ligne de dialogue** (qui commence par « — ») → le nouveau paragraphe garde **l'indentation (tabulation 1,25 cm) puis démarre par un tiret cadratin « — »** : « \t— » (le paragraphe du dialogue est conservé et continue)
 - [ ] Panneau droit, onglet **Notes** : la note du node courant est éditable et persiste au rechargement
-- [ ] Panneau droit, onglet **Wiki** : **clic droit** (zone vide → wikinode racine ; sur un wikinode → enfant / même niveau) ajoute des wikinodes ; renommer / supprimer disponibles au clic droit ; la note reste éditable après rechargement du projet ; **pas de stickers** dans le wiki ; **corbeille en bas** de l'arbre wiki (clic droit → « Vider la corbeille »)
+- [ ] Panneau droit, onglet **Wiki** : **clic droit** (zone vide → wikinode racine ; sur un wikinode → enfant / même niveau) ajoute des wikinodes ; renommer / supprimer disponibles au clic droit ; la note reste éditable après rechargement du projet ; **pas de pastilles** dans le wiki ; **corbeille en bas** de l'arbre wiki (clic droit → « Vider la corbeille »)
 - [ ] Sans projet ouvert, les boutons et menus affichent un avertissement au lieu de ne rien faire
 - [ ] Barre de statut : radios « dynamique / contrôlée » ; en mode « contrôlée », taper du texte n'écrit rien sur disque (indicateur « non sauvegardé »), puis Fichier → Sauvegarder (Ctrl+S) écrit tout ; le mode est mémorisé dans le projet (`project.json`) : fermer/rouvrir conserve le mode, et un nouveau projet démarre en « dynamique »
 - [ ] Bouton « Backup » (barre de statut) : fige le projet dans `backups/` ; Fichier → « Ouvrir un backup » liste les backups ; « Gérer les backups… » ouvre le gestionnaire (clic droit = écraser / supprimer un backup)
@@ -33,16 +33,16 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
 - [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, **supprimer (le node part dans la corbeille en bas de l'arbre)**
-- [ ] **Racine « Livre »** en haut de l'arbre : clic droit dessus → seulement « ajouter un enfant » et « renommer » (pas de supprimer/sticker/parent) ; `move_to_trash`/`set_node_sticker`/`wrap_in_parent` la refusent ; les nouveaux nodes « racine » partent sous « Livre » ; après un drag&drop, tout reste sous « Livre »
-- [ ] **Corbeille** 🗑 toujours visible à côté de « Livre » (même vide) : clic droit → uniquement « Vider la corbeille » ; pas de sticker, pas de renommage, pas de suppression du dossier ; un node glissé dessus y part ; la racine ne peut pas y aller
+- [ ] **Racine « Livre »** en haut de l'arbre : clic droit dessus → seulement « ajouter un enfant » et « renommer » (pas de supprimer/pastille/parent) ; `move_to_trash`/`set_node_sticker`/`wrap_in_parent` la refusent ; les nouveaux nodes « racine » partent sous « Livre » ; après un drag&drop, tout reste sous « Livre »
+- [ ] **Corbeille** 🗑 toujours visible à côté de « Livre » (même vide) : clic droit → uniquement « Vider la corbeille » ; pas de pastille, pas de renommage, pas de suppression du dossier ; un node glissé dessus y part ; la racine ne peut pas y aller
 - [ ] Wiki : racine **« Wiki »** avec les mêmes protections (enfant + renommer seulement), corbeille wiki en dessous
 - [ ] **Corbeille** en bas de l'arbre : suppression par clic droit sur un node → « Supprimer » (sélection multiple → toute la sélection part en corbeille) ; clic droit sur la corbeille → « Vider la corbeille » ; cliquer sur un node dans la corbeille ne l'ouvre pas
 - [ ] Clic droit → ajouter un node, puis valider un nom **vide ou uniquement des espaces** → aucun node n'est créé (idem wikinode et renommage)
 - [ ] Sélectionner plusieurs nodes puis clic droit → « créer un node parent pour la sélection » → les nodes sélectionnées passent sous le nouveau node parent
-- [ ] Clic droit sur un node → « Sticker ▸ » → « Gérer les stickers… » → « Ajouter une couleur… » (sélecteur de couleur + nom) → retour au sous-menu Sticker → choisir la couleur : coche sur l'action active + pastille colorée sur le titre du node dans l'arbre ; « Aucun sticker » retire la pastille
-- [ ] Dans « Gérer les stickers… », clic droit sur un sticker → **deux actions séparées** : « Changer la couleur… » (seulement la couleur change) et « Renommer… » (seulement le nom change) — les nodes assignés suivent dans les deux cas (même id)
+- [ ] Clic droit sur un node → « Pastille ▸ » → « Gérer les pastilles… » → « Ajouter une couleur… » (sélecteur de couleur + nom) → retour au sous-menu Pastille → choisir la couleur : coche sur l'action active + pastille colorée sur le titre du node dans l'arbre ; « Aucun pastille » retire la pastille
+- [ ] Dans « Gérer les pastilles… », clic droit sur une pastille → **deux actions séparées** : « Changer la couleur… » (seulement la couleur change) et « Renommer… » (seulement le nom change) — les nodes assignés suivent dans les deux cas (même id)
 - [ ] Accueil : **clic dans le vide** de la liste des récents → le projet sélectionné est **désélectionné** ; **survol** d'une ligne de projet → fond surligné comme les boutons « Nouveau projet… » (règle `::item:hover` du thème)
-- [ ] Dans « Gérer les stickers… », clic droit sur un sticker → « Supprimer ce sticker » → il disparaît de la liste ET de tous les nodes qui l'avaient
+- [ ] Dans « Gérer les pastilles… », clic droit sur une pastille → « Supprimer cette pastille » → il disparaît de la liste ET de tous les nodes qui l'avaient
 - [ ] Glisser-déposer un node pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
 - [ ] **À l'ouverture d'un projet, les arborescences (nodes et wiki) sont dépliées par défaut** (`expandAll` dans `open_project`)
 - [ ] **Liste des récents à l'accueil : aucun changement visuel au clic** (sélection désactivée, `NoSelection`, comme la liste des personnages) ; le double-clic rouvre toujours le projet
@@ -56,8 +56,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 
 - [ ] Menu **Affichage → Mode sans distraction** (ou F11) : plein écran, arbre/panneau/menus/barres masqués, seul l'éditeur reste ; Échap ou F11 restaure tout (tailles du splitter conservées)
 - [ ] Menu **Affichage → Sons de machine à écrire** : décoché par défaut ; coché → un clic se joue à chaque frappe (touche/espace/retour), silence sinon ; le réglage persiste au redémarrage
-- [ ] Menu **Affichage → Statistiques…** : **radios** « Document courant » / « Projet entier » / « Par sticker » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
-- [ ] Stats **« Par sticker »** : un onglet par métrique ; **camembert** pour mots/caractères/phrases (parts = stickers, légende colorée avec valeur), **barres horizontales** pour les indices ; un node compte dans chaque sticker qu'il porte ; aucun sticker posé → message « Aucun node n'a de sticker »
+- [ ] Menu **Affichage → Statistiques…** : **radios** « Document courant » / « Projet entier » / « Par pastille » (mots, caractères, phrases, longueur moyenne des phrases, richesse lexicale %, lisibilité 0–100, proportion de dialogues %) + table d'historique alimentée par `stats.json` (1 snapshot/min à la sauvegarde)
+- [ ] Stats **« Par pastille »** : un onglet par métrique ; **camembert** pour mots/caractères/phrases (parts = pastilles, légende colorée avec valeur), **barres horizontales** pour les indices ; un node compte dans chaque pastille qu'il porte ; aucun pastille posé → message « Aucun node n'a de pastille »
 - [ ] Barre de statut : compteur du document courant **+ total du projet** (mots)
 - [ ] Barre de formatage au-dessus de l'éditeur : sélectionner du texte → B/I/U appliquent gras/italique/souligné, la combo applique la taille, le bouton « A » ouvre le sélecteur de couleur et applique la couleur de texte (persistée dans le HTML du document)
 - [ ] Onglet **Wiki** : flèche **◂/▸** en haut à gauche → clic masque l'arborescence (elle se rétracte sur le côté, la page wiki prend toute la largeur) et la flèche devient ▸ ; reclic → arbre réaffiché avec ses tailles d'avant
@@ -87,10 +87,10 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
 - [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
 - [ ] **Clic droit sur un mot** (même correct) → si confusion connue (a/à, sa/ça, ou/où, peu/peut…) : proposition avec indice en tête du menu (ex. « Je vais a Paris » → « à ») ; clic = remplace le mot
-- [ ] Menu **Projet → Gérer les stickers…** (sans passer par le clic droit d'un node) → gestionnaire de stickers ; sans projet ouvert → avertissement
+- [ ] Menu **Projet → Gérer les pastilles…** (sans passer par le clic droit d'un node) → gestionnaire de pastilles ; sans projet ouvert → avertissement
 
 - [ ] Onglet **Glossaire** (panneau droit, onglet sous le bloc Notes, à côté de Wiki) : champ + bouton d'ajout → le mot apparaît dans la liste, dans `glossary` de `project.json` et dans les sources de l'autocomplétion ; clic droit sur un mot → « Supprimer » → il disparaît
-- [ ] **Lien visuel Notes ↔ node** : en-tête au-dessus de l'éditeur avec le fil d'Ariane du node ouvert (« Chapitre 1 › Scène 1.1 ») ; bloc Notes en haut à droite avec en-tête « Notes · <titre du node> » ; si le node a un sticker, l'en-tête Notes a une bordure de la couleur du sticker ; sans node ouvert → en-tête et bloc Notes masqués
+- [ ] **Lien visuel Notes ↔ node** : en-tête au-dessus de l'éditeur avec le fil d'Ariane du node ouvert (« Chapitre 1 › Scène 1.1 ») ; bloc Notes en haut à droite avec en-tête « Notes · <titre du node> » ; si le node a une pastille, l'en-tête Notes a une bordure de la couleur de la pastille ; sans node ouvert → en-tête et bloc Notes masqués
 - [ ] Taper **2 lettres** d'un mot du **glossaire** dans l'éditeur → popup de suggestions sous le curseur ; un mot fréquent du manuscrit mais absent du glossaire ne propose **rien** ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
 - [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
 
@@ -101,6 +101,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Bouton **▸** d'une ligne → rouvre la fiche pré-remplie ; modification + OK → persistée (recharger le projet = valeurs conservées, `characters` dans `project.json`)
 - [ ] Bouton **✕** d'une ligne → popup de confirmation (Non par défaut) ; Non = rien ne change, Oui = la fiche disparaît de la liste et du `project.json`
 - [ ] Les lignes de la liste personnages **ne changent pas d'aspect au clic** (sélection désactivée, `NoSelection`) : le clic sert uniquement aux boutons ▸ / ✕
+- [ ] **Pastille sur un personnage** : clic droit sur une ligne → « Pastille ▸ » → pastille choisie = pastille colorée affichée à côté du nom + `sticker` dans `project.json` ; « Aucune pastille » la retire ; la fiche (bouton ▸) a aussi un champ **Pastille** avec le même choix
 
 ## Recherche et remplacement (v1.6) — à vérifier
 
