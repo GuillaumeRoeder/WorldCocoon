@@ -4,6 +4,8 @@ Prérequis : **Python 3.10+** (voir README). Si un venv `.venv` cassé existe d�
 
 Lancer l'application depuis les sources (voir README, section « Tester la v0 en local »), puis :
 
+Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=offscreen python3 "$f"; done` (test_smoke.py = noyau, puis test_search / test_board / test_characters / test_autocomplete / test_ui_misc par thème ; helper commun : tests/helpers.py).
+
 **Fichier → Nouveau projet…** et choisir un dossier vide → un projet vierge est créé ; ajouter ensuite des nodes par clic droit dans l'arborescence.
 
 ## À vérifier

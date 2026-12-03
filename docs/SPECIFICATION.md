@@ -98,7 +98,7 @@ cocoon/
     stats_charts.py   # graphiques par sticker : camembert (compteurs) + barres (indices), pur QPainter
     backup_dialog.py  # gestionnaire de backups (liste + menu contextuel écraser/supprimer)
     sticker_dialog.py # gestionnaire de stickers (ajout / « changer la couleur… » et « renommer… » séparés / suppression)
-tests/test_smoke.py   # test offscreen de bout en bout
+tests/               # tests offscreen : test_smoke.py (noyau) + test_search/test_board/test_characters/test_autocomplete/test_ui_misc + helpers.py
 run.sh / run.bat      # lanceurs dev (venv auto)
 ```
 
@@ -115,7 +115,7 @@ Règle : `core/` n'importe jamais `ui/` ; `ui/` importe `core/` via `from ..core
 
 ## 10. Tests et qualité
 
-- Test de bout en bout offscreen : `QT_QPA_PLATFORM=offscreen python3 tests/test_smoke.py` → doit afficher `smoke OK` (couvre : création/ouverture projet + note par défaut, nodes + wrap + corbeille + nom vide non créé, édition + `---` → —, wikinodes + corbeille wiki, persistance, exports PDF/DOCX/ODT valides, page d'accueil + récents + label Backups grisé, bouton château + retour accueil avec popup, backups, modes de sauvegarde, pastilles).
+- Tests offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=offscreen python3 "$f"; done` → chaque fichier affiche `OK` (couvre : création/ouverture projet + note par défaut, nodes + wrap + corbeille + nom vide non créé, édition + `---` → —, wikinodes + corbeille wiki, persistance, exports PDF/DOCX/ODT valides, page d'accueil + récents + label Backups grisé, bouton château + retour accueil avec popup, backups, modes de sauvegarde, pastilles).
 - Lint : `python3 -m pyflakes cocoon/ tests/` doit être silencieux.
 - Dans un sandbox Linux minimal, PySide6 a besoin de libs système absentes (libGL, libEGL, libxkbcommon, libdbus, libfontconfig, libfreetype, libpng, libX11…) : les extraire de .deb Debian dans un dossier local et lancer avec `LD_LIBRARY_PATH=<dir>/usr/lib/x86_64-linux-gnu`.
 - **Piège connu** : ne jamais ouvrir de boîte de dialogue modale (`QMessageBox`, `QInputDialog`) dans un chemin de code appelé par les tests offscreen — ça bloque à l'infini. Les garder uniquement dans les actions utilisateur directes.

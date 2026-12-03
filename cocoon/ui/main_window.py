@@ -35,13 +35,11 @@ from ..core.manuscript import build_manuscript
 from ..core.project import DEFAULT_TAB_STOP_CM, EDITOR_WARMTH_MAX, WARMTH_COLORS, WARMTH_TARGETS, Project
 from ..core.grammar import grammar_suggestions, neighbors_at
 from ..core.recents import add_recent, load_recents, remove_recent
-from ..core.search import replace_in_documents, search_nodes, search_wiki_nodes, word_at_cursor
 from ..core.sound import set_sounds_enabled, sounds_enabled
 from ..core.spell import SpellChecker
 from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
-from .board_dialog import BoardDialog
 from .character_panel import CharacterPanel
 from .editor import Editor
 from .find_bar import FindBar
@@ -49,6 +47,8 @@ from .format_bar import FormatBar
 from .home_page import HomePage
 from .icons import logo_icon
 from .search_panel import SearchPanel
+from .search_mixin import SearchMixin
+from .board_mixin import BoardMixin
 from .project_options import ProjectOptionsDialog
 from .side_panel import SidePanel
 from .spell_highlighter import SpellHighlighter
@@ -58,7 +58,7 @@ from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
 
 
-class MainWindow(QMainWindow):
+class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     """Fenêtre principale : page d'accueil ou éditeur (arbre de nodes + éditeur WYSIWYG + panneau latéral)."""
 
     def __init__(self):
@@ -627,8 +627,8 @@ class MainWindow(QMainWindow):
         """Retourne l'item de l'arbre de projet portant l'id donné."""
         return self.tree.find_item(item_id)
 
-    def _reload_tree(self, reveal_id: str | None = None) -> None:
-        """Reconstruit l'arbre des nodes (avec corbeille), en préservant l'état déplié et en révélant reveal_id."""
+    def _reload_tree_widget(self, tree, nodes: list, trash: list, reveal_id: str | None = None, stickers: dict | None = None, reloading_flag: str = "_reloading_tree") -> None:
+        """Reconstruit un arbre (nodes + corbeille) en préservant l'état déplié, et révèle reveal_id si fourni."""
         expanded = set()
 
         def _collect(item: QTreeWidgetItem) -> None:
@@ -637,21 +637,15 @@ class MainWindow(QMainWindow):
             for index in range(item.childCount()):
                 _collect(item.child(index))
 
-        for index in range(self.tree.topLevelItemCount()):
-            _collect(self.tree.topLevelItem(index))
-        self._reloading_tree = True
+        for index in range(tree.topLevelItemCount()):
+            _collect(tree.topLevelItem(index))
+        setattr(self, reloading_flag, True)
         try:
-            self.tree.clear()
+            tree.clear()
             if self.project is not None:
-                stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
-                self.tree.build_with_trash(
-                    self.project.data["tree"],
-                    self.project.data.get("trash", []),
-                    tr("trash"),
-                    stickers,
-                )
+                tree.build_with_trash(nodes, trash, tr("trash"), stickers)
         finally:
-            self._reloading_tree = False
+            setattr(self, reloading_flag, False)
 
         def _apply(item: QTreeWidgetItem) -> None:
             if item.data(0, ROLE_ID) in expanded:
@@ -659,10 +653,10 @@ class MainWindow(QMainWindow):
             for index in range(item.childCount()):
                 _apply(item.child(index))
 
-        for index in range(self.tree.topLevelItemCount()):
-            _apply(self.tree.topLevelItem(index))
+        for index in range(tree.topLevelItemCount()):
+            _apply(tree.topLevelItem(index))
         if reveal_id is not None:
-            item = self._find_item(reveal_id)
+            item = tree.find_item(reveal_id)
             if item is not None:
                 parent = item.parent()
                 while parent is not None:
@@ -670,27 +664,20 @@ class MainWindow(QMainWindow):
                     parent = parent.parent()
                 item.setExpanded(True)
 
+    def _reload_tree(self, reveal_id: str | None = None) -> None:
+        """Reconstruit l'arbre des nodes (avec corbeille), en préservant l'état déplié et en révélant reveal_id."""
+        if self.project is None:
+            self._reload_tree_widget(self.tree, [], [], reveal_id)
+            return
+        stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
+        self._reload_tree_widget(self.tree, self.project.data["tree"], self.project.data.get("trash", []), reveal_id, stickers, "_reloading_tree")
+
     def _reload_wiki(self, reveal_id: str | None = None) -> None:
         """Reconstruit l'arbre des wikinodes (avec corbeille wiki) et révèle reveal_id si fourni."""
-        self._reloading_wiki = True
-        try:
-            self.side.wiki_tree.clear()
-            if self.project is None:
-                return
-            self.side.wiki_tree.build_with_trash(
-                self.project.data["wiki"],
-                self.project.data.get("wiki_trash", []),
-                tr("trash"),
-            )
-        finally:
-            self._reloading_wiki = False
-        if reveal_id is not None:
-            item = self.side.wiki_tree.find_item(reveal_id)
-            if item is not None:
-                parent = item.parent()
-                while parent is not None:
-                    parent.setExpanded(True)
-                    parent = parent.parent()
+        if self.project is None:
+            self._reload_tree_widget(self.side.wiki_tree, [], [], reveal_id, reloading_flag="_reloading_wiki")
+            return
+        self._reload_tree_widget(self.side.wiki_tree, self.project.data["wiki"], self.project.data.get("wiki_trash", []), reveal_id, reloading_flag="_reloading_wiki")
 
     def _on_tree_selection_changed(self) -> None:
         """Clic dans la zone vide de l'arbre (désélection) : ferme le document courant → barre de formatage masquée.
@@ -982,74 +969,6 @@ class MainWindow(QMainWindow):
             self.find_bar.raise_()
         return super().eventFilter(obj, event)
 
-    def open_find_bar(self) -> None:
-        """Ouvre la barre de recherche de l'éditeur (Ctrl+F), pré-remplie avec le mot sous le curseur."""
-        if self.project is None:
-            return
-        self.find_bar.open_bar(word_at_cursor(self.editor.textCursor()))
-
-    def toggle_project_search(self) -> None:
-        """Affiche/masque le panneau de recherche projet (Ctrl+Maj+F) au-dessus de l'arbre des nodes."""
-        if self.project is None:
-            return
-        visible = not self.project_search.isVisible()
-        self.project_search.setVisible(visible)
-        if visible:
-            self.project_search.search_edit.setFocus()
-            self.project_search.search_edit.selectAll()
-
-    def _on_project_search(self, query: str) -> None:
-        """Lance la recherche dans tous les documents du manuscrit et affiche les résultats (node + extrait)."""
-        if self.project is None:
-            self.project_search.set_results([])
-            return
-        self.project_search.set_results(search_nodes(self.project, query, self.pending_docs) if query else [])
-
-    def _open_node_from_search(self, doc_id: str) -> None:
-        """Ouvre dans l'éditeur le node cliqué dans les résultats de recherche projet, et le sélectionne dans l'arbre."""
-        item = self._find_item(doc_id)
-        if item is not None:
-            self.tree.setCurrentItem(item)
-            self._on_tree_clicked(item, 0)
-
-    def _replace_all_in_project(self, query: str, replacement: str) -> None:
-        """Remplace `query` par `replacement` dans tous les documents du projet (écrit selon le mode de sauvegarde)."""
-        if self.project is None or not query:
-            return
-        changed = replace_in_documents(self.project, query, replacement, self.pending_docs)
-        if not changed:
-            return
-        for doc_id, (html, _count) in changed.items():
-            if self._save_mode() == "auto":
-                self.project.save_document(doc_id, html)
-            else:
-                self.pending_docs[doc_id] = html
-        if self.current_doc_id in changed:
-            html = changed[self.current_doc_id][0]
-            self.editor.blockSignals(True)
-            self.editor.setHtml(html)
-            self.editor.blockSignals(False)
-        total = sum(count for _html, count in changed.values())
-        self.project.save()
-        self._touch()
-        self._on_project_search(query)
-        self._update_status()
-        self.statusBar().showMessage(tr("replace_done").format(total, len(changed)), 8000)
-
-    def _on_wiki_search(self, query: str) -> None:
-        """Lance la recherche dans les contenus des wikinodes et affiche les résultats cliquables."""
-        if self.project is None:
-            self.side.wiki_search.set_results([])
-            return
-        self.side.wiki_search.set_results(search_wiki_nodes(self.project, query) if query else [])
-
-    def _open_wiki_from_search(self, wid: str) -> None:
-        """Ouvre dans l'éditeur wiki le wikinode cliqué dans les résultats de recherche wiki, et le sélectionne dans l'arbre."""
-        item = self.side.wiki_tree.find_item(wid)
-        if item is not None:
-            self.side.wiki_tree.setCurrentItem(item)
-            self._on_wiki_clicked(item, 0)
-
     def open_project_options(self) -> None:
         """Ouvre la boîte de dialogue « Options du projet » (renommage) et met à jour titre + récents si validé."""
         if not self._ensure_project():
@@ -1259,20 +1178,6 @@ class MainWindow(QMainWindow):
                 self.editor.blockSignals(False)
             self._reload_tree()
             self._update_status()
-
-    def _open_board(self) -> None:
-        """Ouvre le board visuel du projet (bouton 🗺 en haut à droite) dans une fenêtre dédiée non modale."""
-        if self.project is None:
-            return
-        if self._board_dialog is not None and self._board_dialog.isVisible():
-            self._board_dialog.raise_()
-            self._board_dialog.activateWindow()
-            return
-        dialog = BoardDialog(self.project, self)
-        dialog.changed.connect(self._touch)
-        dialog.destroyed.connect(lambda: setattr(self, "_board_dialog", None))
-        self._board_dialog = dialog
-        dialog.show()
 
     def _menu_manage_stickers(self) -> None:
         """Ouvre le gestionnaire de stickers depuis le menu Projet (avertissement si aucun projet ouvert)."""

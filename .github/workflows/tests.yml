@@ -19,5 +19,9 @@ jobs:
         run: pip install -r requirements.txt pyflakes
       - name: Lint (pyflakes)
         run: python3 -m pyflakes cocoon/ tests/
-      - name: Smoke test offscreen
-        run: QT_QPA_PLATFORM=offscreen python3 tests/test_smoke.py
+      - name: Tests offscreen (tous les tests/test_*.py)
+        run: |
+          for f in tests/test_*.py; do
+            echo "== $f =="
+            QT_QPA_PLATFORM=offscreen python3 "$f" || exit 1
+          done

@@ -1,0 +1,122 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from helpers import ensure_app, fresh_window
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+from cocoon.core.project import Project
+
+
+def run() -> None:
+    """Tests thématiques offscreen."""
+    ensure_app()
+    tmp, win, project, n1, n2 = fresh_window()
+    with tmp:
+        root = tmp.name
+        from cocoon.core import prefs
+        from cocoon.ui.autocomplete import WordAutocompleter
+        from cocoon.ui.editor import Editor
+
+
+
+
+
+        ed = Editor()
+        ed.resize(600, 400)
+        ed.show()
+        QApplication.processEvents()
+        ed.set_autocompleter(WordAutocompleter(ed, lambda: ["maison", "mairie", "chien"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed, "ma")
+        assert ed._autocompleter.popup.isVisible()
+        items = [ed._autocompleter.popup.item(i).text() for i in range(ed._autocompleter.popup.count())]
+        assert "maison" in items and "mairie" in items and "chien" not in items
+        QTest.keyClick(ed, Qt.Key.Key_Return)
+        assert ed.toPlainText() == "maison"
+        QTest.keyClicks(ed, "zz")
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClick(ed, Qt.Key.Key_Escape)
+        prefs.set_ac_min_chars(3)
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "ma")
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed, "i")
+        assert ed._autocompleter.popup.isVisible()
+        prefs.set_ac_min_chars(2)
+        prefs.set_ac_enabled(False)
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "ma")
+        assert not ed._autocompleter.popup.isVisible()
+        prefs.set_ac_enabled(True)
+
+        ac = ed._autocompleter
+        ac._prefix = "Ae"
+        assert ac._match_first_letter_case("Aeliana") == "Aeliana"
+        ac._prefix = "ae"
+        assert ac._match_first_letter_case("Aeliana") == "aeliana"
+        ac._prefix = ""
+        assert ac._match_first_letter_case("Aeliana") == "Aeliana"
+        ed2 = Editor()
+        ed2.resize(600, 400)
+        ed2.show()
+        QApplication.processEvents()
+        ed2.set_autocompleter(WordAutocompleter(ed2, lambda: ["Aeliana", "Aelfric"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed2, "Ae")
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText() == "Aeliana"
+        ed2.setPlainText("")
+        QTest.keyClicks(ed2, "ae")
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText() == "aeliana"
+
+        # filtrage dynamique : chaque lettre raffine les propositions ; mot hors liste = popup fermé, texte conservé
+        ed2.setPlainText("")
+        QTest.keyClicks(ed2, "Ae")
+        assert ed2._autocompleter.popup.isVisible() and ed2._autocompleter.popup.count() == 2
+        QTest.keyClicks(ed2, "l")
+        assert ed2._autocompleter.popup.count() == 2
+        QTest.keyClicks(ed2, "f")
+        assert ed2._autocompleter.popup.count() == 1
+        QTest.keyClicks(ed2, "z")
+        assert not ed2._autocompleter.popup.isVisible()
+        assert ed2.toPlainText() == "Aelfz"
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText().startswith("Aelfz\n")
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "Ma")
+        QTest.keyClick(ed, Qt.Key.Key_Return)
+        assert ed.toPlainText() == "Maison"
+
+        assert Project.open(root).get_glossary() == []
+        win.side.words_edit.setText("Aeliana")
+        win.side.words_add_btn.click()
+        assert "Aeliana" in Project.open(root).get_glossary()
+        assert win.side.words_list.count() == 1
+        assert "aeliana" in [w.lower() for w in win._autocomplete_words()]
+        win._on_word_remove("Aeliana")
+        assert Project.open(root).get_glossary() == []
+        assert win.side.words_list.count() == 0
+
+        # les mots du glossaire sont ignorés par le correcteur (pas soulignés)
+        chk = win._spell_checker
+        if chk is not None and chk.active:
+            assert chk.check("xylophene") is False
+            win._on_word_add("xylophene")
+            assert win._spell_checker.check("xylophene") is True
+            win._on_word_remove("xylophene")
+            assert win._spell_checker.check("xylophene") is False
+
+        # --- autocomplétion = glossaire UNIQUEMENT ---
+        win.project.save_document(n2["id"], "<p>mylene mylene mylene</p>")
+        assert "mylene" not in [w.lower() for w in win._autocomplete_words()]
+        win._on_word_add("mylene")
+        assert "mylene" in [w.lower() for w in win._autocomplete_words()]
+        win._on_word_remove("mylene")
+        assert "mylene" not in [w.lower() for w in win._autocomplete_words()]
+
+    print("test_autocomplete OK")
+
+
+if __name__ == "__main__":
+    run()

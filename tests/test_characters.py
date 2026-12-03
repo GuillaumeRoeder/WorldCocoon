@@ -1,0 +1,116 @@
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from helpers import ensure_app, fresh_window
+from unittest.mock import patch
+from PySide6.QtCore import QPoint as _QPoint
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMessageBox
+from cocoon.core.i18n import tr
+from cocoon.core.project import Project
+from cocoon.ui.main_window import MainWindow
+
+
+def run() -> None:
+    """Tests thématiques offscreen."""
+    ensure_app()
+    tmp, win, project, n1, n2 = fresh_window()
+    with tmp:
+        root = tmp.name
+        winCh = win
+        panel = win.characters_panel
+        p_ch = Project.open(root)
+        from cocoon.ui.character_dialog import CharacterDialog
+        from PySide6.QtWidgets import QAbstractItemView as _QAIV
+
+        winCh = MainWindow()
+        winCh.show()
+        assert winCh.open_project(root) is True
+        panel = winCh.characters_panel
+        assert panel.list.count() == 1
+        p_ch = Project.open(root)
+        assert p_ch.list_characters() == []
+        c1 = p_ch.add_character("Aeliana", "127", "Elfe")
+        assert p_ch.get_character(c1["id"])["name"] == "Aeliana"
+        assert Project.open(root).list_characters()[0]["age"] == "127"
+        assert p_ch.update_character(c1["id"], "Aeliana V.", "128", "Elfe ancienne")
+        assert Project.open(root).get_character(c1["id"])["name"] == "Aeliana V."
+        assert p_ch.update_character("inconnu", "x", "", "") is False
+        panel.set_project(p_ch)
+        assert panel.list.count() == 1
+
+        def fill_kael(dlg):
+            dlg.name_edit.setText("Kael")
+            dlg.age_edit.setText("30")
+            dlg.desc_edit.setPlainText("Guerrier")
+            return 1
+
+        with patch.object(CharacterDialog, "exec", fill_kael):
+            panel._on_add()
+        assert panel.list.count() == 2
+        chars = {c["name"]: c for c in Project.open(root).list_characters()}
+        assert "Kael" in chars and chars["Kael"]["age"] == "30" and chars["Kael"]["description"] == "Guerrier"
+
+        with patch.object(CharacterDialog, "exec", lambda dlg: 0):
+            panel._on_add()
+        assert panel.list.count() == 2
+
+        cid = chars["Kael"]["id"]
+
+        def edit_kael(dlg):
+            dlg.name_edit.setText("Kael le Bravache")
+            return 1
+
+        with patch.object(CharacterDialog, "exec", edit_kael):
+            assert panel._open_sheet(cid) is True
+        assert Project.open(root).get_character(cid)["name"] == "Kael le Bravache"
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            panel._on_delete(cid, "Kael")
+        assert Project.open(root).get_character(cid) is not None
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            panel._on_delete(cid, "Kael")
+        assert Project.open(root).get_character(cid) is None
+        assert panel.list.count() == 1
+        assert p_ch.remove_character(cid) is False
+
+        # --- pastilles (stickers) sur les personnages ---
+        s1 = p_ch.add_sticker("#e8862e", "Important")
+        assert p_ch.get_character(c1["id"]).get("sticker") is None
+        assert p_ch.set_character_sticker(c1["id"], s1["id"]) is True
+        assert Project.open(root).get_character(c1["id"])["sticker"] == s1["id"]
+        assert p_ch.set_character_sticker("inconnu", s1["id"]) is False
+        assert p_ch.update_character(c1["id"], "Aeliana", "127", "desc", s1["id"]) is True
+        assert Project.open(root).get_character(c1["id"])["sticker"] == s1["id"]
+        dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
+        assert dlg.sticker_combo.count() == 2 and dlg.sticker_combo.currentData() == s1["id"]
+        dlg.sticker_combo.setCurrentIndex(0)
+        assert dlg.apply()["sticker"] is None
+        panel.refresh()
+        item0 = panel.list.item(0)
+        menu_c = panel._build_context_menu(item0)
+        assert any(a.text() == tr("sticker_menu") for a in menu_c.actions())
+        sub = menu_c.actions()[0].menu()
+        assert sub is not None and sub.actions()[0].text() == tr("no_sticker")
+        assert p_ch.set_character_sticker(c1["id"], None) is True
+        assert Project.open(root).get_character(c1["id"])["sticker"] is None
+
+        panel.set_project(None)
+        assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
+        panel.set_project(winCh.project)
+        assert panel.list.count() == 1
+
+
+        assert panel.list.selectionMode() == _QAIV.SelectionMode.NoSelection
+        QTest.mouseClick(panel.list.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert panel.list.selectedItems() == [] and panel.list.currentRow() == -1
+        winCh.close_project()
+        assert winCh.characters_panel.list.count() == 0
+
+    print("test_characters OK")
+
+
+if __name__ == "__main__":
+    run()
