@@ -217,6 +217,16 @@ def run() -> None:
         assert abs(item_drop.pos().y() - (_drop_scene.y() - _ih / 2)) < 0.01
         assert board_core.get_image(win.project.data, e_drop["id"])["x"] == item_drop.pos().x()
 
+        # --- hit box des poignées en pixels écran : un clic à 100px du coin reste une poignée même dézoomé ---
+        big = os.path.join(root, "big.png")
+        _QPixmap(400, 300).save(big)
+        e_big = dlg.add_image_files([big])[0]
+        item_big = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_big["id"])
+        assert item_big._corner_at(QPointF(100, 100)) is None  # zoom 1 : 100px > zone de 48px
+        dlg.view.scale(0.25, 0.25)
+        assert item_big._corner_at(QPointF(100, 100)) is not None  # dézoomé : la zone fait toujours 48px à l'écran
+        dlg.view.scale(4.0, 4.0)
+
         # --- double-clic sur le canvas vide : bloc de texte à la position du clic ---
         from types import SimpleNamespace as _SN
         from PySide6.QtCore import QPointF as _QPointF
