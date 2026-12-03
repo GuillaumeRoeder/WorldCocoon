@@ -68,7 +68,7 @@ def run() -> None:
         from PySide6.QtCore import QPointF
         # poignée coin HAUT-GAUCHE (tl) : le coin opposé (br) reste fixe, échelle x3
         _corner3 = QPointF(2, 2)
-        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner3), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
+        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner3), button=lambda: Qt.MouseButton.LeftButton, modifiers=lambda: Qt.KeyboardModifier.NoModifier, accept=lambda: None))
         assert item2._resizing is True
         _triple = QPointF(item2.pixmap().width() * 3, item2.pixmap().height() * 3)
         item2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_triple), accept=lambda: None))
@@ -81,7 +81,7 @@ def run() -> None:
         item2.setScale(1.0)
         _pos_before = item2.pos()
         _corner = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
-        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
+        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner), button=lambda: Qt.MouseButton.LeftButton, modifiers=lambda: Qt.KeyboardModifier.NoModifier, accept=lambda: None))
         assert item2._resizing is True
         _w, _h = item2.pixmap().width(), item2.pixmap().height()
         _opposite = QPointF(-_w, -_h)  # 2x la diagonale depuis le coin br, côté opposé
@@ -90,18 +90,15 @@ def run() -> None:
         assert item2.pos() == _pos_before - QPointF(_w, _h)  # le coin br est resté fixe
         item2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
         assert item2._resizing is False
-        # idem pour un cadre : poignée tl -> w/h libres, origine fixe
+        # les cadres n'ont PAS de poignée de resize (ils s'adaptent au contenu) ; ils restent déplaçables
+        from cocoon.ui.board_dialog import HandleItem
+        assert HandleItem.ZONE >= 32  # grande hit box pour les poignées des images
         fe2 = dlg.add_frame(title="Coin")
         frame2 = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == fe2["id"])
-        assert len(frame2.handles) == 4
-        _fc = QPointF(2, 2)
+        assert not hasattr(frame2, "handles") or not frame2.handles
         _fpos = frame2.pos()
-        frame2.mousePressEvent(SimpleNamespace(scenePos=lambda: frame2.mapToScene(_fc), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
-        assert frame2._resizing is True
-        frame2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: frame2.mapToScene(QPointF(600, 500)), accept=lambda: None))
-        _e2 = board_core.get_frame(win.project.data, fe2["id"])
-        assert _e2["w"] == 600 and _e2["h"] == 500 and frame2.pos() == _fpos
-        frame2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
+        frame2.setPos(_fpos.x() + 40, _fpos.y() + 25)
+        assert board_core.get_frame(win.project.data, fe2["id"])["x"] == _fpos.x() + 40
         dlg.delete_frame(fe2["id"])
 
         # --- v1.7 : encadrements (titre, couleur, pointillé, déplacement, resize, suppression) ---
@@ -118,13 +115,9 @@ def run() -> None:
         dlg.set_frame_dashed(fe["id"], False)
         assert frame.pen().style() == Qt.PenStyle.SolidLine
         frame.setSelected(True)
-        _fc2 = QPointF(2, 2)
-        frame.mousePressEvent(SimpleNamespace(scenePos=lambda: frame.mapToScene(_fc2), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
-        assert frame._resizing is True
-        frame.mouseMoveEvent(SimpleNamespace(scenePos=lambda: frame.mapToScene(QPointF(500, 400)), accept=lambda: None))
-        frame.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
         e = board_core.get_frame(win.project.data, fe["id"])
-        assert e["w"] == 500 and e["h"] == 400
+        assert e["title_size"] == 32  # titre 2x plus gros par défaut
+        assert dlg.frame_title_size.value() == 32
         frame.setPos(50, 60)
         e = board_core.get_frame(win.project.data, fe["id"])
         assert e["x"] == 50 and e["y"] == 60
@@ -168,8 +161,8 @@ def run() -> None:
         gentry = dlg.group_selected()
         assert gentry is not None and set(gentry["images"]) == {e_a["id"], e_b["id"]}
         _rect = items_ab[0].sceneBoundingRect().united(items_ab[1].sceneBoundingRect())
-        assert abs(gentry["x"] - (_rect.left() - 16)) < 0.01
-        assert abs(gentry["w"] - (_rect.width() + 32)) < 0.01
+        assert abs(gentry["x"] - (_rect.left() - 32)) < 0.01
+        assert abs(gentry["w"] - (_rect.width() + 64)) < 0.01
         gframe = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == gentry["id"])
         x0 = board_core.get_image(win.project.data, e_a["id"])["x"]
         gframe.setPos(gframe.pos().x() + 50, gframe.pos().y() + 30)
@@ -187,6 +180,11 @@ def run() -> None:
         QTest.mousePress(dlg.view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.AltModifier, _QPoint(100, 100))
         QTest.mouseMove(dlg.view.viewport(), _QPoint(140, 130))
         QTest.mouseRelease(dlg.view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.AltModifier, _QPoint(140, 130))
+        assert (dlg.view.horizontalScrollBar().value(), dlg.view.verticalScrollBar().value()) != (h0, v0)
+        # pan aussi au bouton CENTRAL de la souris
+        QTest.mousePress(dlg.view.viewport(), Qt.MouseButton.MiddleButton, pos=_QPoint(100, 100))
+        QTest.mouseMove(dlg.view.viewport(), _QPoint(160, 140))
+        QTest.mouseRelease(dlg.view.viewport(), Qt.MouseButton.MiddleButton, pos=_QPoint(160, 140))
         assert (dlg.view.horizontalScrollBar().value(), dlg.view.verticalScrollBar().value()) != (h0, v0)
 
         # --- v1.7 : blocs de texte + icônes des boutons d'ajout ---
@@ -265,6 +263,13 @@ def run() -> None:
         dlg._assign_item_to_frame(item_q)
         assert e_q["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         assert frame_p.rect().width() == w1 and frame_p.rect().height() == h1
+        # secouer une image qui est dans un cadre l'en éjecte
+        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
+        dlg._assign_item_to_frame(item_p)
+        assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        for _sx in (0, 30, 0, 30, 0, 30, 0):
+            item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
+        assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         dlg.delete_frame(fe_p["id"])
         dlg.close()
 
