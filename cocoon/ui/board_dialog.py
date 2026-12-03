@@ -135,9 +135,9 @@ class BoardItem(QGraphicsPixmapItem):
         for (_, x0, y0), (_, x1, y1) in zip(self._move_hist, self._move_hist[1:]):
             dx, dy = x1 - x0, y1 - y0
             if abs(dx) >= abs(dy):
-                if abs(dx) >= 4:
+                if abs(dx) >= 20:  # sensibilité /5 : amplitude >= 20 px
                     signs.append(1 if dx > 0 else -1)
-            elif abs(dy) >= 4:
+            elif abs(dy) >= 20:
                 signs.append(1 if dy > 0 else -1)
         reversals = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
         if reversals >= 4:
