@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import os
 from helpers import ensure_app, fresh_window
 from PySide6.QtCore import QPoint as _QPoint
+from PySide6.QtCore import QPointF
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -58,41 +59,20 @@ def run() -> None:
         dlg._delete_selected()
         assert win.project.list_board_images() == []
 
-        # --- v1.7 : resize d'une image à la souris (poignée) ---
+        # --- resize d'une image par les BOUTONS Taille +/- de la barre (plus de poignées) ---
         from cocoon.ui.board_dialog import BoardItem, BoardFrame
         entries2 = dlg.add_image_files([img_path])
         item2 = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == entries2[0]["id"])
         item2.setSelected(True)
-        assert len(item2.handles) == 4 and all(h.isVisible() for h in item2.handles.values())
-        from types import SimpleNamespace
-        from PySide6.QtCore import QPointF
-        # poignée coin HAUT-GAUCHE (tl) : le coin opposé (br) reste fixe, échelle x3
-        _corner3 = QPointF(2, 2)
-        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner3), button=lambda: Qt.MouseButton.LeftButton, modifiers=lambda: Qt.KeyboardModifier.NoModifier, accept=lambda: None))
-        assert item2._resizing is True
-        _triple = QPointF(item2.pixmap().width() * 3, item2.pixmap().height() * 3)
-        item2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_triple), accept=lambda: None))
-        item2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
-        assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 3.0
+        dlg.btn_scale_up.click()
+        dlg.btn_scale_up.click()
+        assert abs(board_core.get_image(win.project.data, entries2[0]["id"])["scale"] - 1.25 ** 2) < 0.01
+        dlg.btn_scale_down.click()
+        assert abs(board_core.get_image(win.project.data, entries2[0]["id"])["scale"] - 1.25) < 0.01
         item2.setSelected(False)
-        assert not any(h.isVisible() for h in item2.handles.values())
-
-        # poignée coin BAS-DROIT (br) : c'est le br qui suit la souris, le coin OPPOSÉ (tl) reste fixe
-        item2.setScale(1.0)
-        _pos_before = item2.pos()
-        _corner = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
-        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner), button=lambda: Qt.MouseButton.LeftButton, modifiers=lambda: Qt.KeyboardModifier.NoModifier, accept=lambda: None))
-        assert item2._resizing is True
-        _w, _h = item2.pixmap().width(), item2.pixmap().height()
-        _opposite = QPointF(-_w, -_h)  # 2x la diagonale depuis le coin br, côté opposé
-        item2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_opposite), accept=lambda: None))
-        assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 2.0
-        assert item2.pos() == _pos_before  # le coin tl (opposé) est resté fixe
-        item2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
-        assert item2._resizing is False
-        # les cadres n'ont PAS de poignée de resize (ils s'adaptent au contenu) ; ils restent déplaçables
-        from cocoon.ui.board_dialog import HandleItem
-        assert HandleItem.ZONE >= 40 and HandleItem.SIZE >= 16  # très grande hit box + grosses poignées
+        dlg.btn_scale_up.click()  # rien de sélectionné : no-op
+        assert abs(board_core.get_image(win.project.data, entries2[0]["id"])["scale"] - 1.25) < 0.01
+        # les cadres n'ont pas de poignée de resize (ils s'adaptent au contenu) ; ils restent déplaçables
         fe2 = dlg.add_frame(title="Coin")
         frame2 = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == fe2["id"])
         assert not hasattr(frame2, "handles") or not frame2.handles
@@ -193,6 +173,12 @@ def run() -> None:
         te = dlg.add_text("Titre")
         titem = next(i for i in dlg.scene.items() if isinstance(i, BoardTextItem))
         assert titem.entry_id == te["id"] and titem.toPlainText() == "Titre"
+        # texte NOIR par défaut, déplaçable (pas d'édition au simple clic), double-clic = mode édition
+        assert titem.defaultTextColor().name() == "#1a1a1a"
+        assert titem.textInteractionFlags() == Qt.TextInteractionFlag.NoTextInteraction
+        from types import SimpleNamespace as _SN2
+        titem.mouseDoubleClickEvent(_SN2(accept=lambda: None))
+        assert titem.textInteractionFlags() == Qt.TextInteractionFlag.TextEditorInteraction
         titem.setPlainText("Acte II")
         QApplication.processEvents()
         assert board_core.get_text(win.project.data, te["id"])["text"] == "Acte II"
@@ -217,15 +203,21 @@ def run() -> None:
         assert abs(item_drop.pos().y() - (_drop_scene.y() - _ih / 2)) < 0.01
         assert board_core.get_image(win.project.data, e_drop["id"])["x"] == item_drop.pos().x()
 
-        # --- hit box des poignées en pixels écran : un clic à 100px du coin reste une poignée même dézoomé ---
-        big = os.path.join(root, "big.png")
-        _QPixmap(400, 300).save(big)
-        e_big = dlg.add_image_files([big])[0]
-        item_big = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_big["id"])
-        assert item_big._corner_at(QPointF(100, 100)) is None  # zoom 1 : 100px > zone de 48px
-        dlg.view.scale(0.25, 0.25)
-        assert item_big._corner_at(QPointF(100, 100)) is not None  # dézoomé : la zone fait toujours 48px à l'écran
-        dlg.view.scale(4.0, 4.0)
+        # --- ordre z des images (clic droit : avant/arrière/premier plan/arrière-plan), persisté ---
+        e_z1 = dlg.add_image_files([img_path])[0]
+        e_z2 = dlg.add_image_files([img_path])[0]
+        item_z1 = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_z1["id"])
+        item_z2 = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_z2["id"])
+        assert item_z2.zValue() > item_z1.zValue()
+        dlg._set_z_order(item_z2, "back")
+        assert item_z2.zValue() < item_z1.zValue()
+        assert board_core.get_image(win.project.data, e_z2["id"])["z"] < board_core.get_image(win.project.data, e_z1["id"])["z"]
+        dlg._set_z_order(item_z2, "front")
+        assert item_z2.zValue() > item_z1.zValue()
+        dlg._set_z_order(item_z2, "backward")
+        assert item_z2.zValue() < item_z1.zValue()
+        dlg._set_z_order(item_z1, "forward")
+        assert item_z1.zValue() > item_z2.zValue()
 
         # --- double-clic sur le canvas vide : bloc de texte à la position du clic ---
         from types import SimpleNamespace as _SN
@@ -287,7 +279,8 @@ def run() -> None:
         item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         dlg._assign_item_to_frame(item_p)
         assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        for _sx in (0, 30, 0, 30, 0):
+        # petite amplitude (divisée par 3) : ±2px suffisent
+        for _sx in (0, 2, 0, 2, 0):
             item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         dlg.delete_frame(fe_p["id"])

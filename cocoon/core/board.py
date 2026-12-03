@@ -40,7 +40,7 @@ def add_image(root: str | Path, data: dict, src: str | Path) -> dict:
     dest_dir.mkdir(parents=True, exist_ok=True)
     dest = dest_dir / f"{image_id}{ext}"
     shutil.copy2(src, dest)
-    entry = {"id": image_id, "file": dest.name, "x": 0.0, "y": 0.0, "scale": 1.0}
+    entry = {"id": image_id, "file": dest.name, "x": 0.0, "y": 0.0, "scale": 1.0, "z": len(list_images(data))}
     list_images(data).append(entry)
     return entry
 
@@ -60,8 +60,8 @@ def remove_image(root: str | Path, data: dict, image_id: str) -> bool:
     return True
 
 
-def set_image_geom(data: dict, image_id: str, x: float | None = None, y: float | None = None, scale: float | None = None) -> bool:
-    """Met à jour la position (x, y) et/ou l'échelle d'une entrée du board ; retourne True si trouvée."""
+def set_image_geom(data: dict, image_id: str, x: float | None = None, y: float | None = None, scale: float | None = None, z: int | None = None) -> bool:
+    """Met à jour la position (x, y), l'échelle et/ou l'ordre z d'une entrée du board ; retourne True si trouvée."""
     entry = get_image(data, image_id)
     if entry is None:
         return False
@@ -71,6 +71,8 @@ def set_image_geom(data: dict, image_id: str, x: float | None = None, y: float |
         entry["y"] = float(y)
     if scale is not None:
         entry["scale"] = max(0.05, float(scale))
+    if z is not None:
+        entry["z"] = int(z)
     return True
 
 
@@ -173,7 +175,7 @@ def frame_of_image(data: dict, image_id: str) -> dict | None:
 # --- Textes du board : {id, text, x, y, color, size} dans project.json (`board_texts`) ---
 
 TEXTS_KEY = "board_texts"
-DEFAULT_TEXT_COLOR = "#f0f0f0"
+DEFAULT_TEXT_COLOR = "#1a1a1a"
 DEFAULT_TEXT_SIZE = 16
 
 
