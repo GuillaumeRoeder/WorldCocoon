@@ -1448,6 +1448,41 @@ def run() -> None:
         assert dlg.view._grid is True
         dlg._delete_selected()
         assert win.project.list_board_images() == []
+
+        # --- v1.7 : resize d'une image à la souris (poignée) ---
+        from cocoon.ui.board_dialog import BoardItem, BoardFrame
+        entries2 = dlg.add_image_files([img_path])
+        item2 = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == entries2[0]["id"])
+        item2.setSelected(True)
+        assert item2.handle.isVisible()
+        item2.handle.setPos(item2.pixmap().width() * 3, item2.pixmap().height() * 3)
+        QApplication.processEvents()
+        assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 3.0
+        item2.setSelected(False)
+        assert not item2.handle.isVisible()
+
+        # --- v1.7 : encadrements (titre, couleur, pointillé, déplacement, resize, suppression) ---
+        fe = dlg.add_frame(title="Chapitre 1", color="#3aa0ff", dashed=True)
+        assert win.project.list_board_frames()[0]["id"] == fe["id"]
+        frame = next(i for i in dlg.scene.items() if isinstance(i, BoardFrame))
+        assert frame.title_item.text() == "Chapitre 1"
+        assert frame.pen().style() == Qt.PenStyle.DashLine
+        dlg.rename_frame(fe["id"], "Acte I")
+        assert board_core.get_frame(win.project.data, fe["id"])["title"] == "Acte I"
+        assert frame.title_item.text() == "Acte I"
+        dlg.set_frame_color(fe["id"], "#ff0000")
+        assert board_core.get_frame(win.project.data, fe["id"])["color"] == "#ff0000"
+        dlg.set_frame_dashed(fe["id"], False)
+        assert frame.pen().style() == Qt.PenStyle.SolidLine
+        frame.setSelected(True)
+        frame.handle.setPos(500, 400)
+        e = board_core.get_frame(win.project.data, fe["id"])
+        assert e["w"] == 500 and e["h"] == 400
+        frame.setPos(50, 60)
+        e = board_core.get_frame(win.project.data, fe["id"])
+        assert e["x"] == 50 and e["y"] == 60
+        dlg.delete_frame(fe["id"])
+        assert win.project.list_board_frames() == []
         dlg.close()
 
     print("smoke OK")

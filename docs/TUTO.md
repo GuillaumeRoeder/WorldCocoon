@@ -51,7 +51,8 @@ Copiez simplement le dossier du cocon sur une autre machine (ou une clé USB) et
 ## 9. Board visuel (mood board, carte)
 
 - Bouton **🗺 en haut à droite** de la barre de menu (grisé sans projet) → fenêtre du **board** : glissez-déposez des images depuis l'explorateur, ou **Ajouter une image…** (sélection multiple).
-- Les images sont copiées dans `board/` du dossier projet et leurs positions dans `project.json` : déplacez-les à la souris, **Taille ±** pour redimensionner la sélection, **clic droit / Suppr** pour supprimer, molette pour zoomer, fond uni ou quadrillé.
+- Les images sont copiées dans `board/` du dossier projet et leurs positions dans `project.json` : déplacez-les à la souris, **redimensionnez-les à la poignée** (carré en bas à droite de la sélection ; boutons Taille ± aussi), **clic droit / Suppr** pour supprimer, molette pour zoomer, fond uni ou quadrillé.
+- **Ajouter un cadre…** : encadrement avec **titre**, **couleur** et **pointillé** au choix (clic droit sur le cadre pour modifier) pour grouper des images entre elles.
 
 ## 10. À venir
 

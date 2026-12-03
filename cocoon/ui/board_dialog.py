@@ -6,21 +6,26 @@ quadrillé. Les images sont copiées dans `board/` du cocon (100 % local)."""
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QPointF, Signal
-from PySide6.QtGui import QColor, QPainter, QPen, QPixmap
+from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
+    QColorDialog,
     QComboBox,
     QDialog,
     QFileDialog,
     QGraphicsItem,
     QGraphicsPixmapItem,
+    QGraphicsRectItem,
     QGraphicsScene,
+    QGraphicsSimpleTextItem,
     QGraphicsView,
     QHBoxLayout,
+    QInputDialog,
     QMenu,
     QToolButton,
     QVBoxLayout,
 )
 
+from ..core import board as board_core
 from ..core.i18n import tr
 from ..core.project import Project
 
@@ -30,8 +35,39 @@ SCALE_FACTOR = 1.25
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)"
 
 
+class HandleItem(QGraphicsRectItem):
+    """Poignée de redimensionnement à la souris (petit carré au coin bas-droit d'un item sélectionné)."""
+
+    SIZE = 10
+
+    def __init__(self, parent_item):
+        """Crée la poignée enfant de `parent_item` (BoardItem ou BoardFrame), cachée par défaut."""
+        super().__init__(-self.SIZE / 2, -self.SIZE / 2, self.SIZE, self.SIZE, parent_item)
+        self.parent_item = parent_item
+        self._lock = False
+        self.setBrush(QBrush(QColor(255, 255, 255)))
+        self.setPen(QPen(QColor(30, 30, 30)))
+        self.setZValue(10)
+        self.setFlags(
+            QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable
+            | QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges
+        )
+        self.hide()
+
+    def itemChange(self, change, value):
+        """Au déplacement de la poignée, redimensionne le parent (puis repose la poignée au coin)."""
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and not self._lock:
+            self._lock = True
+            try:
+                self.parent_item.resize_from_handle(value.x(), value.y())
+                self.setPos(self.parent_item.handle_anchor())
+            finally:
+                self._lock = False
+        return super().itemChange(change, value)
+
+
 class BoardItem(QGraphicsPixmapItem):
-    """Image du board : déplaçable/sélectionnable, persistée (position) via le callback `on_geom`."""
+    """Image du board : déplaçable/sélectionnable, redimensionnable à la souris (poignée), persistée via `on_geom`."""
 
     def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None):
         """Crée l'item à partir d'une entrée {id, file, x, y, scale} et de son pixmap."""
@@ -45,11 +81,81 @@ class BoardItem(QGraphicsPixmapItem):
         )
         self.setScale(entry.get("scale", 1.0))
         self.setPos(entry.get("x", 0.0), entry.get("y", 0.0))
+        self.handle = HandleItem(self)
+        self.handle.setPos(self.handle_anchor())
+
+    def handle_anchor(self) -> QPointF:
+        """Position de la poignée : coin bas-droit du pixmap (coordonnées item)."""
+        return QPointF(self.pixmap().width(), self.pixmap().height())
+
+    def resize_from_handle(self, x: float, y: float) -> None:
+        """Redimensionne l'image selon la poignée (échelle = x / largeur du pixmap) et persiste."""
+        width = max(1, self.pixmap().width())
+        scale = max(0.05, x / width)
+        self.setScale(scale)
+        if self._on_geom is not None:
+            self._on_geom(self.entry_id, self.pos().x(), self.pos().y(), scale)
 
     def itemChange(self, change, value):
-        """Persiste la nouvelle position quand l'item est déplacé à la souris."""
+        """Persiste la position au déplacement ; affiche/masque la poignée selon la sélection."""
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self._on_geom is not None:
-            self._on_geom(self.entry_id, value.x(), value.y())
+            self._on_geom(self.entry_id, value.x(), value.y(), None)
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
+            self.handle.setVisible(bool(value))
+        return super().itemChange(change, value)
+
+
+class BoardFrame(QGraphicsRectItem):
+    """Encadrement du board : titre + couleur + bordure unie ou pointillée, déplaçable/redimensionnable, persisté."""
+
+    def __init__(self, entry: dict, on_geom=None, on_style=None):
+        """Crée le cadre à partir d'une entrée {id, title, color, dashed, x, y, w, h}."""
+        super().__init__(0, 0, entry.get("w", 320.0), entry.get("h", 200.0))
+        self.entry_id = entry["id"]
+        self._on_geom = on_geom
+        self._on_style = on_style
+        self.setPos(entry.get("x", 0.0), entry.get("y", 0.0))
+        self.setZValue(-1)
+        self.setFlags(
+            QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable
+            | QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable
+            | QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges
+        )
+        self.title_item = QGraphicsSimpleTextItem(self)
+        self.title_item.setPos(4, -20)
+        self.handle = HandleItem(self)
+        self.handle.setPos(self.handle_anchor())
+        self.apply_style(entry)
+
+    def apply_style(self, entry: dict) -> None:
+        """Applique la couleur / le pointillé / le titre depuis l'entrée."""
+        color = QColor(entry.get("color") or "#e8862e")
+        pen = QPen(color, 2)
+        if entry.get("dashed"):
+            pen.setStyle(Qt.PenStyle.DashLine)
+        self.setPen(pen)
+        fill = QColor(color)
+        fill.setAlpha(40)
+        self.setBrush(QBrush(fill))
+        self.title_item.setText(entry.get("title") or "")
+        self.title_item.setBrush(QBrush(color))
+
+    def handle_anchor(self) -> QPointF:
+        """Position de la poignée : coin bas-droit du cadre."""
+        return QPointF(self.rect().width(), self.rect().height())
+
+    def resize_from_handle(self, x: float, y: float) -> None:
+        """Redimensionne le cadre selon la poignée et persiste (w, h)."""
+        self.setRect(0, 0, max(40.0, x), max(40.0, y))
+        if self._on_geom is not None:
+            self._on_geom(self.entry_id, self.pos().x(), self.pos().y(), self.rect().width(), self.rect().height())
+
+    def itemChange(self, change, value):
+        """Persiste la position au déplacement ; affiche/masque la poignée selon la sélection."""
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and self._on_geom is not None:
+            self._on_geom(self.entry_id, value.x(), value.y(), self.rect().width(), self.rect().height())
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSelectedChange:
+            self.handle.setVisible(bool(value))
         return super().itemChange(change, value)
 
 
@@ -141,6 +247,10 @@ class BoardDialog(QDialog):
         self.btn_add.setText(tr("board_add_image"))
         self.btn_add.clicked.connect(self._ask_add_images)
         toolbar.addWidget(self.btn_add)
+        self.btn_frame = QToolButton()
+        self.btn_frame.setText(tr("board_add_frame"))
+        self.btn_frame.clicked.connect(lambda: self.add_frame())
+        toolbar.addWidget(self.btn_frame)
         toolbar.addSpacing(8)
         self.btn_zoom_in = QToolButton()
         self.btn_zoom_in.setText("🔍+")
@@ -186,14 +296,69 @@ class BoardDialog(QDialog):
         self.reload()
 
     def reload(self) -> None:
-        """Recrée tous les items du canvas depuis les entrées du board du projet."""
+        """Recrée tous les items du canvas (encadrements puis images) depuis le projet."""
         self.scene.clear()
+        for entry in self.project.list_board_frames():
+            self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom))
         for entry in self.project.list_board_images():
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if pixmap.isNull():
                 continue
-            item = BoardItem(entry, pixmap, on_geom=self._on_item_moved)
+            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom)
             self.scene.addItem(item)
+
+    def add_frame(self, title: str = "", color: str = "#e8862e", dashed: bool = False) -> dict:
+        """Ajoute un encadrement au board (titre/couleur/pointillé), l'affiche au centre de la vue, persiste. Retourne l'entrée."""
+        center = self.view.mapToScene(self.view.viewport().rect().center())
+        entry = self.project.add_board_frame(title=title or tr("board_frame_default"), color=color, dashed=dashed)
+        self.project.set_board_frame_geom(entry["id"], x=center.x() - 160, y=center.y() - 100)
+        frame = BoardFrame(self.project.list_board_frames()[-1], on_geom=self._on_frame_geom)
+        self.scene.addItem(frame)
+        self.changed.emit()
+        return entry
+
+    def rename_frame(self, frame_id: str, title: str) -> None:
+        """Renomme un encadrement (persisté) et met à jour son titre affiché."""
+        self.project.set_board_frame_style(frame_id, title=title)
+        self._restyle_frame(frame_id)
+        self.changed.emit()
+
+    def set_frame_color(self, frame_id: str, color: str) -> None:
+        """Change la couleur d'un encadrement (persistée) et réapplique le style."""
+        self.project.set_board_frame_style(frame_id, color=color)
+        self._restyle_frame(frame_id)
+        self.changed.emit()
+
+    def set_frame_dashed(self, frame_id: str, dashed: bool) -> None:
+        """Passe la bordure d'un encadrement en pointillé/uni (persisté)."""
+        self.project.set_board_frame_style(frame_id, dashed=dashed)
+        self._restyle_frame(frame_id)
+        self.changed.emit()
+
+    def delete_frame(self, frame_id: str) -> None:
+        """Supprime un encadrement du board et du canvas."""
+        self.project.remove_board_frame(frame_id)
+        for item in list(self.scene.items()):
+            if isinstance(item, BoardFrame) and item.entry_id == frame_id:
+                self.scene.removeItem(item)
+        self.changed.emit()
+
+    def _restyle_frame(self, frame_id: str) -> None:
+        """Réapplique le style (titre/couleur/pointillé) de l'item cadre correspondant à l'entrée à jour."""
+        entry = board_core.get_frame(self.project.data, frame_id)
+        for item in self.scene.items():
+            if isinstance(item, BoardFrame) and item.entry_id == frame_id and entry is not None:
+                item.apply_style(entry)
+
+    def _on_item_geom(self, image_id: str, x: float | None, y: float | None, scale: float | None) -> None:
+        """Persiste la géométrie d'une image déplacée/redimensionnée."""
+        self.project.set_board_image_geom(image_id, x=x, y=y, scale=scale)
+        self.changed.emit()
+
+    def _on_frame_geom(self, frame_id: str, x: float, y: float, w: float, h: float) -> None:
+        """Persiste la géométrie d'un encadrement déplacé/redimensionné."""
+        self.project.set_board_frame_geom(frame_id, x=x, y=y, w=w, h=h)
+        self.changed.emit()
 
     def add_image_files(self, paths: list) -> list:
         """Ajoute des images (chemins) au board : copie dans `board/`, item au canvas, persistance. Retourne les entrées."""
@@ -202,7 +367,7 @@ class BoardDialog(QDialog):
             entry = self.project.add_board_image(path)
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if not pixmap.isNull():
-                item = BoardItem(entry, pixmap, on_geom=self._on_item_moved)
+                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom)
                 item.setPos(40 + 24 * len(entries), 40 + 24 * len(entries))
                 self.scene.addItem(item)
             entries.append(entry)
@@ -217,10 +382,6 @@ class BoardDialog(QDialog):
         if paths:
             self.add_image_files(paths)
 
-    def _on_item_moved(self, image_id: str, x: float, y: float) -> None:
-        """Persiste la position d'un item déplacé à la souris."""
-        self.project.set_board_image_geom(image_id, x=x, y=y)
-        self.changed.emit()
 
     def _sync_geom_all(self) -> None:
         """Persiste la géométrie (position/échelle) de tous les items du canvas."""
@@ -245,21 +406,52 @@ class BoardDialog(QDialog):
         self.changed.emit()
 
     def _delete_selected(self) -> None:
-        """Supprime l'item sélectionné du board (fichier copié inclus) et du canvas."""
+        """Supprime l'item sélectionné (image : fichier copié inclus ; ou encadrement) et du canvas."""
         item = self._selected_item()
         if item is None:
             return
-        self.project.remove_board_image(item.entry_id)
-        self.scene.removeItem(item)
-        self.changed.emit()
+        if isinstance(item, BoardFrame):
+            self.delete_frame(item.entry_id)
+        else:
+            self.project.remove_board_image(item.entry_id)
+            self.scene.removeItem(item)
+            self.changed.emit()
 
     def _on_bg_changed(self, index: int) -> None:
         """Fond uni ou quadrillé selon le combo."""
         self.view.set_grid(self.bg_combo.itemData(index) == "grid")
 
     def _on_canvas_context_menu(self, pos) -> None:
-        """Clic droit sur le canvas : si un item est sous le curseur, menu « Supprimer l'image »."""
+        """Clic droit sur le canvas : image → « Supprimer l'image » ; encadrement → renommer / couleur / pointillé / supprimer."""
         item = self.view.itemAt(pos)
+        while item is not None and not isinstance(item, (BoardItem, BoardFrame)):
+            item = item.parentItem()
+        if item is None:
+            return
+        menu = QMenu(self)
+        if isinstance(item, BoardFrame):
+            entry = board_core.get_frame(self.project.data, item.entry_id) or {}
+            action_rename = menu.addAction(tr("board_frame_rename"))
+            action_color = menu.addAction(tr("board_frame_color"))
+            action_dashed = menu.addAction(tr("board_frame_dashed"))
+            action_dashed.setCheckable(True)
+            action_dashed.setChecked(bool(entry.get("dashed")))
+            menu.addSeparator()
+            action_delete = menu.addAction(tr("board_frame_delete"))
+            chosen = menu.exec(self.view.viewport().mapToGlobal(pos))
+            if chosen == action_rename:
+                title, ok = QInputDialog.getText(self, tr("board_frame_rename"), tr("board_frame_name"), text=entry.get("title", ""))
+                if ok and title.strip():
+                    self.rename_frame(item.entry_id, title.strip())
+            elif chosen == action_color:
+                color = QColorDialog.getColor(QColor(entry.get("color") or "#e8862e"), self, tr("board_frame_color"))
+                if color.isValid():
+                    self.set_frame_color(item.entry_id, color.name())
+            elif chosen == action_dashed:
+                self.set_frame_dashed(item.entry_id, action_dashed.isChecked())
+            elif chosen == action_delete:
+                self.delete_frame(item.entry_id)
+            return
         if not isinstance(item, BoardItem):
             return
         menu = QMenu(self)

@@ -176,6 +176,13 @@ STRINGS = {
         "board_scale_down": "Taille − (image sélectionnée)",
         "board_bg_solid": "uni",
         "board_bg_grid": "quadrillé",
+        "board_add_frame": "Ajouter un cadre…",
+        "board_frame_default": "Cadre",
+        "board_frame_name": "Titre du cadre :",
+        "board_frame_rename": "Renommer le cadre…",
+        "board_frame_color": "Couleur du cadre…",
+        "board_frame_dashed": "Bordure pointillée",
+        "board_frame_delete": "Supprimer le cadre",
     },
     "en": {
         "app_title": "Cocoon",
@@ -350,6 +357,13 @@ STRINGS = {
         "board_scale_down": "Smaller (selected image)",
         "board_bg_solid": "solid",
         "board_bg_grid": "grid",
+        "board_add_frame": "Add frame…",
+        "board_frame_default": "Frame",
+        "board_frame_name": "Frame title:",
+        "board_frame_rename": "Rename frame…",
+        "board_frame_color": "Frame color…",
+        "board_frame_dashed": "Dashed border",
+        "board_frame_delete": "Delete frame",
     },
 }
 

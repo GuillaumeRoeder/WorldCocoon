@@ -650,3 +650,34 @@ class Project:
         if ok:
             self.save()
         return ok
+
+    def list_board_frames(self) -> list:
+        """Retourne les encadrements du board (`board_frames` : {id, title, color, dashed, x, y, w, h})."""
+        return board.list_frames(self.data)
+
+    def add_board_frame(self, title: str = "", color: str = board.DEFAULT_FRAME_COLOR, dashed: bool = False) -> dict:
+        """Ajoute un encadrement au board et sauvegarde ; retourne l'entrée créée."""
+        entry = board.add_frame(self.data, title=title, color=color, dashed=dashed)
+        self.save()
+        return entry
+
+    def remove_board_frame(self, frame_id: str) -> bool:
+        """Supprime un encadrement du board et sauvegarde ; retourne True s'il existait."""
+        ok = board.remove_frame(self.data, frame_id)
+        if ok:
+            self.save()
+        return ok
+
+    def set_board_frame_geom(self, frame_id: str, x: float | None = None, y: float | None = None, w: float | None = None, h: float | None = None) -> bool:
+        """Met à jour la géométrie d'un encadrement et sauvegarde ; retourne True si trouvé."""
+        ok = board.set_frame_geom(self.data, frame_id, x=x, y=y, w=w, h=h)
+        if ok:
+            self.save()
+        return ok
+
+    def set_board_frame_style(self, frame_id: str, title: str | None = None, color: str | None = None, dashed: bool | None = None) -> bool:
+        """Met à jour le titre/la couleur/le pointillé d'un encadrement et sauvegarde ; retourne True si trouvé."""
+        ok = board.set_frame_style(self.data, frame_id, title=title, color=color, dashed=dashed)
+        if ok:
+            self.save()
+        return ok

@@ -74,7 +74,8 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 
 - Bouton **🗺 tout en haut à droite** de la barre de menu (coin droit, grisé sans projet ouvert) → ouvre le **board du projet** dans une fenêtre dédiée (non modale : on peut écrire en même temps)
 - Canvas `QGraphicsView`/`QGraphicsScene` : **déposez des images** (drag&drop depuis l'explorateur de fichiers ou bouton **Ajouter une image…**, sélection multiple) ; images **copiées dans `board/` du cocon** et référencées dans `project.json` (`board` : `{id, file, x, y, scale}`) — le cocon reste un simple dossier copiable
-- Sur le canvas : images **déplaçables** à la souris (position persistée), **redimensionnables** (boutons Taille ± sur la sélection), **supprimables** (clic droit ou Suppr), **zoom molette**, fond **uni ou quadrillé**
+- Sur le canvas : images **déplaçables** à la souris (position persistée), **redimensionnables à la souris** (poignée en bas à droite de la sélection ; boutons Taille ± aussi), **supprimables** (clic droit ou Suppr), **zoom molette**, fond **uni ou quadrillé**
+- **Encadrements** pour grouper visuellement des images : bouton **Ajouter un cadre…** → cadre avec **titre**, **couleur** et bordure **pointillée en option** (clic droit sur le cadre : renommer / couleur / pointillé / supprimer) ; déplaçable et redimensionnable à la souris, persisté dans `project.json` (`board_frames`)
 - Usages : **mood board**, **références visuelles**, **carte** (grande image en fond + marqueurs par-dessus)
 - Backend testable hors UI : `core/board.py` (`list_images`, `add_image`, `remove_image`, `set_image_geom`) + wrappers `Project` ; UI : `ui/board_dialog.py`
 
