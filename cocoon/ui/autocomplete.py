@@ -18,18 +18,24 @@ class WordAutocompleter:
     """Popup de complétion (QListWidget en fenêtre Popup) attaché à un QTextEdit."""
 
     def __init__(self, editor: QTextEdit, words_getter, enabled_getter, min_chars_getter):
-        """`words_getter()` retourne la liste de mots proposés (triée), `enabled_getter()` l'état activé, `min_chars_getter()` le seuil en lettres."""
+        """`words_getter()` retourne la liste de mots proposés (triée), `enabled_getter()` l'état activé, `min_chars_getter()` le seuil en lettres.
+
+        Le popup est un widget ENFANT du viewport de l'éditeur (et non une fenêtre top-level Popup) :
+        le focus clavier reste sur l'éditeur, on peut donc continuer à taper librement pendant que le
+        popup filtre ses propositions à chaque lettre.
+        """
         self.editor = editor
         self._words_getter = words_getter
         self._enabled_getter = enabled_getter
         self._min_chars_getter = min_chars_getter
-        self.popup = QListWidget()
-        self.popup.setWindowFlags(Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)
+        self._viewport = editor.viewport()
+        self.popup = QListWidget(self._viewport)
         self.popup.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.popup.setMinimumWidth(160)
         self.popup.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.popup.itemActivated.connect(self._insert_selected)
         self.popup.itemClicked.connect(self._insert_selected)
+        self.popup.hide()
         self._prefix = ""
 
     def current_prefix(self) -> str:
@@ -60,8 +66,11 @@ class WordAutocompleter:
             self.popup.addItem(word)
         self.popup.setCurrentRow(0)
         rect = self.editor.cursorRect()
-        self.popup.move(self.editor.viewport().mapToGlobal(rect.bottomLeft()))
+        self.popup.move(rect.bottomLeft())
+        row_h = self.popup.sizeHintForRow(0) or 24
+        self.popup.resize(max(160, self.popup.sizeHint().width()), min(self.popup.count(), MAX_SUGGESTIONS) * row_h + 6)
         self.popup.show()
+        self.popup.raise_()
 
     def hide(self) -> None:
         """Masque le popup."""

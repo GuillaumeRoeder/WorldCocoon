@@ -1054,6 +1054,9 @@ def run() -> None:
         from cocoon.ui.editor import Editor
 
         ed = Editor()
+        ed.resize(600, 400)
+        ed.show()
+        QApplication.processEvents()
         ed.set_autocompleter(WordAutocompleter(ed, lambda: ["maison", "mairie", "chien"], prefs.ac_enabled, prefs.ac_min_chars))
         QTest.keyClicks(ed, "ma")
         assert ed._autocompleter.popup.isVisible()
@@ -1085,6 +1088,9 @@ def run() -> None:
         ac._prefix = ""
         assert ac._match_first_letter_case("Aeliana") == "Aeliana"
         ed2 = Editor()
+        ed2.resize(600, 400)
+        ed2.show()
+        QApplication.processEvents()
         ed2.set_autocompleter(WordAutocompleter(ed2, lambda: ["Aeliana", "Aelfric"], prefs.ac_enabled, prefs.ac_min_chars))
         QTest.keyClicks(ed2, "Ae")
         QTest.keyClick(ed2, Qt.Key.Key_Return)
