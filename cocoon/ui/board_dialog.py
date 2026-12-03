@@ -126,16 +126,17 @@ class BoardItem(QGraphicsPixmapItem):
         return None
 
     def _apply_resize(self, pos: QPointF) -> None:
-        """Redimensionne l'image (échelle uniforme, façon poignée Photoshop) en gardant fixe le coin
-        opposé à la poignée saisie, et persiste."""
+        """Redimensionne l'image (échelle uniforme, façon poignée Photoshop) : le coin SAISI suit la souris,
+        le coin OPPOSÉ reste fixe, et on persiste."""
         ax, ay = self._resize_anchor.x(), self._resize_anchor.y()
         w0, h0 = self.pixmap().width(), self.pixmap().height()
         d0 = max(1.0, (w0 ** 2 + h0 ** 2) ** 0.5)  # diagonale = distance coin saisi <-> coin opposé
         d = ((pos.x() - ax) ** 2 + (pos.y() - ay) ** 2) ** 0.5
         scale = max(0.05, d / d0)
-        scene_anchor = self.mapToScene(self._resize_anchor)
+        opp = QPointF(w0 - ax, h0 - ay)  # coin opposé, celui qui reste fixe
+        scene_opp = self.mapToScene(opp)
         self.setScale(scale)
-        self.setPos(scene_anchor - QPointF(ax * scale, ay * scale))
+        self.setPos(scene_opp - QPointF(opp.x() * scale, opp.y() * scale))
         self._place_handles()
         if self._on_geom is not None:
             self._on_geom(self.entry_id, self.pos().x(), self.pos().y(), scale)
@@ -177,19 +178,19 @@ class BoardItem(QGraphicsPixmapItem):
         """Détecte un secouement (allers-retours rapides) pendant le drag : éjecte l'image de son cadre."""
         now = time.monotonic()
         self._move_hist.append((now, scene_pos.x(), scene_pos.y()))
-        self._move_hist = [m for m in self._move_hist if now - m[0] <= 0.6]
-        if len(self._move_hist) < 6 or self._on_shake is None:
+        self._move_hist = [m for m in self._move_hist if now - m[0] <= 0.8]
+        if len(self._move_hist) < 5 or self._on_shake is None:
             return
         signs = []
         for (_, x0, y0), (_, x1, y1) in zip(self._move_hist, self._move_hist[1:]):
             dx, dy = x1 - x0, y1 - y0
             if abs(dx) >= abs(dy):
-                if abs(dx) >= 4:
+                if abs(dx) >= 3:
                     signs.append(1 if dx > 0 else -1)
-            elif abs(dy) >= 4:
+            elif abs(dy) >= 3:
                 signs.append(1 if dy > 0 else -1)
         reversals = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
-        if reversals >= 4:
+        if reversals >= 3:
             self._move_hist.clear()
             self._on_shake(self)
 

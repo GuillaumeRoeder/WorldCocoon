@@ -77,7 +77,7 @@ def run() -> None:
         item2.setSelected(False)
         assert not any(h.isVisible() for h in item2.handles.values())
 
-        # poignée coin BAS-DROIT (br) : le coin opposé (tl) suit, le br reste fixe -> échelle x2 en tirant vers tl
+        # poignée coin BAS-DROIT (br) : c'est le br qui suit la souris, le coin OPPOSÉ (tl) reste fixe
         item2.setScale(1.0)
         _pos_before = item2.pos()
         _corner = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
@@ -87,7 +87,7 @@ def run() -> None:
         _opposite = QPointF(-_w, -_h)  # 2x la diagonale depuis le coin br, côté opposé
         item2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_opposite), accept=lambda: None))
         assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 2.0
-        assert item2.pos() == _pos_before - QPointF(_w, _h)  # le coin br est resté fixe
+        assert item2.pos() == _pos_before  # le coin tl (opposé) est resté fixe
         item2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
         assert item2._resizing is False
         # les cadres n'ont PAS de poignée de resize (ils s'adaptent au contenu) ; ils restent déplaçables
@@ -267,7 +267,7 @@ def run() -> None:
         item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         dlg._assign_item_to_frame(item_p)
         assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        for _sx in (0, 30, 0, 30, 0, 30, 0):
+        for _sx in (0, 30, 0, 30, 0):
             item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         dlg.delete_frame(fe_p["id"])
