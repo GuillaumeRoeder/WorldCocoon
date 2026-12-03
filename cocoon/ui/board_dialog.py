@@ -541,8 +541,9 @@ class BoardDialog(QDialog):
         self._place_recenter_btn()
 
     def _place_recenter_btn(self) -> None:
-        """Positionne le bouton recentrer en bas à droite de la zone canvas."""
-        self.btn_recenter.move(self.view.x() + self.view.width() - 38, self.view.y() + self.view.height() - 38)
+        """Positionne le bouton recentrer en bas à droite du canvas, DÉCALÉ du coin pour ne pas
+        recouvrir les sliders de défilement (marge de 26 px)."""
+        self.btn_recenter.move(self.view.x() + self.view.width() - 38 - 26, self.view.y() + self.view.height() - 38 - 26)
 
     def _recenter(self) -> None:
         """Recentre la vue : zoom à 1 et centré sur le contenu du canvas (ou l'origine si vide)."""
