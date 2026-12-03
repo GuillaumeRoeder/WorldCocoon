@@ -70,6 +70,35 @@ def run() -> None:
         item2.setSelected(False)
         assert not item2.handle.isVisible()
 
+        # clic dans le COIN (poignée cachée) = resize, pas déplacement de l'image
+        from types import SimpleNamespace
+        from PySide6.QtCore import QPointF
+        _corner = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
+        _pos_before = item2.pos()
+        _ev_press = SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None)
+        item2.mousePressEvent(_ev_press)
+        assert item2._resizing is True
+        _big = QPointF(item2.pixmap().width() * 2, item2.pixmap().height() * 2)
+        _ev_move = SimpleNamespace(scenePos=lambda: item2.mapToScene(_big), accept=lambda: None)
+        item2.mouseMoveEvent(_ev_move)
+        assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 2.0
+        assert item2.pos() == _pos_before
+        _ev_rel = SimpleNamespace(accept=lambda: None)
+        item2.mouseReleaseEvent(_ev_rel)
+        assert item2._resizing is False
+        # idem pour un cadre
+        fe2 = dlg.add_frame(title="Coin")
+        frame2 = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == fe2["id"])
+        _fc = QPointF(frame2.rect().width() - 2, frame2.rect().height() - 2)
+        _fpos = frame2.pos()
+        frame2.mousePressEvent(SimpleNamespace(scenePos=lambda: frame2.mapToScene(_fc), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
+        assert frame2._resizing is True
+        frame2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: frame2.mapToScene(QPointF(600, 500)), accept=lambda: None))
+        _e2 = board_core.get_frame(win.project.data, fe2["id"])
+        assert _e2["w"] == 600 and _e2["h"] == 500 and frame2.pos() == _fpos
+        frame2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
+        dlg.delete_frame(fe2["id"])
+
         # --- v1.7 : encadrements (titre, couleur, pointillé, déplacement, resize, suppression) ---
         fe = dlg.add_frame(title="Chapitre 1", color="#3aa0ff", dashed=True)
         assert win.project.list_board_frames()[0]["id"] == fe["id"]

@@ -86,6 +86,7 @@ class BoardItem(QGraphicsPixmapItem):
         )
         self.setScale(entry.get("scale", 1.0))
         self.setPos(entry.get("x", 0.0), entry.get("y", 0.0))
+        self._resizing = False
         self.handle = HandleItem(self)
         self.handle.setPos(self.handle_anchor())
 
@@ -109,8 +110,38 @@ class BoardItem(QGraphicsPixmapItem):
             self.handle.setVisible(bool(value))
         return super().itemChange(change, value)
 
+    def mousePressEvent(self, event) -> None:
+        """Clic dans le coin bas-droit (zone de la poignée) = début du redimensionnement, pas un déplacement."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            pos = self.mapFromScene(event.scenePos())
+            w = self.pixmap().width()
+            h = self.pixmap().height()
+            if pos.x() >= w - HandleItem.SIZE * 2 and pos.y() >= h - HandleItem.SIZE * 2:
+                self._resizing = True
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        """Pendant un resize : redimensionne selon la souris (l'image ne se déplace pas)."""
+        if self._resizing:
+            pos = self.mapFromScene(event.scenePos())
+            self.resize_from_handle(pos.x(), pos.y())
+            self.handle._lock = True
+            self.handle.setPos(self.handle_anchor())
+            self.handle._lock = False
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
     def mouseReleaseEvent(self, event) -> None:
-        """Au lâcher de la souris après un drag : notifie le dialog pour assigner l'image à un cadre."""
+        """Fin du drag (ou du resize) : notifie le dialog pour assigner l'image à un cadre."""
+        if getattr(self, "_resizing", False):
+            self._resizing = False
+            event.accept()
+            if self._on_released is not None:
+                self._on_released(self)
+            return
         super().mouseReleaseEvent(event)
         if self._on_released is not None:
             self._on_released(self)
@@ -138,9 +169,40 @@ class BoardFrame(QGraphicsRectItem):
         self.title_item.setPos(4, -20)
         self.title_item.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.title_item.document().contentsChanged.connect(self._persist_title)
+        self._resizing = False
         self.handle = HandleItem(self)
         self.handle.setPos(self.handle_anchor())
         self.apply_style(entry)
+
+    def mousePressEvent(self, event) -> None:
+        """Clic dans le coin bas-droit (zone de la poignée) = début du redimensionnement, pas un déplacement."""
+        if event.button() == Qt.MouseButton.LeftButton:
+            pos = self.mapFromScene(event.scenePos())
+            if pos.x() >= self.rect().width() - HandleItem.SIZE * 2 and pos.y() >= self.rect().height() - HandleItem.SIZE * 2:
+                self._resizing = True
+                event.accept()
+                return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        """Pendant un resize : redimensionne le cadre selon la souris (il ne se déplace pas)."""
+        if self._resizing:
+            pos = self.mapFromScene(event.scenePos())
+            self.resize_from_handle(pos.x(), pos.y())
+            self.handle._lock = True
+            self.handle.setPos(self.handle_anchor())
+            self.handle._lock = False
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        """Fin du resize."""
+        if getattr(self, "_resizing", False):
+            self._resizing = False
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
 
     def _persist_title(self) -> None:
         """Persiste le titre quand il est édité au double-clic (édition inline)."""
