@@ -6,7 +6,7 @@ Aucune widget Qt ici : ce module est testable hors interface.
 import uuid
 from pathlib import Path
 
-from . import fonts, spell, stats, storage
+from . import board, fonts, spell, stats, storage
 
 DEFAULT_TAB_STOP_CM = 1.25
 
@@ -626,3 +626,27 @@ class Project:
         self.data["characters"] = remaining
         self.save()
         return True
+
+    def list_board_images(self) -> list:
+        """Retourne les entrées du board visuel (`board` dans project.json : {id, file, x, y, scale})."""
+        return board.list_images(self.data)
+
+    def add_board_image(self, src: str | Path) -> dict:
+        """Copie une image dans `board/` du cocon, l'ajoute au board et sauvegarde ; retourne l'entrée créée."""
+        entry = board.add_image(self.root, self.data, src)
+        self.save()
+        return entry
+
+    def remove_board_image(self, image_id: str) -> bool:
+        """Retire une image du board (entrée + fichier copié) et sauvegarde ; retourne True si elle existait."""
+        ok = board.remove_image(self.root, self.data, image_id)
+        if ok:
+            self.save()
+        return ok
+
+    def set_board_image_geom(self, image_id: str, x: float | None = None, y: float | None = None, scale: float | None = None) -> bool:
+        """Met à jour position/échelle d'une image du board et sauvegarde ; retourne True si trouvée."""
+        ok = board.set_image_geom(self.data, image_id, x=x, y=y, scale=scale)
+        if ok:
+            self.save()
+        return ok

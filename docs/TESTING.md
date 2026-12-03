@@ -113,6 +113,14 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Onglet **Wiki** : champ de recherche au-dessus de l'arbre wiki → résultats dans les contenus des wikinodes, **clic = ouvre le wikinode** dans l'éditeur wiki
 - [ ] Sans projet ouvert, Ctrl+F / Ctrl+Maj+F ne font rien
 
+## Board visuel (v1.7) — à vérifier
+
+- [ ] Bouton **🗺 en haut à droite** de la barre de menu : **grisé sans projet ouvert**, actif avec un projet ; clic → fenêtre du board (non modale)
+- [ ] **Ajouter une image…** (sélection multiple) ou **glisser-déposer** des images depuis l'explorateur → images copiées dans `board/` du cocon + entrées `{id, file, x, y, scale}` dans `project.json` (`board`), items visibles sur le canvas
+- [ ] **Déplacer** une image à la souris → position persistée (rouvrir le board = même position) ; **Taille ±** redimensionne la sélection (persisté) ; **clic droit / Suppr** supprime (fichier `board/` supprimé aussi)
+- [ ] **Molette = zoom** ; combo fond **uni / quadrillé**
+- [ ] Rouvrir le projet (ou un autre poste, le cocon = un dossier copiable) → le board est identique
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

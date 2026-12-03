@@ -1394,6 +1394,47 @@ def run() -> None:
         _c = _QPoint(24 + _pix.width() // 2, win.home.height() - 24 - _pix.height() // 2)
         assert win.home.childAt(_c) is not win.home.decor_label
 
+        # --- v1.7 : board visuel (backend core/board.py + UI) ---
+        from cocoon.core import board as board_core
+        from PySide6.QtGui import QPixmap as _QPixmap
+        img_path = os.path.join(root, "img_test.png")
+        _QPixmap(40, 30).save(img_path)
+        p_b = win.project
+        assert p_b.list_board_images() == []
+        e1 = p_b.add_board_image(img_path)
+        assert os.path.exists(os.path.join(root, "board", e1["file"]))
+        assert p_b.list_board_images()[0]["id"] == e1["id"]
+        assert p_b.set_board_image_geom(e1["id"], x=10, y=20, scale=2.0) is True
+        e = board_core.get_image(p_b.data, e1["id"])
+        assert e["x"] == 10 and e["y"] == 20 and e["scale"] == 2.0
+        assert p_b.set_board_image_geom("inconnu", x=1) is False
+        assert p_b.remove_board_image(e1["id"]) is True
+        assert not os.path.exists(os.path.join(root, "board", e1["file"]))
+        assert p_b.list_board_images() == []
+
+        winN2 = MainWindow()
+        assert winN2.btn_board.text() == "🗺" and not winN2.btn_board.isEnabled()
+        assert win.btn_board.isEnabled()
+        win._open_board()
+        dlg = win._board_dialog
+        assert dlg is not None and dlg.isVisible()
+        entries = dlg.add_image_files([img_path])
+        assert len(entries) == 1
+        item = next(i for i in dlg.scene.items() if hasattr(i, "entry_id"))
+        assert item.entry_id == entries[0]["id"]
+        item.setPos(120, 80)
+        e = board_core.get_image(win.project.data, entries[0]["id"])
+        assert e["x"] == 120 and e["y"] == 80
+        dlg.scene.clearSelection()
+        item.setSelected(True)
+        dlg._scale_selected(2.0)
+        assert board_core.get_image(win.project.data, entries[0]["id"])["scale"] == 2.0
+        dlg.bg_combo.setCurrentIndex(1)
+        assert dlg.view._grid is True
+        dlg._delete_selected()
+        assert win.project.list_board_images() == []
+        dlg.close()
+
     print("smoke OK")
 
 

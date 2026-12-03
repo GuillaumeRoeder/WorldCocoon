@@ -48,8 +48,12 @@ Cocoon est un logiciel d'écriture longue **100 % local** (Linux/Windows) : chaq
 
 Copiez simplement le dossier du cocon sur une autre machine (ou une clé USB) et rouvrez-le : tout est dans le dossier.
 
-## 9. À venir
+## 9. Board visuel (mood board, carte)
 
-- **v1.7** : **board visuel** — bouton 🗺 en haut à droite, déposez des images (mood board, références, carte).
+- Bouton **🗺 en haut à droite** de la barre de menu (grisé sans projet) → fenêtre du **board** : glissez-déposez des images depuis l'explorateur, ou **Ajouter une image…** (sélection multiple).
+- Les images sont copiées dans `board/` du dossier projet et leurs positions dans `project.json` : déplacez-les à la souris, **Taille ±** pour redimensionner la sélection, **clic droit / Suppr** pour supprimer, molette pour zoomer, fond uni ou quadrillé.
+
+## 10. À venir
+
 
 Un bug ? Ouvrez une issue sur le dépôt GitHub. Checklist détaillée : [TESTING.md](TESTING.md).

@@ -70,6 +70,14 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 - **Recherche dans le wiki** : champ au-dessus de l'arbre wiki, résultats cliquables dans les contenus des wikinodes
 - Backend testable hors UI : `core/search.py` (`find_positions`, `search_nodes`, `search_wiki_nodes`, `replace_in_html`, `replace_in_documents`) ; UI : `ui/find_bar.py` + `ui/search_panel.py`
 
+### v1.7 — board visuel façon Canva (100 % local)
+
+- Bouton **🗺 tout en haut à droite** de la barre de menu (coin droit, grisé sans projet ouvert) → ouvre le **board du projet** dans une fenêtre dédiée (non modale : on peut écrire en même temps)
+- Canvas `QGraphicsView`/`QGraphicsScene` : **déposez des images** (drag&drop depuis l'explorateur de fichiers ou bouton **Ajouter une image…**, sélection multiple) ; images **copiées dans `board/` du cocon** et référencées dans `project.json` (`board` : `{id, file, x, y, scale}`) — le cocon reste un simple dossier copiable
+- Sur le canvas : images **déplaçables** à la souris (position persistée), **redimensionnables** (boutons Taille ± sur la sélection), **supprimables** (clic droit ou Suppr), **zoom molette**, fond **uni ou quadrillé**
+- Usages : **mood board**, **références visuelles**, **carte** (grande image en fond + marqueurs par-dessus)
+- Backend testable hors UI : `core/board.py` (`list_images`, `add_image`, `remove_image`, `set_image_geom`) + wrappers `Project` ; UI : `ui/board_dialog.py`
+
 ## Différentiel face à novelWriter
 
 novelWriter (gratuit, local, multi-OS) couvre déjà l'arborescence, le mode focus, les compteurs et les exports. Cocoon apporte ce qu'il n'a pas :

@@ -41,6 +41,7 @@ from ..core.spell import SpellChecker
 from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
+from .board_dialog import BoardDialog
 from .character_panel import CharacterPanel
 from .editor import Editor
 from .find_bar import FindBar
@@ -204,6 +205,12 @@ class MainWindow(QMainWindow):
         self.btn_home.setIcon(logo_icon(26))
         self.btn_home.setIconSize(QSize(26, 26))
         self.btn_home.clicked.connect(self._go_home)
+        self.btn_board = QToolButton()
+        self.btn_board.setAutoRaise(True)
+        self.btn_board.setText("🗺")
+        self.btn_board.setEnabled(False)
+        self.btn_board.clicked.connect(self._open_board)
+        self._board_dialog = None
         self._sync_mode_radios()
         self._update_status()
 
@@ -211,6 +218,7 @@ class MainWindow(QMainWindow):
         """Reconstruit la barre de menus (Fichier, Projet, Langue, Exporter, Affichage) avec le bouton logo en coin."""
         self.menuBar().clear()
         self.menuBar().setCornerWidget(self.btn_home, Qt.Corner.TopLeftCorner)
+        self.menuBar().setCornerWidget(self.btn_board, Qt.Corner.TopRightCorner)
         menu_file = self.menuBar().addMenu(tr("menu_file"))
         self.menu_file = menu_file
         menu_file.aboutToShow.connect(self._reload_backup_menu)
@@ -312,6 +320,7 @@ class MainWindow(QMainWindow):
         self.radio_manual.setText(tr("mode_manual"))
         self.btn_backup.setText(tr("backup"))
         self.btn_home.setToolTip(tr("home_button"))
+        self.btn_board.setToolTip(tr("board_open"))
         self.warmth_label.setText(tr("warmth"))
         for index, color in enumerate(WARMTH_COLORS):
             self.warmth_color_combo.setItemText(index, tr("warmth_" + color))
@@ -529,6 +538,7 @@ class MainWindow(QMainWindow):
         self.project_search.clear()
         self.side.wiki_search.clear()
         self.find_bar.close_bar()
+        self.btn_board.setEnabled(True)
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -570,6 +580,7 @@ class MainWindow(QMainWindow):
         self.project_search.clear()
         self.side.wiki_search.clear()
         self.find_bar.close_bar()
+        self.btn_board.setEnabled(False)
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -1243,6 +1254,20 @@ class MainWindow(QMainWindow):
                 self.editor.blockSignals(False)
             self._reload_tree()
             self._update_status()
+
+    def _open_board(self) -> None:
+        """Ouvre le board visuel du projet (bouton 🗺 en haut à droite) dans une fenêtre dédiée non modale."""
+        if self.project is None:
+            return
+        if self._board_dialog is not None and self._board_dialog.isVisible():
+            self._board_dialog.raise_()
+            self._board_dialog.activateWindow()
+            return
+        dialog = BoardDialog(self.project, self)
+        dialog.changed.connect(self._touch)
+        dialog.destroyed.connect(lambda: setattr(self, "_board_dialog", None))
+        self._board_dialog = dialog
+        dialog.show()
 
     def _menu_manage_stickers(self) -> None:
         """Ouvre le gestionnaire de stickers depuis le menu Projet (avertissement si aucun projet ouvert)."""
