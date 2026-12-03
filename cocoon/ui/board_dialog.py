@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QMenu,
+    QSpinBox,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -160,6 +161,9 @@ class BoardFrame(QGraphicsRectItem):
         if self.title_item.toPlainText() != title:
             self.title_item.setPlainText(title)
         self.title_item.setDefaultTextColor(color)
+        font = QFont(self.title_item.font())
+        font.setPointSize(entry.get("title_size", 16))
+        self.title_item.setFont(font)
 
     def handle_anchor(self) -> QPointF:
         """Position de la poignée : coin bas-droit du cadre."""
@@ -376,6 +380,12 @@ class BoardDialog(QDialog):
         self.frame_style_combo.addItem(line_dashed_icon(20), tr("board_line_dashed"), True)
         self.frame_style_combo.currentIndexChanged.connect(self._on_style_combo)
         fc.addWidget(self.frame_style_combo)
+        self.frame_title_size = QSpinBox()
+        self.frame_title_size.setRange(8, 72)
+        self.frame_title_size.setValue(16)
+        self.frame_title_size.setToolTip(tr("board_title_size"))
+        self.frame_title_size.valueChanged.connect(self._on_title_size)
+        fc.addWidget(self.frame_title_size)
         self.frame_controls.hide()
         toolbar.addWidget(self.frame_controls)
         toolbar.addSpacing(8)
@@ -524,6 +534,9 @@ class BoardDialog(QDialog):
         self.frame_style_combo.blockSignals(True)
         self.frame_style_combo.setCurrentIndex(1 if entry.get("dashed") else 0)
         self.frame_style_combo.blockSignals(False)
+        self.frame_title_size.blockSignals(True)
+        self.frame_title_size.setValue(entry.get("title_size", 16))
+        self.frame_title_size.blockSignals(False)
 
     def _pick_frame_color(self) -> None:
         """Color picker du cadre sélectionné (QColorDialog) puis persistance."""
@@ -545,6 +558,14 @@ class BoardDialog(QDialog):
         """Persiste le titre du cadre édité au double-clic."""
         self.project.set_board_frame_style(frame_id, title=title)
         self.changed.emit()
+
+    def _on_title_size(self, size: int) -> None:
+        """Change la taille de police du titre du cadre sélectionné (persistée + réappliquée)."""
+        item = self._selected_item()
+        if isinstance(item, BoardFrame):
+            self.project.set_board_frame_style(item.entry_id, title_size=size)
+            item.apply_style(board_core.get_frame(self.project.data, item.entry_id) or {})
+            self.changed.emit()
 
     def rename_frame(self, frame_id: str, title: str) -> None:
         """Renomme un encadrement (persisté) et met à jour son titre affiché."""

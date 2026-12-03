@@ -98,6 +98,10 @@ def run() -> None:
         assert dlg.frame_controls.isVisible()
         assert dlg.frame_style_combo.count() == 2
         assert not dlg.frame_style_combo.itemIcon(0).isNull() and not dlg.frame_style_combo.itemIcon(1).isNull()
+        # taille de police du titre (spinbox de la section cadre)
+        dlg.frame_title_size.setValue(28)
+        assert board_core.get_frame(win.project.data, fe["id"])["title_size"] == 28
+        assert frame.title_item.font().pointSize() == 28
         # édition inline du titre (double-clic) persistée
         frame.title_item.setPlainText("Nouveau titre")
         QApplication.processEvents()

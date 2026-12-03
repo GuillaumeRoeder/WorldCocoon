@@ -93,7 +93,7 @@ def get_frame(data: dict, frame_id: str) -> dict | None:
     return None
 
 
-def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None) -> dict:
+def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None, title_size: int = 16) -> dict:
     """Ajoute un encadrement au board (titre, couleur, pointillé, géométrie, images groupées) et retourne l'entrée créée."""
     entry = {
         "id": uuid.uuid4().hex[:12],
@@ -105,6 +105,7 @@ def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, das
         "w": float(w),
         "h": float(h),
         "images": list(image_ids or []),
+        "title_size": max(8, min(72, int(title_size))),
     }
     list_frames(data).append(entry)
     return entry
@@ -135,8 +136,8 @@ def set_frame_geom(data: dict, frame_id: str, x: float | None = None, y: float |
     return True
 
 
-def set_frame_style(data: dict, frame_id: str, title: str | None = None, color: str | None = None, dashed: bool | None = None) -> bool:
-    """Met à jour le titre / la couleur / le pointillé d'un encadrement ; retourne True si trouvé."""
+def set_frame_style(data: dict, frame_id: str, title: str | None = None, color: str | None = None, dashed: bool | None = None, title_size: int | None = None) -> bool:
+    """Met à jour le titre / la couleur / le pointillé / la taille du titre d'un encadrement ; retourne True si trouvé."""
     entry = get_frame(data, frame_id)
     if entry is None:
         return False
@@ -146,6 +147,8 @@ def set_frame_style(data: dict, frame_id: str, title: str | None = None, color: 
         entry["color"] = color
     if dashed is not None:
         entry["dashed"] = bool(dashed)
+    if title_size is not None:
+        entry["title_size"] = max(8, min(72, int(title_size)))
     return True
 
 
