@@ -128,7 +128,8 @@ class HomePage(QWidget):
         return base.scaledToHeight(320, Qt.TransformationMode.SmoothTransformation)
 
     def _decor_right_pixmap(self) -> QPixmap | None:
-        """Retourne l'illustration de droite (image fournie) redimensionnée à une hauteur fixe (320 px) ; None si le fichier est absent."""
+        """Retourne l'illustration de droite (PNG fourni avec transparence) redimensionnée à 320 px de haut ;
+        None si le fichier est absent."""
         if not HOME_DECOR_RIGHT_PATH.exists():
             return None
         base = QPixmap(str(HOME_DECOR_RIGHT_PATH))
