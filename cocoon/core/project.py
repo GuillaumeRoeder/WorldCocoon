@@ -644,9 +644,9 @@ class Project:
             self.save()
         return ok
 
-    def set_board_image_geom(self, image_id: str, x: float | None = None, y: float | None = None, scale: float | None = None) -> bool:
-        """Met à jour position/échelle d'une image du board et sauvegarde ; retourne True si trouvée."""
-        ok = board.set_image_geom(self.data, image_id, x=x, y=y, scale=scale)
+    def set_board_image_geom(self, image_id: str, x: float | None = None, y: float | None = None, scale: float | None = None, z: int | None = None) -> bool:
+        """Met à jour position/échelle/ordre z d'une image du board et sauvegarde ; retourne True si trouvée."""
+        ok = board.set_image_geom(self.data, image_id, x=x, y=y, scale=scale, z=z)
         if ok:
             self.save()
         return ok

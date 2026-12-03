@@ -188,6 +188,10 @@ STRINGS = {
         "board_title_size": "Taille du titre",
         "board_line_solid": "pleine",
         "board_line_dashed": "pointillée",
+        "board_z_forward": "Envoyer vers l'avant",
+        "board_z_backward": "Envoyer vers l'arrière",
+        "board_z_front": "Mettre au premier plan",
+        "board_z_back": "Mettre en arrière-plan",
     },
     "en": {
         "app_title": "Cocoon",
@@ -374,6 +378,10 @@ STRINGS = {
         "board_title_size": "Title size",
         "board_line_solid": "solid",
         "board_line_dashed": "dashed",
+        "board_z_forward": "Bring forward",
+        "board_z_backward": "Send backward",
+        "board_z_front": "Bring to front",
+        "board_z_back": "Send to back",
     },
 }
 
