@@ -737,10 +737,14 @@ def run() -> None:
         assert not winE.statusBar().isVisible()
         assert winE.home.btn_new.objectName() == "home_action"
         assert winE.home.recent_list.objectName() == "recent_list"
-        from cocoon.ui.home_page import HOME_BG_OPACITY
-        from cocoon.ui.icons import LANDSCAPE_PATH
-        assert LANDSCAPE_PATH.exists()
-        assert HOME_BG_OPACITY == 0.75
+        from PySide6.QtWidgets import QWidget as _QWidget
+
+        from cocoon.ui.home_page import HomePage
+        from cocoon.ui.icons import HOME_DECOR_PATH
+
+        assert HOME_DECOR_PATH.exists() and HOME_DECOR_PATH.suffix == ".png"
+        assert "_background_pixmap" not in vars(HomePage)
+        assert HomePage.paintEvent is _QWidget.paintEvent
         winH = MainWindow()
         winH.show()
         assert winH.home.panel.objectName() == "home_panel"
@@ -750,12 +754,32 @@ def run() -> None:
         winH.home.refresh()
         lst = winH.home.recent_list
         assert lst.count() >= 1
+        from PySide6.QtWidgets import QAbstractItemView as _QAIV
+
+        assert lst.selectionMode() == _QAIV.SelectionMode.NoSelection
         lst.setCurrentRow(0)
         assert lst.currentRow() == 0
         from PySide6.QtCore import QPoint as _QPoint
         empty_y = lst.sizeHintForRow(0) * lst.count() + 20
         lst.setFixedHeight(empty_y + 40)
         QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, empty_y))
+        assert lst.selectedItems() == [] and lst.currentRow() == -1
+        QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert lst.selectedItems() == []
+        QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert lst.selectedItems() == [] and lst.currentRow() == -1
+        QTest.mouseClick(lst.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert lst.selectedItems() == []
+        decor = winH.home.decor_label
+        assert decor.objectName() == "home_decor"
+        assert not decor.pixmap().isNull() and decor.pixmap().hasAlpha()
+        assert decor.isVisible()
+        assert decor.pixmap().height() == 320
+        assert winH.home.layout().indexOf(decor) == -1
+        assert decor.x() <= 48 and decor.y() + decor.height() <= winH.home.height() + 1
+        lst.setCurrentRow(0)
+        assert lst.currentRow() == 0 and lst.selectedItems() == []
+        QTest.mouseClick(winH.home, Qt.MouseButton.LeftButton, pos=_QPoint(70, winH.home.height() - 70))
         assert lst.selectedItems() == [] and lst.currentRow() == -1
         from cocoon.ui.icons import RESOURCES_DIR as _RES
         from cocoon.ui.themes import current_theme as _ct
@@ -1053,6 +1077,27 @@ def run() -> None:
         assert not ed._autocompleter.popup.isVisible()
         prefs.set_ac_enabled(True)
 
+        ac = ed._autocompleter
+        ac._prefix = "Ae"
+        assert ac._match_first_letter_case("Aeliana") == "Aeliana"
+        ac._prefix = "ae"
+        assert ac._match_first_letter_case("Aeliana") == "aeliana"
+        ac._prefix = ""
+        assert ac._match_first_letter_case("Aeliana") == "Aeliana"
+        ed2 = Editor()
+        ed2.set_autocompleter(WordAutocompleter(ed2, lambda: ["Aeliana", "Aelfric"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed2, "Ae")
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText() == "Aeliana"
+        ed2.setPlainText("")
+        QTest.keyClicks(ed2, "ae")
+        QTest.keyClick(ed2, Qt.Key.Key_Return)
+        assert ed2.toPlainText() == "aeliana"
+        ed.setPlainText("")
+        QTest.keyClicks(ed, "Ma")
+        QTest.keyClick(ed, Qt.Key.Key_Return)
+        assert ed.toPlainText() == "Maison"
+
         assert Project.open(root).get_glossary() == []
         winE.side.words_edit.setText("Aeliana")
         winE.side.words_add_btn.click()
@@ -1068,6 +1113,110 @@ def run() -> None:
         assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert winE.side.tabs.count() == 2
+
+        winS = MainWindow()
+        winS.show()
+        assert winS.open_project(root) is True
+        assert winS.save_indicator.objectName() == "save_indicator"
+        assert winS.save_indicator.isHidden()
+        winS._set_save_mode("manual")
+        winS._on_tree_clicked(winS.tree.topLevelItem(0), 0)
+        QTest.keyClicks(winS.editor, "CTRLS_TEST")
+        assert winS.dirty and winS.save_indicator.isVisible()
+        file_menu_s = next(a.menu() for a in winS.menuBar().actions() if a.text() == tr("menu_file"))
+        save_actions = [a for a in file_menu_s.actions() if a.shortcut().toString() == "Ctrl+S"]
+        assert len(save_actions) == 1
+        save_actions[0].trigger()
+        assert not winS.dirty and winS.save_indicator.isHidden()
+        assert "CTRLS_TEST" in storage.read_document(root, winS.current_doc_id)
+        QTest.keyClicks(winS.editor, "ENCORE")
+        assert winS.dirty and winS.save_indicator.isVisible()
+        winS.save_all()
+        assert not winS.save_indicator.isVisible()
+        winS._set_save_mode("auto")
+        winS.close_project()
+        assert winS.save_indicator.isHidden()
+
+        winX = MainWindow()
+        winX.show()
+        pX = Project.create(tempfile.mkdtemp(), "Arbo", "fr")
+        parent = pX.add_node(title="Partie")
+        pX.add_node(parent["id"], "Chapitre 1")
+        assert winX.open_project(pX.root) is True
+        top0 = winX.tree.topLevelItem(0)
+        assert top0.childCount() >= 1 and top0.isExpanded()
+        wX = pX.add_wikinode(title="Lore")
+        pX.add_wikinode(wX["id"], "Magie")
+        winX.close_project()
+        assert winX.open_project(pX.root) is True
+        assert winX.tree.topLevelItem(0).isExpanded()
+        assert winX.side.wiki_tree.topLevelItem(0).isExpanded()
+        winX.close_project()
+
+        from cocoon.ui.character_dialog import CharacterDialog
+
+        winCh = MainWindow()
+        winCh.show()
+        assert winCh.open_project(root) is True
+        panel = winCh.characters_panel
+        assert panel.list.count() == 1
+        p_ch = Project.open(root)
+        assert p_ch.list_characters() == []
+        c1 = p_ch.add_character("Aeliana", "127", "Elfe")
+        assert p_ch.get_character(c1["id"])["name"] == "Aeliana"
+        assert Project.open(root).list_characters()[0]["age"] == "127"
+        assert p_ch.update_character(c1["id"], "Aeliana V.", "128", "Elfe ancienne")
+        assert Project.open(root).get_character(c1["id"])["name"] == "Aeliana V."
+        assert p_ch.update_character("inconnu", "x", "", "") is False
+        panel.set_project(p_ch)
+        assert panel.list.count() == 1
+
+        def fill_kael(dlg):
+            dlg.name_edit.setText("Kael")
+            dlg.age_edit.setText("30")
+            dlg.desc_edit.setPlainText("Guerrier")
+            return 1
+
+        with patch.object(CharacterDialog, "exec", fill_kael):
+            panel._on_add()
+        assert panel.list.count() == 2
+        chars = {c["name"]: c for c in Project.open(root).list_characters()}
+        assert "Kael" in chars and chars["Kael"]["age"] == "30" and chars["Kael"]["description"] == "Guerrier"
+
+        with patch.object(CharacterDialog, "exec", lambda dlg: 0):
+            panel._on_add()
+        assert panel.list.count() == 2
+
+        cid = chars["Kael"]["id"]
+
+        def edit_kael(dlg):
+            dlg.name_edit.setText("Kael le Bravache")
+            return 1
+
+        with patch.object(CharacterDialog, "exec", edit_kael):
+            assert panel._open_sheet(cid) is True
+        assert Project.open(root).get_character(cid)["name"] == "Kael le Bravache"
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            panel._on_delete(cid, "Kael")
+        assert Project.open(root).get_character(cid) is not None
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            panel._on_delete(cid, "Kael")
+        assert Project.open(root).get_character(cid) is None
+        assert panel.list.count() == 1
+        assert p_ch.remove_character(cid) is False
+
+        panel.set_project(None)
+        assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
+        panel.set_project(winCh.project)
+        assert panel.list.count() == 1
+        from PySide6.QtWidgets import QAbstractItemView as _QAIV
+
+        assert panel.list.selectionMode() == _QAIV.SelectionMode.NoSelection
+        QTest.mouseClick(panel.list.viewport(), Qt.MouseButton.LeftButton, pos=_QPoint(10, 10))
+        assert panel.list.selectedItems() == [] and panel.list.currentRow() == -1
+        winCh.close_project()
+        assert winCh.characters_panel.list.count() == 0
 
     print("smoke OK")
 

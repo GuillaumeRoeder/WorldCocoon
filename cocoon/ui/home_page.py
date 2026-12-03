@@ -1,10 +1,9 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = paysage (resources/images/home_landscape.jpg) en transparence teinté du thème, château vectoriel animé (drapeaux au vent), contenu centré, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = couleur de fenêtre du thème (sans image), illustration `resources/images/home_decor.png` (livre magique, PNG transparent) ancrée en bas à gauche hors layout (elle ne décale pas le panneau central), contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QContextMenuEvent, QPainter, QPalette, QPixmap
+from PySide6.QtGui import QContextMenuEvent, QPixmap
 from PySide6.QtWidgets import (
-    QGraphicsBlurEffect,
-    QGraphicsScene,
+    QAbstractItemView,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -19,17 +18,7 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
-from .icons import LANDSCAPE_PATH
-
-HOME_BG_OPACITY = 0.75
-"""Opacité du paysage de fond (statique, bien visible ; le voile du thème adoucit légèrement)."""
-
-HOME_BG_BLUR_RADIUS = 6.0
-"""Rayon du flou appliqué au paysage de fond (rendu « flouté » derrière le panneau central)."""
-
-HOME_BG_TINT_ALPHA = 30
-"""Voile de la couleur de fenêtre du thème posé sur le paysage (l'adapte au thème clair/sombre)."""
-
+from .icons import HOME_DECOR_PATH
 
 class HomePage(QWidget):
     """Écran d'accueil : création/ouverture de projet (boutons centrés) et liste des récents (gros titres + chemin, backups, suppression)."""
@@ -81,6 +70,7 @@ class HomePage(QWidget):
         panel_layout.addWidget(self.recent_label, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.recent_list = QListWidget()
         self.recent_list.setObjectName("recent_list")
+        self.recent_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.recent_list.setMaximumWidth(720)
         self.recent_list.itemActivated.connect(self._on_recent_clicked)
         self._list_viewport = self.recent_list.viewport()
@@ -88,51 +78,47 @@ class HomePage(QWidget):
         panel_layout.addWidget(self.recent_list, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addWidget(self.panel, alignment=Qt.AlignmentFlag.AlignHCenter)
         layout.addStretch(2)
-        self._bg_cache: QPixmap | None = None
+        self.decor_label = QLabel(self)
+        self.decor_label.setObjectName("home_decor")
+        self.decor_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+        decor_pix = self._decor_pixmap()
+        if decor_pix is not None:
+            self.decor_label.setPixmap(decor_pix)
+            self.decor_label.resize(decor_pix.size())
+            self._place_decor()
+        else:
+            self.decor_label.hide()
         self.retranslate()
 
-    def _background_pixmap(self) -> QPixmap | None:
-        """Retourne le paysage de fond mis à l'échelle du widget (cover) puis flouté (QGraphicsBlurEffect), mis en cache ; None si le fichier est absent."""
-        if not LANDSCAPE_PATH.exists():
-            return None
-        if self._bg_cache is None or self._bg_cache.size() != self.size():
-            base = QPixmap(str(LANDSCAPE_PATH))
-            scaled = base.scaled(
-                self.size(), Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation
-            )
-            scene = QGraphicsScene()
-            item = scene.addPixmap(scaled)
-            blur = QGraphicsBlurEffect()
-            blur.setBlurRadius(HOME_BG_BLUR_RADIUS)
-            item.setGraphicsEffect(blur)
-            out = QPixmap(scaled.size())
-            out.fill(Qt.GlobalColor.transparent)
-            painter = QPainter(out)
-            scene.render(painter)
-            painter.end()
-            self._bg_cache = out
-        return self._bg_cache
-
-    def paintEvent(self, event) -> None:
-        """Peint le fond : couleur de fenêtre du thème, puis le paysage en transparence (HOME_BG_OPACITY) voilé de la couleur du thème (HOME_BG_TINT_ALPHA) — le tout derrière les widgets enfants."""
-        super().paintEvent(event)
-        pix = self._background_pixmap()
-        painter = QPainter(self)
-        window_color = self.palette().color(QPalette.ColorRole.Window)
-        painter.fillRect(self.rect(), window_color)
-        if pix is not None:
-            painter.setOpacity(HOME_BG_OPACITY)
-            painter.drawPixmap(self.rect(), pix)
-            painter.setOpacity(1.0)
-            tint = QColor(window_color)
-            tint.setAlpha(HOME_BG_TINT_ALPHA)
-            painter.fillRect(self.rect(), tint)
-        painter.end()
+    def _place_decor(self) -> None:
+        """Ancre l'illustration en bas à gauche de la page, hors layout : elle ne prend aucune place et ne décale pas le panneau central."""
+        pix = self.decor_label.pixmap()
+        if pix is None or pix.isNull():
+            return
+        margin = 24
+        self.decor_label.setGeometry(margin, self.height() - pix.height() - margin, pix.width(), pix.height())
 
     def resizeEvent(self, event) -> None:
-        """Invalide le cache du fond quand la page est redimensionnée."""
+        """Repositionne l'illustration en bas à gauche quand la page est redimensionnée."""
         super().resizeEvent(event)
-        self._bg_cache = None
+        self._place_decor()
+
+    def _decor_pixmap(self) -> QPixmap | None:
+        """Retourne l'illustration (livre magique, PNG à fond transparent) redimensionnée à une hauteur fixe (320 px) ; None si le fichier est absent."""
+        if not HOME_DECOR_PATH.exists():
+            return None
+        base = QPixmap(str(HOME_DECOR_PATH))
+        if base.isNull():
+            return None
+        return base.scaledToHeight(320, Qt.TransformationMode.SmoothTransformation)
+
+    def mousePressEvent(self, event) -> None:
+        """Clic hors de la liste des récents (fond de la page, « à côté ») : désélectionne le projet courant."""
+        pos = event.position().toPoint() if hasattr(event, "position") else event.pos()
+        if not self.recent_list.geometry().contains(pos):
+            self.recent_list.clearSelection()
+            self.recent_list.setCurrentRow(-1)
+        super().mousePressEvent(event)
 
     def retranslate(self) -> None:
         """Met à jour les textes traduits et rafraîchit la liste des récents."""

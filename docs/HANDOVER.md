@@ -12,14 +12,15 @@
   - Stats par sticker : radios Document courant / Projet / Par sticker + onglets graphiques (camembert pour compteurs, barres pour indices — `ui/stats_charts.py`, pur QPainter)
   - Lien visuel Notes ↔ node : en-tête `#doc_header` (fil d'Ariane) au-dessus de l'éditeur + bloc Notes en haut du panneau droit (« Notes · <node> » + bordure couleur du sticker), onglets Wiki/Glossaire en dessous
   - **Racine « Livre » / « Wiki » protégée** (`root=True`) : non supprimable, sans sticker, toujours parent ; corbeille 🗑 toujours visible à côté, verrouillée (seulement « Vider ») ; `Project.sanitize_tree()` réapplique l'invariant après chaque drag&drop
-  - Accueil : fond = `resources/images/home_landscape.jpg` (générée procéduralement, forêt + rivière + cascade) à **75 % d'opacité, flouté** (QGraphicsBlurEffect), voilé du thème ; **panneau central `#home_panel`** (rectangle arrondi semi-opaque couleur du thème) derrière boutons + liste ; **clic dans le vide = désélection**, **hover** des lignes (`::item:hover` dans les 4 QSS)
+  - Accueil : fond = couleur de fenêtre du thème, **sans image de fond** ; **illustration `resources/images/home_decor.png` (livre magique transparent, 320 px) ancrée en bas à gauche HORS layout** (`QLabel#home_decor` enfant positionné en absolu, `WA_TransparentForMouseEvents` : ne décale pas le panneau central) ; **panneau central `#home_panel`** (rectangle arrondi semi-opaque couleur du thème) derrière boutons + liste ; **clic dans le vide de la liste OU hors de la liste (fond de page) = désélection** (`eventFilter` du viewport + `mousePressEvent` de la page), **hover** des lignes (`::item:hover` dans les 4 QSS)
   - Sticker : clic droit → « Changer la couleur… » et « Renommer… » **séparés** (l'id est conservé → les nodes assignés suivent)
   - Entrée après une ligne de dialogue (« — … ») → nouveau paragraphe **« \t— »** (indentation gardée + tiret cadratin)
   - Slider de chaleur + **menu déroulant Orange/Vert** (`editor_warmth_color`, persistant par projet)
   - Barre de formatage : combos police/taille avec **largeur min** (pas écrasées)
   - **Thème « Forêt »** (5e thème, vert profond : `forest.qss` + palette dans `themes.py`, libellé i18n `theme_forest`) ; **fix lisibilité des menus** : règles `QMenuBar` + `QMenu::item` explicites dans les 5 QSS (avant, les menus étaient noirs sur fond sombre en Océan)
   - Slider de chaleur **plafonné à 40** (`EDITOR_WARMTH_MAX`, ratio max 0,4 — au-delà la page est trop teintée), noté au cahier (SPEC §12)
-  - **v1.6 au cahier (SPEC §12, à coder)** : recherche — Ctrl+F dans l'éditeur façon VS Code (barre flottante + compteur x/y + remplacement), recherche/remplacement projet au-dessus de l'arbre des nodes, barre de recherche wiki au-dessus de l'arbre wiki
+  - **v1.6 au cahier (SPEC §12, à coder)** : recherche
+  - **v1.7 au cahier (SPEC §12)** : **board visuel** — bouton 🗺 tout en haut à droite de la barre de menu → canvas façon Canva (QGraphicsView/Scene) où l'on drop des images ; images copiées dans `board/` du cocon + positions dans `project.json` (`board`) ; mood board / références visuelles / carte. Backend prévu `core/board.py`, UI `ui/board_dialog.py`. — Ctrl+F dans l'éditeur façon VS Code (barre flottante + compteur x/y + remplacement), recherche/remplacement projet au-dessus de l'arbre des nodes, barre de recherche wiki au-dessus de l'arbre wiki
 - **Prérequis compte GitHub** : Settings → Actions → General → « Allow all actions » (le token agent a 403) pour que la CI tourne ; puis tag `v1.5.0` pour publier la release.
 - Métriques de complexité tranchées (SPEC §15) : longueur moyenne des phrases, TTR, Flesch adapté au français, proportion de dialogues.
 
@@ -45,6 +46,10 @@
 - `QPrinter` s'importe depuis `PySide6.QtPrintSupport`.
 - `gh` peut renvoyer des erreurs fantômes (« Creating GitHub releases is not allowed ») sur certaines commandes → réessayer une fois. Écrire les fichiers PR (titre/body) avec l'outil fichier, pas en heredoc bash (le proxy bloque certaines commandes contenant « release »).
 - En sandbox, le proxy bloque aussi certaines commandes shell contenant des mots-clés ; préférer l'outil d'édition de fichiers.
+
+- **Fiches personnages** : panneau `CharacterPanel` (`ui/character_panel.py`) sous l'arbre de gauche (conteneur `left_container` dans le splitter, masqué en mode focus) — liste `characters` de `project.json` (id/name/age/description), ajout via `ui/character_dialog.py` (nom/âge/description), ▸ ouvrir la fiche, ✕ supprimer avec confirmation ; `Project.list/add/get/update/remove_character`.
+
+- **Divers** : arbres (nodes + wiki) **dépliés par défaut à l'ouverture** (`expandAll` dans `open_project`) ; listes récentes (accueil) et personnages en `NoSelection` (aucun rendu de sélection) ; **pastille ● `#save_indicator`** à droite de la barre de statut quand `dirty` (disparaît à la sauvegarde) ; **Ctrl+S** = action « Sauvegarder » du menu Fichier ; autocomplétion conserve la casse de la 1re lettre tapée (`_match_first_letter_case`).
 
 ## Roadmap
 - **Prochaine étape immédiate** : valider la PR #9 en local (`vibe/integration-v15-b94b65`), la passer en « ready for review », la merger dans `main` (squash conseillé), activer « Allow all actions » (Settings → Actions), puis tag `v1.5.0` → release automatique (binaires Windows/Linux). Ensuite : démarrer la **v1.6 = recherche** (cahier SPEC §12).

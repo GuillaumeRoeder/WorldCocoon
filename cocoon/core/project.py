@@ -39,6 +39,7 @@ def _normalize(data: dict) -> dict:
     """Normalise le dict du projet à l'ouverture : corbeilles par défaut et migration de l'ancien wiki catégories/notes en wikinodes."""
     data.setdefault("trash", [])
     data.setdefault("wiki_trash", [])
+    data.setdefault("characters", [])
     wiki = []
     for entry in data.setdefault("wiki", []):
         if "notes" in entry:
@@ -576,3 +577,42 @@ class Project:
         """Vide la corbeille wiki."""
         self.data["wiki_trash"] = []
         self.save()
+
+    def list_characters(self) -> list:
+        """Retourne la liste des fiches personnages (dicts id/name/age/description)."""
+        return self.data.setdefault("characters", [])
+
+    def add_character(self, name: str = "", age: str = "", description: str = "") -> dict:
+        """Ajoute une fiche personnage (nom/âge/description, éditables ensuite) et la retourne."""
+        character = {"id": new_id(), "name": name, "age": age, "description": description}
+        self.list_characters().append(character)
+        self.save()
+        return character
+
+    def get_character(self, cid: str) -> dict | None:
+        """Recherche une fiche personnage par id ; None si absente."""
+        for character in self.list_characters():
+            if character["id"] == cid:
+                return character
+        return None
+
+    def update_character(self, cid: str, name: str, age: str, description: str) -> bool:
+        """Met à jour les champs (nom/âge/description) d'une fiche personnage ; retourne True si trouvée."""
+        character = self.get_character(cid)
+        if character is None:
+            return False
+        character["name"] = name
+        character["age"] = age
+        character["description"] = description
+        self.save()
+        return True
+
+    def remove_character(self, cid: str) -> bool:
+        """Supprime une fiche personnage ; retourne True si elle existait."""
+        characters = self.list_characters()
+        remaining = [c for c in characters if c["id"] != cid]
+        if len(remaining) == len(characters):
+            return False
+        self.data["characters"] = remaining
+        self.save()
+        return True

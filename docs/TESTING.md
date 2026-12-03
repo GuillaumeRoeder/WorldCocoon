@@ -24,7 +24,8 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Sans projet ouvert, les boutons et menus affichent un avertissement au lieu de ne rien faire
 - [ ] Barre de statut : radios « dynamique / contrôlée » ; en mode « contrôlée », taper du texte n'écrit rien sur disque (indicateur « non sauvegardé »), puis Fichier → Sauvegarder (Ctrl+S) écrit tout ; le mode est mémorisé dans le projet (`project.json`) : fermer/rouvrir conserve le mode, et un nouveau projet démarre en « dynamique »
 - [ ] Bouton « Backup » (barre de statut) : fige le projet dans `backups/` ; Fichier → « Ouvrir un backup » liste les backups ; « Gérer les backups… » ouvre le gestionnaire (clic droit = écraser / supprimer un backup)
-- [ ] Page d'accueil : **fond statique = paysage** (`resources/images/home_landscape.jpg`) à **opacité 75 %**, légèrement voilé de la couleur du thème ; le rendu s'adapte au thème choisi (clair/sombre/sépia/océan)
+- [ ] Page d'accueil : **fond uni = couleur de fenêtre du thème, sans image** ; **illustration `resources/images/home_decor.png` (livre magique, 320 px) ancrée en bas à gauche sans décaler le panneau central** (hors layout) ; le rendu s'adapte au thème choisi (clair/sombre/sépia/océan/forêt)
+- [ ] **Désélection à l'accueil** : clic sur une ligne de récent = sélection ; **clic dans la zone vide de la liste OU à côté de la liste (fond de page) = la ligne est désélectionnée** ; le clic sur une ligne fonctionne toujours
 - [ ] Si spylls/dictionnaire manquant alors que le correcteur est activé → message « Correcteur indisponible… » dans la barre de statut (sinon fautes ondulées rouges + suggestions au clic droit)
 - [ ] Page d'accueil : chaque ligne de « Projets récents » a un label **« Backups »** puis un bouton **▸ aligné à droite** (grisé si le projet n'a aucun backup) → clic → menu des backups du projet → choisir un backup = le freeze s'ouvre **en mémoire** par-dessus le projet : rien n'est écrit sur disque ; fermer sans sauvegarder → rouvrir le projet retrouve l'ancienne dernière sauvegarde ; sauvegarder ensuite (double popup) en fait la nouvelle dernière sauvegarde ; le backup reste conservé tel quel
 - [ ] Projet ouvert depuis un backup, puis première sauvegarde (dynamique ou Ctrl+S) → double popup (« écraser la dernière sauvegarde du projet ? » puis « Tu es sûr ? ») ; Non = rien n'est écrit (et plus de popup) ; Oui/Oui = écrit dans le projet, le backup inchangé
@@ -43,6 +44,9 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Accueil : **clic dans le vide** de la liste des récents → le projet sélectionné est **désélectionné** ; **survol** d'une ligne de projet → fond surligné comme les boutons « Nouveau projet… » (règle `::item:hover` du thème)
 - [ ] Dans « Gérer les stickers… », clic droit sur un sticker → « Supprimer ce sticker » → il disparaît de la liste ET de tous les nodes qui l'avaient
 - [ ] Glisser-déposer un node pour changer l'ordre → fermer et rouvrir le projet → l'ordre est conservé
+- [ ] **À l'ouverture d'un projet, les arborescences (nodes et wiki) sont dépliées par défaut** (`expandAll` dans `open_project`)
+- [ ] **Liste des récents à l'accueil : aucun changement visuel au clic** (sélection désactivée, `NoSelection`, comme la liste des personnages) ; le double-clic rouvre toujours le projet
+- [ ] **Ctrl+S** (menu Fichier → « Sauvegarder ») écrit bien sur disque en mode contrôlé ; **pastille ● orange à droite de la barre de statut** quand le projet a des modifications non sauvegardées — elle disparaît dès la sauvegarde
 - [ ] Changer de document → le contenu précédent est bien sauvegardé (fichier `documents/<id>.html` modifié sur disque)
 - [ ] Menu **Exporter** : PDF, ODT et DOCX → les trois fichiers se génèrent et s'ouvrent (Lecteur PDF, LibreOffice, Word)
 - [ ] Menu **Langue** : passer en English → toute l'interface passe en anglais (redémarrer si besoin)
@@ -87,6 +91,14 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] **Lien visuel Notes ↔ node** : en-tête au-dessus de l'éditeur avec le fil d'Ariane du node ouvert (« Chapitre 1 › Scène 1.1 ») ; bloc Notes en haut à droite avec en-tête « Notes · <titre du node> » ; si le node a un sticker, l'en-tête Notes a une bordure de la couleur du sticker ; sans node ouvert → en-tête et bloc Notes masqués
 - [ ] Taper **2 lettres** d'un mot connu (glossaire ou mot fréquent du projet) dans l'éditeur → popup de suggestions sous le curseur ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
 - [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
+
+## Fiches personnages — à vérifier
+
+- [ ] Sous l'arborescence de gauche, le panneau **« Personnages »** liste les fiches du projet (ligne = « nom (âge) ») ; sans fiche : « Aucun personnage » ; sans projet ouvert : liste vide et bouton « Ajouter » grisé
+- [ ] **« Ajouter un personnage… »** crée une fiche (nom par défaut) et ouvre aussitôt la fiche ; **Annuler** supprime la fiche créée ; **OK** applique nom/âge/description
+- [ ] Bouton **▸** d'une ligne → rouvre la fiche pré-remplie ; modification + OK → persistée (recharger le projet = valeurs conservées, `characters` dans `project.json`)
+- [ ] Bouton **✕** d'une ligne → popup de confirmation (Non par défaut) ; Non = rien ne change, Oui = la fiche disparaît de la liste et du `project.json`
+- [ ] Les lignes de la liste personnages **ne changent pas d'aspect au clic** (sélection désactivée, `NoSelection`) : le clic sert uniquement aux boutons ▸ / ✕
 
 ## Signaler un bug
 

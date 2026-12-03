@@ -1,0 +1,49 @@
+# Tutoriel d'utilisation — Cocoon
+
+Cocoon est un logiciel d'écriture longue **100 % local** (Linux/Windows) : chaque projet est un simple dossier que vous possédez.
+
+## 1. Lancer
+
+- Depuis les sources : `./run.sh` (Linux) ou `run.bat` (Windows) — nécessite Python 3.10+.
+- Ou téléchargez l'exécutable de la page **Releases** (`.exe` Windows, binaire Linux) : aucune installation.
+
+## 2. Créer / ouvrir un projet
+
+- **Fichier → Nouveau projet…** : choisissez un dossier racine vide, puis tapez le nom du projet. Un node « Première note » est créé automatiquement.
+- **Fichier → Ouvrir un projet…** ou double-clic sur un projet de la liste **« Projets récents »** de l'accueil.
+- Le projet = un dossier « cocon » contenant `project.json` + `documents/*.html` : lisible, copiable, versionnable.
+
+## 3. Écrire
+
+- **Clic droit dans l'arbre de gauche** : ajouter un node (racine / enfant / même niveau), renommer, supprimer (→ corbeille en bas de l'arbre), créer un node parent pour une sélection, glisser-déposer pour réorganiser. Les arbres sont **dépliés par défaut** à l'ouverture.
+- Cliquez sur un node pour l'ouvrir dans l'éditeur central (WYSIWYG) : gras/italique/souligné (Ctrl+B/I/U), alignements (Ctrl+L/E/R/J), police, taille, couleur, paragraphes (menu ¶).
+- `---` → tiret cadratin — automatiquement. **Entrée** = nouveau paragraphe (avec retrait manuscrit par défaut).
+- **Autocomplétion** : dès 2 lettres tapées, un popup propose des mots (glossaire + mots du projet) ; ↑/↓ + Entrée/Tab pour insérer (la 1re lettre garde votre casse), Échap ferme. Glossaire éditable dans l'onglet **Mots** du panneau droit.
+- **Correcteur** : fautes soulignées en rouge, suggestions au clic droit, « ajouter au dictionnaire » (FR/EN, choix dans Affichage).
+
+## 4. Autour du texte
+
+- **Panneau droit** : onglet **Notes** (du node courant) et **Wiki** (mini-wiki en wikinodes, rich text, flèche ◂/▸ pour replier l'arbre).
+- **Panneau « Personnages » sous l'arbre de gauche** : bouton « Ajouter un personnage… » → fiche (nom, âge, description) ; ▸ rouvre la fiche, ✕ supprime (avec confirmation).
+- **Statistiques** (Affichage → Statistiques…) : mots, lisibilité, etc. + historique.
+- **Mode sans distraction** : F11 (plein écran, Échap pour sortir). Thèmes clair/sombre/sépia/océan/forêt dans Affichage.
+
+## 5. Sauvegarder, backups
+
+- **Ctrl+S** = sauvegarder. La barre de statut indique « dynamique » (auto) ou « contrôlée » ; en mode contrôlé, la **pastille ● orange** à droite signale un projet non sauvegardé (elle disparaît à la sauvegarde).
+- **Backup** (bouton en barre de statut) : fige le projet dans `backups/` ; « Ouvrir un backup » / « Gérer les backups… » dans le menu Fichier.
+
+## 6. Exporter
+
+- **Exporter** : PDF, ODT ou DOCX du manuscrit complet (titres = chapitres).
+
+## 7. Transférer un projet
+
+Copiez simplement le dossier du cocon sur une autre machine (ou une clé USB) et rouvrez-le : tout est dans le dossier.
+
+## 8. À venir
+
+- **v1.6** : recherche/remplacement (Ctrl+F dans l'éditeur, projet, wiki).
+- **v1.7** : **board visuel** — bouton 🗺 en haut à droite, déposez des images (mood board, références, carte).
+
+Un bug ? Ouvrez une issue sur le dépôt GitHub. Checklist détaillée : [TESTING.md](TESTING.md).
