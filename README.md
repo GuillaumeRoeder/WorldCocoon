@@ -76,8 +76,7 @@ Deux couches : **`core/` = backend sans widgets** (testable hors UI : projet, st
 
 - **Recherche dans l'éditeur (Ctrl+F)** façon VS Code : barre flottante en bas à droite de l'éditeur (champ + précédent/suivant ▲▼ + compteur « x/y » + bouton Aa pour la casse + Échap ferme, pré-remplie avec le mot sous le curseur) ; **toutes les occurrences surlignées**, l'occurrence courante en couleur vive ; **remplacement** (champ « remplacer par » + Remplacer / Tout remplacer)
 - **Recherche/remplacement dans tout le projet (Ctrl+Maj+F)** : panneau au-dessus de l'arborescence des nodes (champ rechercher + champ remplacer + « tout remplacer ») ; résultats = liste « node (nb) — extrait » **cliquable** (ouvre le node) ; le remplacement parcourt tous les documents et respecte le mode de sauvegarde
-- **Recherche dans le wiki** : champ au-dessus de l'arbre wiki, résultats cliquables dans les contenus des wikinodes
-- Backend testable hors UI : `core/search.py` (`find_positions`, `search_nodes`, `search_wiki_nodes`, `replace_in_html`, `replace_in_documents`) ; UI : `ui/find_bar.py` + `ui/search_panel.py`
+- Backend testable hors UI : `core/search.py` (`find_positions`, `search_nodes`, `replace_in_html`, `replace_in_documents`) ; UI : `ui/find_bar.py` + `ui/search_panel.py`
 
 ### v1.7 — board visuel façon Canva (100 % local)
 

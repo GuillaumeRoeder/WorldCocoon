@@ -13,10 +13,6 @@ def run() -> None:
     ensure_app()
     tmp, win, project, n1, n2 = fresh_window()
     with tmp:
-        w1 = win.project.add_wikinode(title="Noms")
-        win.project.set_wikinode_content(w1["id"], "<p>note <b>riche</b></p>")
-        win._reload_wiki()
-
         # --- v1.6 : recherche (backend core/search.py) ---
         from cocoon.core.search import (
             excerpt_around,
@@ -24,7 +20,6 @@ def run() -> None:
             replace_in_documents,
             replace_in_html,
             search_nodes,
-            search_wiki_nodes,
         )
 
         assert find_positions("Bonjour le monde, bonjour !", "bonjour") == [(0, 7), (18, 25)]
@@ -43,8 +38,6 @@ def run() -> None:
         assert search_nodes(win.project, "") == []
         changed = replace_in_documents(win.project, "monde", "terre", win.pending_docs)
         assert list(changed) == [n2["id"]] and changed[n2["id"]][1] == 1 and "terre" in changed[n2["id"]][0]
-        res_w = search_wiki_nodes(win.project, "riche")
-        assert len(res_w) == 1 and res_w[0]["id"] == w1["id"] and res_w[0]["count"] == 1
 
         # --- v1.6 : barre de recherche de l'éditeur (Ctrl+F) ---
         assert win.action_find.shortcut().toString() == "Ctrl+F"
@@ -86,14 +79,6 @@ def run() -> None:
         assert "remplace99" in win.editor.toPlainText()
         win.toggle_project_search()
         assert not win.project_search.isVisible()
-
-        # --- v1.6 : recherche wiki ---
-        win._on_wiki_search("riche")
-        assert win.side.wiki_search.results.count() == 1
-        win._open_wiki_from_search(w1["id"])
-        assert win.current_wiki == w1["id"]
-        win._on_wiki_search("")
-        assert win.side.wiki_search.results.count() == 0
 
         # --- v1.6 : barre de recherche ancrée EN BAS de la zone d'édition ---
         win.open_find_bar()

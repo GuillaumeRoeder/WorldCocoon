@@ -116,8 +116,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
-        self.side.wiki_search.searchRequested.connect(self._on_wiki_search)
-        self.side.wiki_search.resultActivated.connect(self._open_wiki_from_search)
         self.autocompleter = WordAutocompleter(
             self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
         )
@@ -328,7 +326,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.wiki_format_bar.retranslate()
         self.find_bar.retranslate()
         self.project_search.retranslate()
-        self.side.wiki_search.retranslate()
         self._build_menus()
         self.action_focus.setChecked(self._focus_mode)
         self.action_sounds.setChecked(sounds_enabled())
@@ -536,7 +533,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.dirty = False
         self.project_search.hide()
         self.project_search.clear()
-        self.side.wiki_search.clear()
         self.find_bar.close_bar()
         self.btn_board.setEnabled(True)
         self.editor.blockSignals(True)
@@ -578,7 +574,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.dirty = False
         self.project_search.hide()
         self.project_search.clear()
-        self.side.wiki_search.clear()
         self.find_bar.close_bar()
         self.btn_board.setEnabled(False)
         self.editor.blockSignals(True)

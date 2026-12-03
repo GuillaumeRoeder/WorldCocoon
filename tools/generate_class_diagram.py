@@ -16,7 +16,7 @@ CLASSES = [
     ("core", "Project", "", ["root, data", "add_node / find / rename", "load_document / save_document", "wiki, characters, glossary", "board: images/frames/texts"]),
     ("core", "storage", "", ["project_file()", "read_document / write_document", "create_project()"]),
     ("core", "manuscript", "", ["iter_nodes()", "build_manuscript()"]),
-    ("core", "search", "", ["find_positions()", "search_nodes / search_wiki_nodes", "replace_in_html / replace_in_documents"]),
+    ("core", "search", "", ["find_positions()", "search_nodes", "replace_in_html / replace_in_documents"]),
     ("core", "board", "", ["list_images / add_image / remove_image", "frames: add_frame / set_frame_geom", "texts: add_text / set_text_content"]),
     ("core", "grammar", "", ["grammar_suggestions()"]),
     ("core", "spell", "", ["SpellChecker: check / suggest", "user.dic + glossaire"]),
