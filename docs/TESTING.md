@@ -24,7 +24,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Sans projet ouvert, les boutons et menus affichent un avertissement au lieu de ne rien faire
 - [ ] Barre de statut : radios « dynamique / contrôlée » ; en mode « contrôlée », taper du texte n'écrit rien sur disque (indicateur « non sauvegardé »), puis Fichier → Sauvegarder (Ctrl+S) écrit tout ; le mode est mémorisé dans le projet (`project.json`) : fermer/rouvrir conserve le mode, et un nouveau projet démarre en « dynamique »
 - [ ] Bouton « Backup » (barre de statut) : fige le projet dans `backups/` ; Fichier → « Ouvrir un backup » liste les backups ; « Gérer les backups… » ouvre le gestionnaire (clic droit = écraser / supprimer un backup)
-- [ ] Page d'accueil : **fond uni = couleur de fenêtre du thème, sans image** ; **illustration `resources/images/home_decor.png` (livre magique, 320 px) ancrée en bas à gauche sans décaler le panneau central** (hors layout) ; le rendu s'adapte au thème choisi (clair/sombre/sépia/océan/forêt)
+- [ ] Page d'accueil : **fond uni = couleur de fenêtre du thème, sans image** ; **illustration `resources/images/home_decor.png` (livre magique, 320 px) ancrée en bas à gauche sans décaler le panneau central** (hors layout) et **en couche inférieure : elle passe sous la liste des projets récents, jamais dessus** ; le rendu s'adapte au thème choisi (clair/sombre/sépia/océan/forêt)
 - [ ] **Désélection à l'accueil** : clic sur une ligne de récent = sélection ; **clic dans la zone vide de la liste OU à côté de la liste (fond de page) = la ligne est désélectionnée** ; le clic sur une ligne fonctionne toujours
 - [ ] Si spylls/dictionnaire manquant alors que le correcteur est activé → message « Correcteur indisponible… » dans la barre de statut (sinon fautes ondulées rouges + suggestions au clic droit)
 - [ ] Page d'accueil : chaque ligne de « Projets récents » a un label **« Backups »** puis un bouton **▸ aligné à droite** (grisé si le projet n'a aucun backup) → clic → menu des backups du projet → choisir un backup = le freeze s'ouvre **en mémoire** par-dessus le projet : rien n'est écrit sur disque ; fermer sans sauvegarder → rouvrir le projet retrouve l'ancienne dernière sauvegarde ; sauvegarder ensuite (double popup) en fait la nouvelle dernière sauvegarde ; le backup reste conservé tel quel
@@ -86,10 +86,12 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Correcteur orthographique** (checkbox, activé par défaut, persisté) : fautes soulignées en **ondulé rouge** dans l'éditeur ; décocher → plus de soulignement
 - [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
 - [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
+- [ ] **Clic droit sur un mot** (même correct) → si confusion connue (a/à, sa/ça, ou/où, peu/peut…) : proposition avec indice en tête du menu (ex. « Je vais a Paris » → « à ») ; clic = remplace le mot
+- [ ] Menu **Projet → Gérer les stickers…** (sans passer par le clic droit d'un node) → gestionnaire de stickers ; sans projet ouvert → avertissement
 
 - [ ] Onglet **Glossaire** (panneau droit, onglet sous le bloc Notes, à côté de Wiki) : champ + bouton d'ajout → le mot apparaît dans la liste, dans `glossary` de `project.json` et dans les sources de l'autocomplétion ; clic droit sur un mot → « Supprimer » → il disparaît
 - [ ] **Lien visuel Notes ↔ node** : en-tête au-dessus de l'éditeur avec le fil d'Ariane du node ouvert (« Chapitre 1 › Scène 1.1 ») ; bloc Notes en haut à droite avec en-tête « Notes · <titre du node> » ; si le node a un sticker, l'en-tête Notes a une bordure de la couleur du sticker ; sans node ouvert → en-tête et bloc Notes masqués
-- [ ] Taper **2 lettres** d'un mot connu (glossaire ou mot fréquent du projet) dans l'éditeur → popup de suggestions sous le curseur ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
+- [ ] Taper **2 lettres** d'un mot du **glossaire** dans l'éditeur → popup de suggestions sous le curseur ; un mot fréquent du manuscrit mais absent du glossaire ne propose **rien** ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup
 - [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
 
 ## Fiches personnages — à vérifier
@@ -102,10 +104,10 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 
 ## Recherche et remplacement (v1.6) — à vérifier
 
-- [ ] **Ctrl+F** (ou Affichage → Rechercher dans l'éditeur) avec un node ouvert → barre flottante en haut à droite de l'éditeur, pré-remplie avec le mot sous le curseur ; taper une recherche → toutes les occurrences surlignées, l'occurrence courante en couleur vive, compteur « x/y »
+- [ ] **Ctrl+F** (ou Affichage → Rechercher dans l'éditeur) avec un node ouvert → barre flottante **en bas à droite** de l'éditeur, pré-remplie avec le mot sous le curseur ; taper une recherche → toutes les occurrences surlignées, l'occurrence courante en couleur vive, compteur « x/y »
 - [ ] Barre de recherche éditeur : **▲/▼** (ou Entrée) = occurrence suivante/précédente (boucle) ; bouton **Aa** = recherche sensible à la casse ; **Échap** ferme la barre et efface les surlignages
 - [ ] Barre de recherche éditeur : déplier le remplacement (flèche ▸) → champ « remplacer par » + **Remplacer** (occurrence courante) / **Tout remplacer** (tout le document, compteur mis à jour)
-- [ ] **Ctrl+Maj+F** (ou Affichage → Rechercher dans le projet) → panneau au-dessus de l'arborescence des nodes ; taper → résultats « node (nb occurrences) — extrait » ; **cliquer un résultat ouvre le node** dans l'éditeur
+- [ ] **Ctrl+Maj+F** (ou Affichage → Rechercher dans le projet) → panneau au-dessus de l'arborescence des nodes ; taper → résultats « node (nb occurrences) — extrait » ; **cliquer un résultat ouvre le node** dans l'éditeur **et le sélectionne dans l'arbre**
 - [ ] Panneau projet : champ « remplacer par » + **Tout remplacer** → tous les documents sont modifiés (disque en mode dynamique, mémoire + pastille non-sauvegardé en mode contrôlé), message « N remplacement(s) dans M document(s) » en barre de statut, le document courant rechargé si touché ; relancer la recherche ne trouve plus rien
 - [ ] Onglet **Wiki** : champ de recherche au-dessus de l'arbre wiki → résultats dans les contenus des wikinodes, **clic = ouvre le wikinode** dans l'éditeur wiki
 - [ ] Sans projet ouvert, Ctrl+F / Ctrl+Maj+F ne font rien

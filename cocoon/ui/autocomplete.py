@@ -1,6 +1,6 @@
 """Autocomplétion façon éditeur de code : popup de suggestions dans l'éditeur dès N lettres tapées (défaut 2).
 
-Sources : glossaire « Mots » du projet (prioritaires) + mots fréquents du manuscrit — fournies par un callable.
+Source unique : le glossaire « Mots » du projet, fourni par un callable (les mots retirés du glossaire ne sont plus proposés).
 ↑/↓ navigation, Entrée/Tab insertion, Échap fermeture.
 """
 

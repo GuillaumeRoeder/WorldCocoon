@@ -1281,6 +1281,7 @@ def run() -> None:
         assert win.project_search.results.count() == 1
         win._open_node_from_search(n2["id"])
         assert win.current_doc_id == n2["id"]
+        assert win.tree.currentItem() is not None and win.tree.currentItem().data(0, ROLE_ID) == n2["id"]
         win._replace_all_in_project("xylophone43", "remplace99")
         assert "remplace99" in win.project.load_document(n2["id"])
         assert "remplace99" in win.editor.toPlainText()
@@ -1294,6 +1295,62 @@ def run() -> None:
         assert win.current_wiki == w1["id"]
         win._on_wiki_search("")
         assert win.side.wiki_search.results.count() == 0
+
+        # --- v1.6 : barre de recherche ancrée EN BAS de la zone d'édition ---
+        win.open_find_bar()
+        win.resize(1000, 700)
+        QApplication.processEvents()
+        assert win.find_bar.y() > win.editor_container.height() // 2
+        win.find_bar.close_bar()
+
+        # --- v1.6 : mini-correcteur de confusions (grammaire 100 % local) ---
+        from cocoon.core.grammar import grammar_suggestions, neighbors_at
+
+        assert ("à", grammar_suggestions("a", "vais", "paris")[0][1]) == grammar_suggestions("a", "vais", "paris")[0]
+        assert grammar_suggestions("a", "il", "mangé") == []
+        assert grammar_suggestions("sa", "", "va")[0][0] == "ça"
+        assert grammar_suggestions("peu", "il", "")[0][0] == "peut"
+        assert grammar_suggestions("parmis")[0][0] == "parmi"
+        assert grammar_suggestions("ou")[0][0] == "où"
+        assert grammar_suggestions("mange", "il", "") == []
+        assert neighbors_at("Je vais a Paris", 8, 1) == ("vais", "Paris")
+        win.editor.setPlainText("Je vais a Paris")
+        _cur = win.editor.textCursor()
+        _idx = win.editor.toPlainText().index(" a ") + 1
+        _cur.setPosition(_idx)
+        _cur.setPosition(_idx + 1, _QTC2.MoveMode.KeepAnchor)
+        win.editor.setTextCursor(_cur)
+        _rect = win.editor.cursorRect(_cur)
+        _menu = win._build_editor_context_menu(_rect.center())
+        _texts = [a.text() for a in _menu.actions()]
+        assert any(t.startswith("à") for t in _texts), _texts
+
+        # --- autocomplétion = glossaire UNIQUEMENT ---
+        win.project.save_document(n2["id"], "<p>mylene mylene mylene</p>")
+        assert "mylene" not in [w.lower() for w in win._autocomplete_words()]
+        win._on_word_add("mylene")
+        assert "mylene" in [w.lower() for w in win._autocomplete_words()]
+        win._on_word_remove("mylene")
+        assert "mylene" not in [w.lower() for w in win._autocomplete_words()]
+
+        # --- gestionnaire de stickers dans le menu Projet ---
+        _proj_menu = next(a.menu() for a in win.menuBar().actions() if a.text() == tr("menu_project"))
+        assert any(a.text() == tr("manage_stickers") for a in _proj_menu.actions())
+        from cocoon.ui.sticker_dialog import StickerDialog
+        with patch.object(StickerDialog, "exec", lambda dlg: 1):
+            win._menu_manage_stickers()
+        winN = MainWindow()
+        with patch.object(QMessageBox, "warning") as _w:
+            winN._menu_manage_stickers()
+            assert _w.called
+
+        # --- illustration accueil en couche inférieure (sous la liste des récents) ---
+        win.home.resize(420, 360)
+        QApplication.processEvents()
+        _pix = win.home.decor_label.pixmap()
+        assert _pix is not None and not _pix.isNull()
+        _c = _QPoint(24 + _pix.width() // 2, win.home.height() - 24 - _pix.height() // 2)
+        assert win.home.childAt(_c) is not win.home.decor_label
 
     print("smoke OK")
 

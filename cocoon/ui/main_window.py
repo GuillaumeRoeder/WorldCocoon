@@ -31,13 +31,13 @@ from ..core import backup, prefs, stats, storage
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
-from ..core.manuscript import build_manuscript, iter_nodes
-from ..core.stats import html_to_text
+from ..core.manuscript import build_manuscript
 from ..core.project import DEFAULT_TAB_STOP_CM, EDITOR_WARMTH_MAX, WARMTH_COLORS, WARMTH_TARGETS, Project
+from ..core.grammar import grammar_suggestions, neighbors_at
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.search import replace_in_documents, search_nodes, search_wiki_nodes, word_at_cursor
 from ..core.sound import set_sounds_enabled, sounds_enabled
-from ..core.spell import SpellChecker, split_words
+from ..core.spell import SpellChecker
 from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
@@ -73,7 +73,6 @@ class MainWindow(QMainWindow):
         self.backup_save_refused = False
         self._focus_mode = False
         self._focus_sizes: list | None = None
-        self._ac_words_cache: list | None = None
         self._build_ui()
         apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
@@ -237,6 +236,8 @@ class MainWindow(QMainWindow):
         menu_project = self.menuBar().addMenu(tr("menu_project"))
         action_options = menu_project.addAction(tr("project_options"))
         action_options.triggered.connect(self.open_project_options)
+        action_stickers = menu_project.addAction(tr("manage_stickers"))
+        action_stickers.triggered.connect(self._menu_manage_stickers)
         menu_lang = self.menuBar().addMenu(tr("menu_language"))
         for lang, label in (("fr", "Français"), ("en", "English")):
             action = menu_lang.addAction(label)
@@ -737,32 +738,18 @@ class MainWindow(QMainWindow):
         self._update_status()
 
     def _on_text_changed(self) -> None:
-        """À chaque frappe dans l'éditeur : sauvegarde le document courant, invalide le cache de complétion, met à jour la barre de statut."""
+        """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
         self._save_current_document()
-        self._ac_words_cache = None
         self._update_status()
 
     def _autocomplete_words(self) -> list:
-        """Mots proposés à la complétion : glossaire « Mots » du projet (prioritaires) + mots du manuscrit (fréquence ≥ 2, longueur ≥ 3), triés par fréquence desc puis alpha. Mis en cache, invalidé à chaque frappe."""
+        """Mots proposés à la complétion : UNIQUEMENT le glossaire « Mots » du projet (tri alpha insensible à la casse) ; un mot retiré du glossaire n'est plus proposé."""
         if self.project is None:
             return []
-        if self._ac_words_cache is None:
-            counts = {}
-            for node in iter_nodes(self.project.data["tree"]):
-                html = self.pending_docs.get(node["id"])
-                if html is None:
-                    html = self.project.load_document(node["id"])
-                for word, _start, _length in split_words(html_to_text(html)):
-                    if len(word) >= 3:
-                        counts[word.lower()] = counts.get(word.lower(), 0) + 1
-            for word in self.project.get_glossary():
-                counts[word.lower()] = counts.get(word.lower(), 0) + 100
-            self._ac_words_cache = sorted(counts, key=lambda w: (-counts[w], w))
-        return self._ac_words_cache
+        return sorted(self.project.get_glossary(), key=str.lower)
 
     def _refresh_glossary(self) -> None:
-        """Recharge l'onglet Mots depuis le glossaire du projet et invalide le cache de complétion."""
-        self._ac_words_cache = None
+        """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)."""
         self.side.refresh_glossary(self.project.get_glossary() if self.project is not None else [])
 
     def _on_word_add(self, word: str) -> None:
@@ -973,9 +960,12 @@ class MainWindow(QMainWindow):
             self._exit_focus()
 
     def eventFilter(self, obj, event) -> bool:
-        """Repositionne la barre de recherche flottante en haut à droite de la zone éditeur à chaque redimensionnement."""
+        """Repositionne la barre de recherche flottante en bas à droite de la zone éditeur à chaque redimensionnement."""
         if obj is self.editor_container and event.type() == QEvent.Type.Resize:
-            self.find_bar.move(self.editor_container.width() - self.find_bar.width() - 8, 8)
+            self.find_bar.move(
+                self.editor_container.width() - self.find_bar.width() - 8,
+                self.editor_container.height() - self.find_bar.height() - 8,
+            )
             self.find_bar.raise_()
         return super().eventFilter(obj, event)
 
@@ -1003,9 +993,10 @@ class MainWindow(QMainWindow):
         self.project_search.set_results(search_nodes(self.project, query, self.pending_docs) if query else [])
 
     def _open_node_from_search(self, doc_id: str) -> None:
-        """Ouvre dans l'éditeur le node cliqué dans les résultats de recherche projet."""
+        """Ouvre dans l'éditeur le node cliqué dans les résultats de recherche projet, et le sélectionne dans l'arbre."""
         item = self._find_item(doc_id)
         if item is not None:
+            self.tree.setCurrentItem(item)
             self._on_tree_clicked(item, 0)
 
     def _replace_all_in_project(self, query: str, replacement: str) -> None:
@@ -1040,9 +1031,10 @@ class MainWindow(QMainWindow):
         self.side.wiki_search.set_results(search_wiki_nodes(self.project, query) if query else [])
 
     def _open_wiki_from_search(self, wid: str) -> None:
-        """Ouvre dans l'éditeur wiki le wikinode cliqué dans les résultats de recherche wiki."""
+        """Ouvre dans l'éditeur wiki le wikinode cliqué dans les résultats de recherche wiki, et le sélectionne dans l'arbre."""
         item = self.side.wiki_tree.find_item(wid)
         if item is not None:
+            self.side.wiki_tree.setCurrentItem(item)
             self._on_wiki_clicked(item, 0)
 
     def open_project_options(self) -> None:
@@ -1087,6 +1079,15 @@ class MainWindow(QMainWindow):
         cursor = self.editor.cursorForPosition(pos)
         cursor.select(QTextCursor.SelectionType.WordUnderCursor)
         word = cursor.selectedText()
+        block_text = cursor.block().text()
+        rel_start = cursor.selectionStart() - cursor.block().position()
+        prev_word, next_word = neighbors_at(block_text, rel_start, len(word))
+        fixes = grammar_suggestions(word, prev_word, next_word)
+        for suggestion, hint in fixes[:4]:
+            action = menu.addAction(f"{suggestion}  ({hint})")
+            action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
+        if fixes:
+            menu.addSeparator()
         checker = self._spell_checker
         if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
             for suggestion in checker.suggest(word)[:8]:
@@ -1242,6 +1243,12 @@ class MainWindow(QMainWindow):
                 self.editor.blockSignals(False)
             self._reload_tree()
             self._update_status()
+
+    def _menu_manage_stickers(self) -> None:
+        """Ouvre le gestionnaire de stickers depuis le menu Projet (avertissement si aucun projet ouvert)."""
+        if not self._ensure_project():
+            return
+        self._manage_stickers()
 
     def _manage_stickers(self) -> None:
         """Ouvre le gestionnaire de stickers (ajout/suppression de couleurs)."""

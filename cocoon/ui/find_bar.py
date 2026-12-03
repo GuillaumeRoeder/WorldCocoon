@@ -1,6 +1,6 @@
-"""Barre de recherche flottante de l'éditeur (Ctrl+F, façon VS Code) : champ + précédent/suivant + compteur « x/y » +
-remplacement (champ « remplacer par » + remplacer / tout remplacer) ; toutes les occurrences surlignées dans
-l'éditeur (extra selections), l'occurrence courante en évidence. Échap ferme."""
+"""Barre de recherche flottante de l'éditeur (Ctrl+F, façon VS Code), ancrée en bas à droite de la zone d'édition :
+champ + précédent/suivant + compteur « x/y » + remplacement (champ « remplacer par » + remplacer / tout remplacer) ;
+toutes les occurrences surlignées dans l'éditeur (extra selections), l'occurrence courante en évidence. Échap ferme."""
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor, QTextDocument
