@@ -1218,6 +1218,83 @@ def run() -> None:
         winCh.close_project()
         assert winCh.characters_panel.list.count() == 0
 
+        # --- v1.6 : recherche (backend core/search.py) ---
+        from cocoon.core.search import (
+            excerpt_around,
+            find_positions,
+            replace_in_documents,
+            replace_in_html,
+            search_nodes,
+            search_wiki_nodes,
+        )
+
+        assert find_positions("Bonjour le monde, bonjour !", "bonjour") == [(0, 7), (18, 25)]
+        assert find_positions("Bonjour", "bonjour", case_sensitive=True) == []
+        assert find_positions("", "x") == [] and find_positions("abc", "") == []
+        assert excerpt_around("abcdefghij", 2, 4, radius=2) == "abcdef\u2026"
+        new_html, n = replace_in_html("<p>Bonjour <b>monde</b> bonjour</p>", "bonjour", "salut")
+        assert n == 2 and "salut" in new_html and "bonjour" not in new_html.lower()
+        assert "monde" in new_html and "font-weight" in new_html
+        new_html_cs, n_cs = replace_in_html("<p>Bonjour bonjour</p>", "bonjour", "salut", case_sensitive=True)
+        assert n_cs == 1 and "Bonjour" in new_html_cs and "salut" in new_html_cs
+        assert replace_in_html("<p>abc</p>", "", "x") == ("<p>abc</p>", 0)
+
+        res = search_nodes(win.project, "monde", win.pending_docs)
+        assert len(res) == 1 and res[0]["id"] == n2["id"] and res[0]["count"] == 1 and "monde" in res[0]["excerpt"]
+        assert search_nodes(win.project, "") == []
+        changed = replace_in_documents(win.project, "monde", "terre", win.pending_docs)
+        assert list(changed) == [n2["id"]] and changed[n2["id"]][1] == 1 and "terre" in changed[n2["id"]][0]
+        res_w = search_wiki_nodes(win.project, "riche")
+        assert len(res_w) == 1 and res_w[0]["id"] == w1["id"] and res_w[0]["count"] == 1
+
+        # --- v1.6 : barre de recherche de l'éditeur (Ctrl+F) ---
+        assert win.action_find.shortcut().toString() == "Ctrl+F"
+        assert win.action_find_project.shortcut().toString() == "Ctrl+Shift+F"
+        win.editor.setPlainText("alpha beta alpha gamma alpha")
+        win.open_find_bar()
+        assert win.find_bar.isVisible()
+        win.find_bar.search_edit.setText("alpha")
+        assert len(win.find_bar._matches) == 3
+        assert win.find_bar.count_label.text() == "1/3"
+        assert len(win.editor.extraSelections()) == 3
+        win.find_bar.next_match()
+        assert win.find_bar.count_label.text() == "2/3"
+        win.find_bar.prev_match()
+        assert win.find_bar.count_label.text() == "1/3"
+        win.find_bar.replace_edit.setText("ALPHA")
+        assert win.find_bar.replace_all() == 3
+        assert win.editor.toPlainText().count("ALPHA") == 3
+        win.editor.setPlainText("un deux un")
+        win.find_bar.search_edit.setText("un")
+        win.find_bar.replace_edit.setText("X")
+        assert win.find_bar.replace_current() == 1
+        assert win.editor.toPlainText() == "X deux un"
+        win.find_bar.close_bar()
+        assert not win.find_bar.isVisible() and win.editor.extraSelections() == []
+
+        # --- v1.6 : recherche projet (Ctrl+Maj+F) + tout remplacer ---
+        win.project.save_document(n2["id"], "<p>Le mot rare xylophone43 apparait ici.</p>")
+        assert not win.project_search.isVisible()
+        win.toggle_project_search()
+        assert win.project_search.isVisible()
+        win.project_search.search_edit.setText("xylophone43")
+        assert win.project_search.results.count() == 1
+        win._open_node_from_search(n2["id"])
+        assert win.current_doc_id == n2["id"]
+        win._replace_all_in_project("xylophone43", "remplace99")
+        assert "remplace99" in win.project.load_document(n2["id"])
+        assert "remplace99" in win.editor.toPlainText()
+        win.toggle_project_search()
+        assert not win.project_search.isVisible()
+
+        # --- v1.6 : recherche wiki ---
+        win._on_wiki_search("riche")
+        assert win.side.wiki_search.results.count() == 1
+        win._open_wiki_from_search(w1["id"])
+        assert win.current_wiki == w1["id"]
+        win._on_wiki_search("")
+        assert win.side.wiki_search.results.count() == 0
+
     print("smoke OK")
 
 

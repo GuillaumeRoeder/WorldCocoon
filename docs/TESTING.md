@@ -100,6 +100,16 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Bouton **✕** d'une ligne → popup de confirmation (Non par défaut) ; Non = rien ne change, Oui = la fiche disparaît de la liste et du `project.json`
 - [ ] Les lignes de la liste personnages **ne changent pas d'aspect au clic** (sélection désactivée, `NoSelection`) : le clic sert uniquement aux boutons ▸ / ✕
 
+## Recherche et remplacement (v1.6) — à vérifier
+
+- [ ] **Ctrl+F** (ou Affichage → Rechercher dans l'éditeur) avec un node ouvert → barre flottante en haut à droite de l'éditeur, pré-remplie avec le mot sous le curseur ; taper une recherche → toutes les occurrences surlignées, l'occurrence courante en couleur vive, compteur « x/y »
+- [ ] Barre de recherche éditeur : **▲/▼** (ou Entrée) = occurrence suivante/précédente (boucle) ; bouton **Aa** = recherche sensible à la casse ; **Échap** ferme la barre et efface les surlignages
+- [ ] Barre de recherche éditeur : déplier le remplacement (flèche ▸) → champ « remplacer par » + **Remplacer** (occurrence courante) / **Tout remplacer** (tout le document, compteur mis à jour)
+- [ ] **Ctrl+Maj+F** (ou Affichage → Rechercher dans le projet) → panneau au-dessus de l'arborescence des nodes ; taper → résultats « node (nb occurrences) — extrait » ; **cliquer un résultat ouvre le node** dans l'éditeur
+- [ ] Panneau projet : champ « remplacer par » + **Tout remplacer** → tous les documents sont modifiés (disque en mode dynamique, mémoire + pastille non-sauvegardé en mode contrôlé), message « N remplacement(s) dans M document(s) » en barre de statut, le document courant rechargé si touché ; relancer la recherche ne trouve plus rien
+- [ ] Onglet **Wiki** : champ de recherche au-dessus de l'arbre wiki → résultats dans les contenus des wikinodes, **clic = ouvre le wikinode** dans l'éditeur wiki
+- [ ] Sans projet ouvert, Ctrl+F / Ctrl+Maj+F ne font rien
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

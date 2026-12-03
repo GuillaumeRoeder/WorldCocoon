@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import tr
 from .format_bar import FormatBar
+from .search_panel import SearchPanel
 from .tree_widget import WikiTree
 
 
@@ -48,6 +49,8 @@ class SidePanel(QWidget):
         wiki_widget = QWidget()
         layout = QVBoxLayout(wiki_widget)
         layout.setContentsMargins(0, 0, 0, 0)
+        self.wiki_search = SearchPanel(with_replace=False)
+        layout.addWidget(self.wiki_search)
         header = QHBoxLayout()
         header.setContentsMargins(2, 2, 2, 0)
         self.wiki_toggle = QToolButton()

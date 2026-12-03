@@ -33,17 +33,22 @@ Cocoon est un logiciel d'écriture longue **100 % local** (Linux/Windows) : chaq
 - **Ctrl+S** = sauvegarder. La barre de statut indique « dynamique » (auto) ou « contrôlée » ; en mode contrôlé, la **pastille ● orange** à droite signale un projet non sauvegardé (elle disparaît à la sauvegarde).
 - **Backup** (bouton en barre de statut) : fige le projet dans `backups/` ; « Ouvrir un backup » / « Gérer les backups… » dans le menu Fichier.
 
-## 6. Exporter
+## 6. Rechercher et remplacer
+
+- **Ctrl+F** dans l'éditeur : barre flottante en haut à droite, pré-remplie avec le mot sous le curseur. Toutes les occurrences sont surlignées, la courante en orange ; **▲/▼** (ou Entrée) navigue, le compteur affiche « x/y », **Aa** respecte la casse, **Échap** ferme. Flèche ▸ pour déplier le remplacement : champ « remplacer par » + **Remplacer** / **Tout remplacer**.
+- **Ctrl+Maj+F** : panneau de recherche au-dessus de l'arbre des nodes. Les résultats (« node (nb) — extrait ») se cliquent pour ouvrir le node. Champ « remplacer par » + **Tout remplacer** modifie tous les documents du projet.
+- **Wiki** : champ de recherche au-dessus de l'arbre wiki, résultats cliquables dans les contenus des wikinodes.
+
+## 7. Exporter
 
 - **Exporter** : PDF, ODT ou DOCX du manuscrit complet (titres = chapitres).
 
-## 7. Transférer un projet
+## 8. Transférer un projet
 
 Copiez simplement le dossier du cocon sur une autre machine (ou une clé USB) et rouvrez-le : tout est dans le dossier.
 
-## 8. À venir
+## 9. À venir
 
-- **v1.6** : recherche/remplacement (Ctrl+F dans l'éditeur, projet, wiki).
 - **v1.7** : **board visuel** — bouton 🗺 en haut à droite, déposez des images (mood board, références, carte).
 
 Un bug ? Ouvrez une issue sur le dépôt GitHub. Checklist détaillée : [TESTING.md](TESTING.md).
