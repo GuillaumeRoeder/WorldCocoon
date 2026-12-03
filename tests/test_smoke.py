@@ -1128,6 +1128,15 @@ def run() -> None:
         assert Project.open(root).get_glossary() == []
         assert winE.side.words_list.count() == 0
 
+        # les mots du glossaire sont ignorés par le correcteur (pas soulignés)
+        chk = winE._spell_checker
+        if chk is not None and chk.active:
+            assert chk.check("xylophene") is False
+            winE._on_word_add("xylophene")
+            assert winE._spell_checker.check("xylophene") is True
+            winE._on_word_remove("xylophene")
+            assert winE._spell_checker.check("xylophene") is False
+
         view_menu3 = next(a.menu() for a in winE.menuBar().actions() if a.text() == tr("menu_view"))
         assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
         assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]

@@ -18,7 +18,7 @@ Cocoon est un logiciel d'écriture longue **100 % local** (Linux/Windows) : chaq
 - **Clic droit dans l'arbre de gauche** : ajouter un node (racine / enfant / même niveau), renommer, supprimer (→ corbeille en bas de l'arbre), créer un node parent pour une sélection, glisser-déposer pour réorganiser. Les arbres sont **dépliés par défaut** à l'ouverture.
 - Cliquez sur un node pour l'ouvrir dans l'éditeur central (WYSIWYG) : gras/italique/souligné (Ctrl+B/I/U), alignements (Ctrl+L/E/R/J), police, taille, couleur, paragraphes (menu ¶).
 - `---` → tiret cadratin — automatiquement. **Entrée** = nouveau paragraphe (avec retrait manuscrit par défaut).
-- **Autocomplétion** : dès 2 lettres tapées, un popup propose des mots (**glossaire uniquement** : un mot supprimé du glossaire n'est plus proposé) ; ↑/↓ + Entrée/Tab pour insérer (la 1re lettre garde votre casse), Échap ferme. Glossaire éditable dans l'onglet **Mots** du panneau droit.
+- **Autocomplétion** : dès 2 lettres tapées, un popup propose des mots (**glossaire uniquement** : un mot supprimé du glossaire n'est plus proposé) ; ↑/↓ + Entrée/Tab pour insérer (la 1re lettre garde votre casse), Échap ferme. Glossaire éditable dans l'onglet **Mots** du panneau droit — **les mots du glossaire sont ignorés par le correcteur** (jamais soulignés en rouge).
 - **Correcteur** : fautes soulignées en rouge, suggestions au clic droit (orthographe + **confusions fréquentes** type a/à, sa/ça, ou/où avec indice), « ajouter au dictionnaire » (FR/EN, choix dans Affichage).
 - **Gestion des pastilles** aussi dans le menu **Projet → Gérer les pastilles…** (pas besoin du clic droit sur un node).
 

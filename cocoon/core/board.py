@@ -69,3 +69,77 @@ def set_image_geom(data: dict, image_id: str, x: float | None = None, y: float |
     if scale is not None:
         entry["scale"] = max(0.05, float(scale))
     return True
+
+
+# --- Encadrements (cadres) du board : {id, title, color, dashed, x, y, w, h} dans project.json (`board_frames`) ---
+
+FRAMES_KEY = "board_frames"
+DEFAULT_FRAME_COLOR = "#e8862e"
+
+
+def list_frames(data: dict) -> list:
+    """Retourne la liste des encadrements du board (dicts {id, title, color, dashed, x, y, w, h})."""
+    return data.setdefault(FRAMES_KEY, [])
+
+
+def get_frame(data: dict, frame_id: str) -> dict | None:
+    """Retourne l'encadrement portant l'id, ou None."""
+    for entry in list_frames(data):
+        if entry["id"] == frame_id:
+            return entry
+    return None
+
+
+def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0) -> dict:
+    """Ajoute un encadrement au board (titre, couleur, pointillé, géométrie) et retourne l'entrée créée."""
+    entry = {
+        "id": uuid.uuid4().hex[:12],
+        "title": title,
+        "color": color,
+        "dashed": bool(dashed),
+        "x": float(x),
+        "y": float(y),
+        "w": float(w),
+        "h": float(h),
+    }
+    list_frames(data).append(entry)
+    return entry
+
+
+def remove_frame(data: dict, frame_id: str) -> bool:
+    """Supprime un encadrement du board ; retourne True s'il existait."""
+    entry = get_frame(data, frame_id)
+    if entry is None:
+        return False
+    list_frames(data).remove(entry)
+    return True
+
+
+def set_frame_geom(data: dict, frame_id: str, x: float | None = None, y: float | None = None, w: float | None = None, h: float | None = None) -> bool:
+    """Met à jour la géométrie d'un encadrement ; retourne True si trouvé."""
+    entry = get_frame(data, frame_id)
+    if entry is None:
+        return False
+    if x is not None:
+        entry["x"] = float(x)
+    if y is not None:
+        entry["y"] = float(y)
+    if w is not None:
+        entry["w"] = max(40.0, float(w))
+    if h is not None:
+        entry["h"] = max(40.0, float(h))
+    return True
+
+
+def set_frame_style(data: dict, frame_id: str, title: str | None = None, color: str | None = None, dashed: bool | None = None) -> bool:
+    """Met à jour le titre / la couleur / le pointillé d'un encadrement ; retourne True si trouvé."""
+    entry = get_frame(data, frame_id)
+    if entry is None:
+        return False
+    if title is not None:
+        entry["title"] = title
+    if color is not None:
+        entry["color"] = color
+    if dashed is not None:
+        entry["dashed"] = bool(dashed)
+    return True

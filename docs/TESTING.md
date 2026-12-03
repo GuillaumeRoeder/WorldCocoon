@@ -86,6 +86,7 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Menu **Affichage → Correcteur orthographique** (checkbox, activé par défaut, persisté) : fautes soulignées en **ondulé rouge** dans l'éditeur ; décocher → plus de soulignement
 - [ ] Menu **Affichage → Langue du correcteur ▸** : Français (défaut) / English — persisté par projet (`spell_lang` dans `project.json`) ; rouvrir le projet conserve la langue
 - [ ] **Clic droit sur un mot souligné** → menu avec les suggestions en tête (clic = remplace le mot) + « Ajouter au dictionnaire » → le mot n'est plus souligné et est écrit dans `user.dic` à la racine du cocon
+- [ ] **Les mots du glossaire sont ignorés par le correcteur** : un mot ajouté à l'onglet Mots n'est plus souligné en rouge dans l'éditeur ; retiré du glossaire, il est à nouveau souligné s'il est fautif
 - [ ] **Clic droit sur un mot** (même correct) → si confusion connue (a/à, sa/ça, ou/où, peu/peut…) : proposition avec indice en tête du menu (ex. « Je vais a Paris » → « à ») ; clic = remplace le mot
 - [ ] Menu **Projet → Gérer les pastilles…** (sans passer par le clic droit d'un node) → gestionnaire de pastilles ; sans projet ouvert → avertissement
 

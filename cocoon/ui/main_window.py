@@ -767,12 +767,14 @@ class MainWindow(QMainWindow):
         """Ajoute un mot au glossaire du projet (onglet Mots) et rafraîchit la liste + la complétion."""
         if self.project is not None and self.project.add_glossary_word(word):
             self._refresh_glossary()
+            self._refresh_spell_checker()
 
     def _on_word_remove(self, word: str) -> None:
         """Retire un mot du glossaire du projet (clic droit dans l'onglet Mots)."""
         if self.project is not None:
             self.project.remove_glossary_word(word)
             self._refresh_glossary()
+            self._refresh_spell_checker()
 
     def _on_notes_changed(self) -> None:
         """Enregistre la note (HTML) du node courant à chaque modification."""
@@ -1062,9 +1064,12 @@ class MainWindow(QMainWindow):
             self.home.refresh()
 
     def _refresh_spell_checker(self) -> None:
-        """Recrée le SpellChecker (langue du projet + mots perso user.dic) et relance le soulignement de l'éditeur."""
+        """Recrée le SpellChecker (langue du projet + mots perso user.dic + glossaire) et relance le soulignement de l'éditeur."""
         lang = self.project.get_spell_lang() if self.project is not None else spell_core.DEFAULT_LANG
-        user_words = self.project.load_user_words() if self.project is not None else []
+        if self.project is not None:
+            user_words = self.project.load_user_words() + self.project.get_glossary()
+        else:
+            user_words = []
         self._spell_checker = SpellChecker(lang, user_words)
         self.spell_highlighter.rehighlight()
         if spell_core.spell_enabled() and not self._spell_checker.active:
