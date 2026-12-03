@@ -1,0 +1,97 @@
+@startuml
+' Diagramme de classes de Cocoon — source PlantUML (le rendu SVG commité est généré par tools/generate_class_diagram.py)
+' Deux couches : core/ = backend sans widgets (testable hors UI), ui/ = widgets Qt (PySide6).
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+
+package "core/ — logique métier, testable hors UI" {
+  class Project {
+    root, data
+    add_node / find / rename
+    load_document / save_document
+    wiki, characters, glossary
+    board: images / frames / texts
+  }
+  class storage <<module>> {
+    project_file()
+    read_document / write_document
+    create_project()
+  }
+  class manuscript <<module>> {
+    iter_nodes()
+    build_manuscript()
+  }
+  class search <<module>> {
+    find_positions()
+    search_nodes / search_wiki_nodes
+    replace_in_html / replace_in_documents
+  }
+  class board <<module>> {
+    list_images / add_image / remove_image
+    frames: add_frame / set_frame_geom
+    texts: add_text / set_text_content
+  }
+  class grammar <<module>> { grammar_suggestions() }
+  class spell <<module>> { SpellChecker: check / suggest ; user.dic + glossaire }
+  class "stats / backup / i18n / recents / prefs / sound / exporters" as misc <<module>> {}
+}
+
+package "ui/ — widgets Qt (PySide6)" {
+  class MainWindow {
+    QMainWindow + SearchMixin + BoardMixin
+    tree, editor, side, characters_panel
+    find_bar, project_search, btn_board
+    menus, barre de statut, Ctrl+S / Ctrl+F / Ctrl+Maj+F
+  }
+  class SearchMixin <<mixin>> {
+    open_find_bar (Ctrl+F)
+    toggle_project_search (Ctrl+Maj+F)
+    _replace_all_in_project
+  }
+  class BoardMixin <<mixin>> { _open_board (bouton coin droit) }
+  class Editor {
+    QTextEdit
+    --- → —, Entrée = paragraphe
+    autocomplétion (glossaire)
+    sons de machine
+  }
+  class WordAutocompleter { popup enfant du viewport ; filtrage dynamique }
+  class FindBar { surlignage occurrences + x/y ; remplacer / tout remplacer }
+  class SearchPanel { résultats cliquables ; tout remplacer (projet) }
+  class BoardDialog {
+    QDialog
+    BoardView: pan Alt+drag, zoom molette
+    BoardItem / BoardFrame / BoardTextItem
+    poignées resize, G = grouper, cadres titrés
+  }
+  class "HomePage / SidePanel / CharacterPanel" as panels {
+    accueil + récents + décor (couche basse)
+    notes + wiki + glossaire
+    personnages + pastilles
+  }
+  class "BaseTree / ProjectTree / WikiTree" as trees {
+    QTreeWidget : nodes + corbeille, drag&drop
+    pastilles de couleur
+  }
+  class "dialogues divers" as dialogs {
+    CharacterDialog, StickerDialog, BackupDialog,
+    StatsDialog, ProjectOptionsDialog, FormatBar, SpellHighlighter
+  }
+}
+
+MainWindow --> Editor
+MainWindow --> trees
+MainWindow --> panels
+MainWindow --> FindBar
+MainWindow --> SearchPanel
+MainWindow --> BoardDialog
+MainWindow --|> SearchMixin : hérite
+MainWindow --|> BoardMixin : hérite
+SearchMixin --> Project : core/search
+BoardDialog --> Project : core/board
+Project --> storage : persistance
+Project --> search
+Project --> board
+Editor --> WordAutocompleter
+@enduml

@@ -22,6 +22,15 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 | Packaging | PyInstaller ; builds Windows (`.exe`) et Linux (AppImage) automatisés par GitHub Actions |
 | Langues d'interface | Français + anglais |
 
+## Architecture
+
+Deux couches : **`core/` = backend sans widgets** (testable hors UI : projet, stockage, recherche, board, correcteur, stats…) et **`ui/` = widgets Qt** (PySide6). `MainWindow` s'appuie sur deux mixins (`SearchMixin`, `BoardMixin`).
+
+![Diagramme de classes](cocoon/resources/diagrams/architecture.svg)
+
+- Rendu SVG : [cocoon/resources/diagrams/architecture.svg](cocoon/resources/diagrams/architecture.svg) (source PlantUML : [architecture.puml](cocoon/resources/diagrams/architecture.puml), régénération : `python3 tools/generate_class_diagram.py`).
+- Un cocon = un simple dossier (`project.json` + `documents/` + `board/` + `backups/`) : copiable, versionnable, 100 % local.
+
 ## Fonctionnalités
 
 ### v0 — cœur (MVP)

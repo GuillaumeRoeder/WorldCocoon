@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="764" height="927" viewBox="0 0 764 927" font-family="Helvetica, Arial, sans-serif">
+<rect width="764" height="927" fill="#ffffff"/>
+<text x="382.0" y="24" text-anchor="middle" font-size="18" font-weight="bold" fill="#2a4f7a">Cocoon — diagramme de classes (core = backend sans widgets, ui = widgets Qt)</text>
+<rect x="7.0" y="40" width="328" height="676" fill="#f4f7fb" stroke="#3a6ea5" stroke-width="1.5" rx="10"/>
+<text x="17.0" y="58" font-size="14" font-weight="bold" fill="#3a6ea5">core/ — logique métier, testable hors UI</text>
+<rect x="415.0" y="40" width="328" height="877" fill="#fdf6ef" stroke="#e8862e" stroke-width="1.5" rx="10"/>
+<text x="425.0" y="58" font-size="14" font-weight="bold" fill="#e8862e">ui/ — widgets Qt (PySide6)</text>
+<rect x="28" y="66" width="300" height="105" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="66" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="82" font-size="12.5" font-weight="bold" fill="#222">Project</text>
+<text x="36" y="109" font-size="10.5" fill="#444">root, data</text>
+<text x="36" y="124" font-size="10.5" fill="#444">add_node / find / rename</text>
+<text x="36" y="139" font-size="10.5" fill="#444">load_document / save_document</text>
+<text x="36" y="154" font-size="10.5" fill="#444">wiki, characters, glossary</text>
+<text x="36" y="169" font-size="10.5" fill="#444">board: images/frames/texts</text>
+<rect x="28" y="183" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="183" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="199" font-size="12.5" font-weight="bold" fill="#222">storage</text>
+<text x="36" y="226" font-size="10.5" fill="#444">project_file()</text>
+<text x="36" y="241" font-size="10.5" fill="#444">read_document / write_document</text>
+<text x="36" y="256" font-size="10.5" fill="#444">create_project()</text>
+<rect x="28" y="270" width="300" height="60" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="270" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="286" font-size="12.5" font-weight="bold" fill="#222">manuscript</text>
+<text x="36" y="313" font-size="10.5" fill="#444">iter_nodes()</text>
+<text x="36" y="328" font-size="10.5" fill="#444">build_manuscript()</text>
+<rect x="28" y="342" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="342" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="358" font-size="12.5" font-weight="bold" fill="#222">search</text>
+<text x="36" y="385" font-size="10.5" fill="#444">find_positions()</text>
+<text x="36" y="400" font-size="10.5" fill="#444">search_nodes / search_wiki_nodes</text>
+<text x="36" y="415" font-size="10.5" fill="#444">replace_in_html / replace_in_documents</text>
+<rect x="28" y="429" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="429" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="445" font-size="12.5" font-weight="bold" fill="#222">board</text>
+<text x="36" y="472" font-size="10.5" fill="#444">list_images / add_image / remove_image</text>
+<text x="36" y="487" font-size="10.5" fill="#444">frames: add_frame / set_frame_geom</text>
+<text x="36" y="502" font-size="10.5" fill="#444">texts: add_text / set_text_content</text>
+<rect x="28" y="516" width="300" height="45" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="516" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="532" font-size="12.5" font-weight="bold" fill="#222">grammar</text>
+<text x="36" y="559" font-size="10.5" fill="#444">grammar_suggestions()</text>
+<rect x="28" y="573" width="300" height="60" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="573" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="589" font-size="12.5" font-weight="bold" fill="#222">spell</text>
+<text x="36" y="616" font-size="10.5" fill="#444">SpellChecker: check / suggest</text>
+<text x="36" y="631" font-size="10.5" fill="#444">user.dic + glossaire</text>
+<rect x="28" y="645" width="300" height="45" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="28" y="645" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="36" y="661" font-size="12.5" font-weight="bold" fill="#222">stats / backup / i18n / recents / prefs / sound / exporters  «modules»</text>
+<text x="36" y="688" font-size="10.5" fill="#444">stats, historique, backups, FR/EN, récents, QSettings, sons, PDF/ODT/DOCX</text>
+<rect x="436" y="66" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="66" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="82" font-size="12.5" font-weight="bold" fill="#222">MainWindow  «QMainWindow + SearchMixin + BoardMixin»</text>
+<text x="444" y="109" font-size="10.5" fill="#444">tree, editor, side, characters_panel</text>
+<text x="444" y="124" font-size="10.5" fill="#444">find_bar, project_search, btn_board</text>
+<text x="444" y="139" font-size="10.5" fill="#444">menus, barre de statut, Ctrl+S/F/Ctrl+Maj+F</text>
+<rect x="436" y="153" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="153" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="169" font-size="12.5" font-weight="bold" fill="#222">SearchMixin  «mixin»</text>
+<text x="444" y="196" font-size="10.5" fill="#444">open_find_bar (Ctrl+F)</text>
+<text x="444" y="211" font-size="10.5" fill="#444">toggle_project_search (Ctrl+Maj+F)</text>
+<text x="444" y="226" font-size="10.5" fill="#444">_replace_all_in_project</text>
+<rect x="436" y="240" width="300" height="45" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="240" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="256" font-size="12.5" font-weight="bold" fill="#222">BoardMixin  «mixin»</text>
+<text x="444" y="283" font-size="10.5" fill="#444">_open_board (bouton coin droit)</text>
+<rect x="436" y="297" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="297" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="313" font-size="12.5" font-weight="bold" fill="#222">Editor  «QTextEdit»</text>
+<text x="444" y="340" font-size="10.5" fill="#444">--- → —, Entrée = paragraphe</text>
+<text x="444" y="355" font-size="10.5" fill="#444">autocomplétion (glossaire)</text>
+<text x="444" y="370" font-size="10.5" fill="#444">sons de machine</text>
+<rect x="436" y="384" width="300" height="60" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="384" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="400" font-size="12.5" font-weight="bold" fill="#222">WordAutocompleter</text>
+<text x="444" y="427" font-size="10.5" fill="#444">popup enfant du viewport</text>
+<text x="444" y="442" font-size="10.5" fill="#444">filtrage dynamique, G n&#x27;insère que si visible</text>
+<rect x="436" y="456" width="300" height="60" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="456" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="472" font-size="12.5" font-weight="bold" fill="#222">FindBar</text>
+<text x="444" y="499" font-size="10.5" fill="#444">surlignage occurrences + x/y</text>
+<text x="444" y="514" font-size="10.5" fill="#444">remplacer / tout remplacer</text>
+<rect x="436" y="528" width="300" height="60" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="528" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="544" font-size="12.5" font-weight="bold" fill="#222">SearchPanel</text>
+<text x="444" y="571" font-size="10.5" fill="#444">résultats cliquables</text>
+<text x="444" y="586" font-size="10.5" fill="#444">tout remplacer (projet)</text>
+<rect x="436" y="600" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="600" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="616" font-size="12.5" font-weight="bold" fill="#222">BoardDialog  «QDialog»</text>
+<text x="444" y="643" font-size="10.5" fill="#444">BoardView: pan Alt+drag, zoom molette</text>
+<text x="444" y="658" font-size="10.5" fill="#444">BoardItem / BoardFrame / BoardTextItem</text>
+<text x="444" y="673" font-size="10.5" fill="#444">poignées resize, G = grouper, cadres titrés</text>
+<rect x="436" y="687" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="687" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="703" font-size="12.5" font-weight="bold" fill="#222">HomePage / SidePanel / CharacterPanel  «QWidget»</text>
+<text x="444" y="730" font-size="10.5" fill="#444">accueil + récents + décor (couche basse)</text>
+<text x="444" y="745" font-size="10.5" fill="#444">notes + wiki + glossaire</text>
+<text x="444" y="760" font-size="10.5" fill="#444">personnages + pastilles</text>
+<rect x="436" y="774" width="300" height="60" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="774" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="790" font-size="12.5" font-weight="bold" fill="#222">BaseTree / ProjectTree / WikiTree  «QTreeWidget»</text>
+<text x="444" y="817" font-size="10.5" fill="#444">nodes + corbeille, drag&amp;drop</text>
+<text x="444" y="832" font-size="10.5" fill="#444">pastilles de couleur</text>
+<rect x="436" y="846" width="300" height="45" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
+<rect x="436" y="846" width="300" height="22" fill="#e8eef7" rx="6"/>
+<text x="444" y="862" font-size="12.5" font-weight="bold" fill="#222">dialogues divers</text>
+<text x="444" y="889" font-size="10.5" fill="#444">CharacterDialog, StickerDialog, BackupDialog, StatsDialog, ProjectOptionsDialog, FormatBar, SpellHighlighter</text>
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#666"/></marker></defs>
+<line x1="586" y1="104" x2="586" y2="334" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="104" x2="586" y2="804" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="104" x2="586" y2="724" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="104" x2="586" y2="486" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="104" x2="586" y2="558" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="104" x2="586" y2="638" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="104" x2="586" y2="190" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<text x="586" y="143" text-anchor="middle" font-size="9.5" fill="#666" font-style="italic">hérite</text>
+<line x1="586" y1="104" x2="586" y2="262" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<text x="586" y="179" text-anchor="middle" font-size="9.5" fill="#666" font-style="italic">hérite</text>
+<line x1="586" y1="190" x2="178" y2="118" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<text x="382" y="150" text-anchor="middle" font-size="9.5" fill="#666" font-style="italic">core/search</text>
+<line x1="586" y1="638" x2="178" y2="118" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<text x="382" y="374" text-anchor="middle" font-size="9.5" fill="#666" font-style="italic">core/board</text>
+<line x1="178" y1="118" x2="178" y2="220" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<text x="178" y="166" text-anchor="middle" font-size="9.5" fill="#666" font-style="italic">persistance</text>
+<line x1="178" y1="118" x2="178" y2="380" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="178" y1="118" x2="178" y2="466" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+<line x1="586" y1="334" x2="586" y2="414" stroke="#666" stroke-width="1.1" marker-end="url(#arr)"/>
+</svg>
