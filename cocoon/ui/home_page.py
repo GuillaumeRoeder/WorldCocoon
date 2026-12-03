@@ -1,4 +1,4 @@
-"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = couleur de fenêtre du thème (sans image), illustration `resources/images/home_decor.png` (livre magique, PNG transparent) ancrée en bas à gauche hors layout (elle ne décale pas le panneau central), contenu centré dans un panneau, gros boutons d'action, liste de récents soignée."""
+"""Page d'accueil (tant qu'aucun projet n'est ouvert), façon « welcome » de VS Code : fond = couleur de fenêtre du thème (sans image), illustration `resources/images/home_decor.png` (livre magique, PNG transparent) ancrée en bas à gauche hors layout (elle ne décale pas le panneau central) et en couche INFÉRIEURE (lower()) : elle passe sous la liste des projets récents, jamais dessus."""
 
 from PySide6.QtCore import QEvent, QPoint, QSize, Qt, Signal
 from PySide6.QtGui import QContextMenuEvent, QPixmap
@@ -86,6 +86,7 @@ class HomePage(QWidget):
             self.decor_label.setPixmap(decor_pix)
             self.decor_label.resize(decor_pix.size())
             self._place_decor()
+            self.decor_label.lower()
         else:
             self.decor_label.hide()
         self.retranslate()
