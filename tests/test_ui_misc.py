@@ -42,6 +42,10 @@ def run() -> None:
         assert _pix_r is not None and not _pix_r.isNull()
         _cr = _QPoint(win.home.width() - 24 - _pix_r.width() // 2, win.home.height() - 24 - _pix_r.height() // 2)
         assert win.home.childAt(_cr) is not win.home.decor_right_label
+        # bords de l'image de droite transparents (dégradé alpha)
+        _img_r = _pix_r.toImage()
+        assert _img_r.pixelColor(0, _img_r.height() // 2).alpha() == 0
+        assert _img_r.pixelColor(_img_r.width() // 2, _img_r.height() // 2).alpha() == 255
 
         # --- corbeille TOUJOURS en bas des arborescences (dernier item racine) ---
         from cocoon.ui.base_tree import TRASH_ID
