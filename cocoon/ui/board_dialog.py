@@ -62,8 +62,8 @@ class HandleItem(QGraphicsRectItem):
     au lieu de le redimensionner.
     """
 
-    SIZE = 10
-    ZONE = 32  # zone cliquable de resize autour du coin, en unités item (grande hit box souris)
+    SIZE = 16
+    ZONE = 40  # zone cliquable de resize autour du coin, en unités item (très grande hit box souris)
 
     def __init__(self, parent_item):
         """Crée la poignée visuelle enfant de `parent_item` (BoardItem ou BoardFrame), cachée par défaut."""
@@ -119,8 +119,8 @@ class BoardItem(QGraphicsPixmapItem):
         """Retourne le coin (coordonnées item) dont la zone de poignée contient `pos`, sinon None.
         La zone est plafonnée à la moitié de l'item pour laisser le centre déplaçable."""
         w, h = self.pixmap().width(), self.pixmap().height()
-        zx = min(HandleItem.ZONE, w / 2)
-        zy = min(HandleItem.ZONE, h / 2)
+        zx = min(HandleItem.ZONE, w * 0.45)
+        zy = min(HandleItem.ZONE, h * 0.45)
         if (pos.x() <= zx or pos.x() >= w - zx) and (pos.y() <= zy or pos.y() >= h - zy):
             return QPointF(0.0 if pos.x() <= w / 2 else w, 0.0 if pos.y() <= h / 2 else h)
         return None
@@ -321,7 +321,7 @@ class BoardView(QGraphicsView):
     """Vue du canvas : drag&drop de fichiers image, zoom à la molette, sélection multiple par zone
     (rubber band), pan au Alt+clic, fond uni ou quadrillé, double-clic sur le vide = nouveau bloc de texte."""
 
-    filesDropped = Signal(list)
+    filesDropped = Signal(list, QPointF)  # chemins + position scène du lâcher
     textAtRequested = Signal(QPointF)
 
     def __init__(self, scene: QGraphicsScene, parent=None):
@@ -377,11 +377,11 @@ class BoardView(QGraphicsView):
             super().dragMoveEvent(event)
 
     def dropEvent(self, event) -> None:
-        """Dépose : émet filesDropped avec les chemins locaux d'images."""
+        """Dépose : émet filesDropped avec les chemins locaux d'images ET la position du curseur (scène)."""
         paths = [u.toLocalFile() for u in event.mimeData().urls() if u.isLocalFile()]
         paths = [p for p in paths if Path(p).suffix.lower() in {".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".svg"}]
         if paths:
-            self.filesDropped.emit(paths)
+            self.filesDropped.emit(paths, self.mapToScene(event.position().toPoint()))
             event.acceptProposedAction()
         else:
             super().dropEvent(event)
@@ -807,15 +807,21 @@ class BoardDialog(QDialog):
         self.project.set_board_frame_geom(frame_id, x=x, y=y, w=w, h=h)
         self.changed.emit()
 
-    def add_image_files(self, paths: list) -> list:
-        """Ajoute des images (chemins) au board : copie dans `board/`, item au canvas, persistance. Retourne les entrées."""
+    def add_image_files(self, paths: list, pos: QPointF | None = None) -> list:
+        """Ajoute des images (chemins) au board : copie dans `board/`, item au canvas, persistance.
+        Si `pos` est donné (drop souris), la 1re image est centrée sous le curseur ; sinon cascade en haut à gauche.
+        Retourne les entrées."""
         entries = []
         for path in paths:
             entry = self.project.add_board_image(path)
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if not pixmap.isNull():
                 item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake)
-                item.setPos(40 + 24 * len(entries), 40 + 24 * len(entries))
+                if pos is not None:
+                    item.setPos(pos.x() - pixmap.width() * item.scale() / 2 + 24 * len(entries),
+                                pos.y() - pixmap.height() * item.scale() / 2 + 24 * len(entries))
+                else:
+                    item.setPos(40 + 24 * len(entries), 40 + 24 * len(entries))
                 self.scene.addItem(item)
             entries.append(entry)
         if entries:

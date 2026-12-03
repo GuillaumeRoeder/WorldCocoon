@@ -92,7 +92,7 @@ def run() -> None:
         assert item2._resizing is False
         # les cadres n'ont PAS de poignée de resize (ils s'adaptent au contenu) ; ils restent déplaçables
         from cocoon.ui.board_dialog import HandleItem
-        assert HandleItem.ZONE >= 32  # grande hit box pour les poignées des images
+        assert HandleItem.ZONE >= 40 and HandleItem.SIZE >= 16  # très grande hit box + grosses poignées
         fe2 = dlg.add_frame(title="Coin")
         frame2 = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == fe2["id"])
         assert not hasattr(frame2, "handles") or not frame2.handles
@@ -206,6 +206,16 @@ def run() -> None:
         # --- sélection multiple par zone (rubber band) ---
         from PySide6.QtWidgets import QGraphicsView as _QGV
         assert dlg.view.dragMode() == _QGV.DragMode.RubberBandDrag
+
+        # --- drop d'un fichier à la position de la souris (pas à l'origine) ---
+        _drop_scene = QPointF(700, 500)
+        dlg.view.filesDropped.emit([img_path], _drop_scene)
+        e_drop = win.project.list_board_images()[-1]
+        item_drop = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_drop["id"])
+        _iw, _ih = item_drop.pixmap().width(), item_drop.pixmap().height()
+        assert abs(item_drop.pos().x() - (_drop_scene.x() - _iw / 2)) < 0.01
+        assert abs(item_drop.pos().y() - (_drop_scene.y() - _ih / 2)) < 0.01
+        assert board_core.get_image(win.project.data, e_drop["id"])["x"] == item_drop.pos().x()
 
         # --- double-clic sur le canvas vide : bloc de texte à la position du clic ---
         from types import SimpleNamespace as _SN
