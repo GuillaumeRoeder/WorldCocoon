@@ -166,6 +166,22 @@ def run() -> None:
         QTest.mouseMove(dlg.view.viewport(), _QPoint(160, 140))
         QTest.mouseRelease(dlg.view.viewport(), Qt.MouseButton.MiddleButton, pos=_QPoint(160, 140))
         assert (dlg.view.horizontalScrollBar().value(), dlg.view.verticalScrollBar().value()) != (h0, v0)
+        # pan démarré SUR une image (bouton central) : l'item a le grab souris, le pan doit quand même marcher
+        from cocoon.ui.board_dialog import _forward_pan_to_view, _pan_move_if_active, _pan_stop_if_active
+        from types import SimpleNamespace as _SN3
+        h0 = dlg.view.horizontalScrollBar().value()
+        v0 = dlg.view.verticalScrollBar().value()
+        _it = next(i for i in dlg.scene.items() if isinstance(i, BoardItem))
+        assert _forward_pan_to_view(_it, _SN3(button=lambda: Qt.MouseButton.MiddleButton, scenePos=lambda: QPointF(0, 0), accept=lambda: None))
+        assert dlg.view._panning is True
+        _pan_move_if_active(_it, _SN3(scenePos=lambda: QPointF(60, 40), accept=lambda: None))
+        assert (dlg.view.horizontalScrollBar().value(), dlg.view.verticalScrollBar().value()) != (h0, v0)
+        _pan_stop_if_active(_it, _SN3(accept=lambda: None))
+        assert dlg.view._panning is False
+        # bouton recentrer en bas à droite du canvas
+        dlg.view.scale(2.0, 2.0)
+        dlg.btn_recenter.click()
+        assert abs(dlg.view.transform().m11() - 1.0) < 0.01
 
         # --- v1.7 : blocs de texte + icônes des boutons d'ajout ---
         from cocoon.ui.board_dialog import BoardTextItem
@@ -283,6 +299,14 @@ def run() -> None:
         for _sx in (0, 2, 0, 2, 0):
             item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        # éjection collante : tant qu'on reste cliqué, l'image secouée ne rentre plus dans un cadre
+        assert item_p._ejected is True
+        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
+        dlg._on_item_hover(item_p)
+        assert dlg._hover_frame is None
+        dlg._assign_item_to_frame(item_p)
+        assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        item_p._ejected = False  # nouveau drag : on peut réassigner
         dlg.delete_frame(fe_p["id"])
         dlg.close()
 

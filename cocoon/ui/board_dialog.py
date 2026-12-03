@@ -41,16 +41,42 @@ FRAME_MARGIN = 32.0  # marge intérieure des cadres autour de leur contenu
 IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)"
 
 
+def _pan_view(item):
+    """Retourne la BoardView de la scène de l'item, sinon None."""
+    views = item.scene().views() if item.scene() is not None else []
+    return views[0] if views and isinstance(views[0], BoardView) else None
+
+
 def _forward_pan_to_view(item, event) -> bool:
     """Alt+clic ou bouton central sur un item : démarre le pan de la vue (comme dans les softs de compositing)."""
     if event.button() == Qt.MouseButton.MiddleButton or (
         event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.AltModifier
     ):
-        views = item.scene().views() if item.scene() is not None else []
-        if views and isinstance(views[0], BoardView):
-            views[0].start_pan(event.scenePos())
+        view = _pan_view(item)
+        if view is not None:
+            view.start_pan(event.scenePos())
             event.accept()
             return True
+    return False
+
+
+def _pan_move_if_active(item, event) -> bool:
+    """Si un pan est en cours (démarré sur cet item qui a le grab souris), applique le déplacement. Sinon False."""
+    view = _pan_view(item)
+    if view is not None and getattr(view, "_panning", False):
+        view.pan_to(event.scenePos())
+        event.accept()
+        return True
+    return False
+
+
+def _pan_stop_if_active(item, event) -> bool:
+    """Si un pan est en cours, le termine. Sinon False."""
+    view = _pan_view(item)
+    if view is not None and getattr(view, "_panning", False):
+        view.stop_pan()
+        event.accept()
+        return True
     return False
 
 
@@ -67,6 +93,7 @@ class BoardItem(QGraphicsPixmapItem):
         self._on_hover = on_hover
         self._on_shake = on_shake
         self._move_hist = []
+        self._ejected = False  # True après un secouement : l'image ne rentre plus dans un cadre pendant ce drag
         self.setFlags(
             QGraphicsPixmapItem.GraphicsItemFlag.ItemIsMovable
             | QGraphicsPixmapItem.GraphicsItemFlag.ItemIsSelectable
@@ -82,13 +109,16 @@ class BoardItem(QGraphicsPixmapItem):
         return super().itemChange(change, value)
 
     def mousePressEvent(self, event) -> None:
-        """Alt+clic / bouton central = pan de la vue ; sinon déplacement de l'image."""
+        """Nouveau drag : on réinitialise l'éjection. Alt+clic / bouton central = pan ; sinon déplacement."""
+        self._ejected = False
         if _forward_pan_to_view(self, event):
             return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        """Pendant le drag : aperçu du cadre survolé + détection du secouement (éjection)."""
+        """Pendant le pan (démarré sur cet item) : applique le pan. Sinon drag : aperçu cadre + secouement."""
+        if _pan_move_if_active(self, event):
+            return
         super().mouseMoveEvent(event)
         if self._on_hover is not None:
             self._on_hover(self)
@@ -105,17 +135,20 @@ class BoardItem(QGraphicsPixmapItem):
         for (_, x0, y0), (_, x1, y1) in zip(self._move_hist, self._move_hist[1:]):
             dx, dy = x1 - x0, y1 - y0
             if abs(dx) >= abs(dy):
-                if abs(dx) >= 0.7:  # amplitude divisée par 3 : un petit va-et-vient suffit
+                if abs(dx) >= 0.5:  # petite amplitude : un léger va-et-vient suffit
                     signs.append(1 if dx > 0 else -1)
-            elif abs(dy) >= 0.7:
+            elif abs(dy) >= 0.5:
                 signs.append(1 if dy > 0 else -1)
         reversals = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
         if reversals >= 2:
             self._move_hist.clear()
+            self._ejected = True  # tant qu'on reste cliqué, l'image ne rentre plus dans un cadre
             self._on_shake(self)
 
     def mouseReleaseEvent(self, event) -> None:
-        """Fin du drag : notifie le dialog pour assigner l'image à un cadre."""
+        """Fin du pan ou du drag : notifie le dialog pour assigner l'image à un cadre."""
+        if _pan_stop_if_active(self, event):
+            return
         super().mouseReleaseEvent(event)
         if self._on_released is not None:
             self._on_released(self)
@@ -149,6 +182,18 @@ class BoardFrame(QGraphicsRectItem):
         if _forward_pan_to_view(self, event):
             return
         super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        """Pendant un pan démarré sur le cadre (il a le grab souris) : applique le pan."""
+        if _pan_move_if_active(self, event):
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        """Fin du pan éventuel."""
+        if _pan_stop_if_active(self, event):
+            return
+        super().mouseReleaseEvent(event)
 
     def _persist_title(self) -> None:
         """Persiste le titre quand il est édité au double-clic (édition inline)."""
@@ -218,6 +263,18 @@ class BoardTextItem(QGraphicsTextItem):
         if _forward_pan_to_view(self, event):
             return
         super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        """Pendant un pan démarré sur le texte : applique le pan."""
+        if _pan_move_if_active(self, event):
+            return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        """Fin du pan éventuel."""
+        if _pan_stop_if_active(self, event):
+            return
+        super().mouseReleaseEvent(event)
 
     def _persist_content(self) -> None:
         """Persiste le texte à chaque modification (édition au clavier)."""
@@ -332,13 +389,23 @@ class BoardView(QGraphicsView):
             return
         super().mousePressEvent(event)
 
+    def pan_to(self, scene_pos: QPointF) -> None:
+        """Applique un déplacement de pan depuis une position scène (utilisé aussi quand un item a le grab souris)."""
+        pos = self.mapFromScene(scene_pos)
+        delta = pos - self._pan_last
+        self._pan_last = pos
+        self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
+        self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
+
+    def stop_pan(self) -> None:
+        """Termine le pan : restaure le curseur."""
+        self._panning = False
+        self.viewport().unsetCursor()
+
     def mouseMoveEvent(self, event) -> None:
-        """Pendant le pan (Alt enfoncé) : déplace les barres de défilement selon le mouvement de la souris."""
+        """Pendant le pan (Alt ou bouton central enfoncé) : déplace les barres de défilement."""
         if getattr(self, "_panning", False):
-            delta = event.position() - self._pan_last
-            self._pan_last = event.position()
-            self.horizontalScrollBar().setValue(self.horizontalScrollBar().value() - delta.x())
-            self.verticalScrollBar().setValue(self.verticalScrollBar().value() - delta.y())
+            self.pan_to(self.mapToScene(event.position().toPoint()))
             event.accept()
             return
         super().mouseMoveEvent(event)
@@ -346,8 +413,7 @@ class BoardView(QGraphicsView):
     def mouseReleaseEvent(self, event) -> None:
         """Fin du pan : restaure le curseur."""
         if getattr(self, "_panning", False):
-            self._panning = False
-            self.viewport().unsetCursor()
+            self.stop_pan()
             event.accept()
             return
         super().mouseReleaseEvent(event)
@@ -459,7 +525,31 @@ class BoardDialog(QDialog):
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._on_canvas_context_menu)
         layout.addWidget(self.view)
+        # petit bouton "recentrer" en bas à droite du canvas
+        self.btn_recenter = QToolButton(self)
+        self.btn_recenter.setText("\u25ce")
+        self.btn_recenter.setToolTip(tr("board_recenter"))
+        self.btn_recenter.setFixedSize(30, 30)
+        self.btn_recenter.clicked.connect(self._recenter)
+        self.btn_recenter.show()
+        self._place_recenter_btn()
         self.reload()
+
+    def resizeEvent(self, event) -> None:
+        """Garde le bouton recentrer ancré en bas à droite du canvas."""
+        super().resizeEvent(event)
+        self._place_recenter_btn()
+
+    def _place_recenter_btn(self) -> None:
+        """Positionne le bouton recentrer en bas à droite de la zone canvas."""
+        self.btn_recenter.move(self.view.x() + self.view.width() - 38, self.view.y() + self.view.height() - 38)
+
+    def _recenter(self) -> None:
+        """Recentre la vue : zoom à 1 et centré sur le contenu du canvas (ou l'origine si vide)."""
+        self.view.resetTransform()
+        items_rect = self.scene.itemsBoundingRect()
+        center = items_rect.center() if not items_rect.isNull() else QPointF(0, 0)
+        self.view.centerOn(center)
 
     def reload(self) -> None:
         """Recrée tous les items du canvas (encadrements puis images) depuis le projet."""
@@ -554,8 +644,11 @@ class BoardDialog(QDialog):
         return None
 
     def _on_item_hover(self, item: BoardItem) -> None:
-        """Pendant le drag d'une image : le cadre intersecté GRANDIT EN DIRECT pour montrer la taille
-        qu'il aura au lâcher (rien n'est persisté). Si l'image s'éloigne, le cadre reprend sa taille."""
+        """Pendant le drag d'une image : le cadre survolé GRANDIT EN DIRECT pour montrer la taille
+        qu'il aura au lâcher (rien n'est persisté). Image secouée = éjectée : on ne la rentre plus."""
+        if getattr(item, "_ejected", False):
+            self._restore_hover()
+            return
         target = self._frame_at(item)
         if target is None:
             self._restore_hover()
@@ -603,7 +696,7 @@ class BoardDialog(QDialog):
     def _assign_item_to_frame(self, item: BoardItem) -> None:
         """Au lâcher d'une image : l'assigne au cadre qu'elle intersecte (ou la retire de tous les cadres),
         applique la taille aperçue (ou restaure le cadre si l'image est sortie)."""
-        target = self._frame_at(item)
+        target = None if getattr(item, "_ejected", False) else self._frame_at(item)
         changed = False
         for frame in [f for f in self.scene.items() if isinstance(f, BoardFrame)]:
             if item.entry_id in frame.image_ids and frame is not target:
