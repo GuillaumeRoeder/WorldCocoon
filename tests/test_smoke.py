@@ -658,11 +658,11 @@ def run() -> None:
         assert "forest" in THEMES and len(THEMES) == 5
         assert (RESOURCES_DIR / "styles" / "forest.qss").exists()
         assert apply_theme("forest") == "forest"
-        assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#1e2b1e")
-        assert "#7cb342" in stylesheet_for("forest")
+        assert QApplication.instance().palette().color(QPalette.ColorRole.Window) == QColor("#33452f")
+        assert "#9ab584" in stylesheet_for("forest")
         ocean_qss = (RESOURCES_DIR / "styles" / "ocean.qss").read_text(encoding="utf-8")
-        assert "QMenuBar { background-color: #16324f; color: #dce9f5; }" in ocean_qss
-        assert "QMenu::item { color: #dce9f5; }" in ocean_qss
+        assert "QMenuBar { background-color: #2b4a66; color: #e4eef7; }" in ocean_qss
+        assert "QMenu::item { color: #e4eef7; }" in ocean_qss
         assert len(win._theme_actions) == 5 and "forest" in win._theme_actions
         assert tr("theme_forest") == "Forêt"
         set_theme("light")

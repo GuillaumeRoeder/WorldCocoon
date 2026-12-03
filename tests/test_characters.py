@@ -97,6 +97,36 @@ def run() -> None:
         assert p_ch.set_character_sticker(c1["id"], None) is True
         assert Project.open(root).get_character(c1["id"])["sticker"] is None
 
+        # --- propagation : changer la couleur d'une pastille met à jour le point des personnages ---
+        from PySide6.QtWidgets import QLabel as _QLabel
+        s2 = p_ch.add_sticker("#3aa0ff", "Secondaire")
+        p_ch.set_character_sticker(c1["id"], s2["id"])
+        panel.refresh()
+
+        def dot_color():
+            row = panel.list.itemWidget(panel.list.item(0))
+            dots = [w for w in row.findChildren(_QLabel) if not w.pixmap().isNull()]
+            return dots[0].pixmap().toImage().pixelColor(7, 7).name() if dots else None
+
+        assert dot_color() == "#3aa0ff"
+        p_ch.update_sticker(s2["id"], "#ff00ff", "Secondaire")
+        panel.refresh()
+        assert dot_color() == "#ff00ff"
+
+        # le gestionnaire de pastilles (menu Projet) rafraîchit aussi le panneau personnages via changed
+        from cocoon.ui.sticker_dialog import StickerDialog
+        captured = {}
+
+        def fake_exec(dlg):
+            captured["dlg"] = dlg
+            return 0
+
+        with patch.object(StickerDialog, "exec", fake_exec):
+            winCh._manage_stickers()
+        p_ch.update_sticker(s2["id"], "#00ff00", "Secondaire")
+        captured["dlg"].changed.emit()
+        assert dot_color() == "#00ff00"
+
         panel.set_project(None)
         assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
         panel.set_project(winCh.project)
