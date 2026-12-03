@@ -62,8 +62,8 @@ class HandleItem(QGraphicsRectItem):
     au lieu de le redimensionner.
     """
 
-    SIZE = 16
-    ZONE = 40  # zone cliquable de resize autour du coin, en unités item (très grande hit box souris)
+    SIZE = 18
+    ZONE = 48  # zone cliquable de resize autour du coin, EN PIXELS ÉCRAN (indépendante du zoom)
 
     def __init__(self, parent_item):
         """Crée la poignée visuelle enfant de `parent_item` (BoardItem ou BoardFrame), cachée par défaut."""
@@ -117,10 +117,16 @@ class BoardItem(QGraphicsPixmapItem):
 
     def _corner_at(self, pos: QPointF) -> QPointF | None:
         """Retourne le coin (coordonnées item) dont la zone de poignée contient `pos`, sinon None.
-        La zone est plafonnée à la moitié de l'item pour laisser le centre déplaçable."""
+        La zone ZONE est exprimée en pixels écran : on la convertit en unités item via le zoom de la vue
+        (et l'échelle de l'item), sinon la hit box rétrécit à l'écran quand on dézoome.
+        Plafonnée à 45 % de l'item pour laisser le centre déplaçable."""
+        views = self.scene().views() if self.scene() is not None else []
+        zoom = abs(views[0].transform().m11()) if views else 1.0
+        eff = self.scale() * zoom
+        z = HandleItem.ZONE / eff if eff else HandleItem.ZONE
         w, h = self.pixmap().width(), self.pixmap().height()
-        zx = min(HandleItem.ZONE, w * 0.45)
-        zy = min(HandleItem.ZONE, h * 0.45)
+        zx = min(z, w * 0.45)
+        zy = min(z, h * 0.45)
         if (pos.x() <= zx or pos.x() >= w - zx) and (pos.y() <= zy or pos.y() >= h - zy):
             return QPointF(0.0 if pos.x() <= w / 2 else w, 0.0 if pos.y() <= h / 2 else h)
         return None
@@ -178,19 +184,19 @@ class BoardItem(QGraphicsPixmapItem):
         """Détecte un secouement (allers-retours rapides) pendant le drag : éjecte l'image de son cadre."""
         now = time.monotonic()
         self._move_hist.append((now, scene_pos.x(), scene_pos.y()))
-        self._move_hist = [m for m in self._move_hist if now - m[0] <= 0.8]
-        if len(self._move_hist) < 5 or self._on_shake is None:
+        self._move_hist = [m for m in self._move_hist if now - m[0] <= 1.0]
+        if len(self._move_hist) < 4 or self._on_shake is None:
             return
         signs = []
         for (_, x0, y0), (_, x1, y1) in zip(self._move_hist, self._move_hist[1:]):
             dx, dy = x1 - x0, y1 - y0
             if abs(dx) >= abs(dy):
-                if abs(dx) >= 3:
+                if abs(dx) >= 2:
                     signs.append(1 if dx > 0 else -1)
-            elif abs(dy) >= 3:
+            elif abs(dy) >= 2:
                 signs.append(1 if dy > 0 else -1)
         reversals = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
-        if reversals >= 3:
+        if reversals >= 2:
             self._move_hist.clear()
             self._on_shake(self)
 
