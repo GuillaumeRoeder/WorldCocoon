@@ -13,6 +13,7 @@ class SearchMixin:
         if self.project is None:
             return
         self.find_bar.open_bar(word_at_cursor(self.editor.textCursor()))
+        self._place_find_bar()
 
     def toggle_project_search(self) -> None:
         """Affiche/masque le panneau de recherche projet (Ctrl+Maj+F) au-dessus de l'arbre des nodes."""

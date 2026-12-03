@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from ..core.i18n import tr
 from ..core.project import Project
 from .character_dialog import CharacterDialog
+from .icons import head_icon
 from .tree_widget import color_icon
 
 
@@ -32,6 +33,9 @@ class CharacterPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         header = QHBoxLayout()
+        self.title_icon = QLabel()
+        self.title_icon.setPixmap(head_icon(18).pixmap(QSize(18, 18)))
+        header.addWidget(self.title_icon)
         self.title_label = QLabel()
         self.title_label.setObjectName("characters_title")
         header.addWidget(self.title_label)

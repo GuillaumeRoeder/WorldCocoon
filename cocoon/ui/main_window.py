@@ -45,7 +45,7 @@ from .editor import Editor
 from .find_bar import FindBar
 from .format_bar import FormatBar
 from .home_page import HomePage
-from .icons import logo_icon
+from .icons import logo_icon, map_icon
 from .search_panel import SearchPanel
 from .search_mixin import SearchMixin
 from .board_mixin import BoardMixin
@@ -128,7 +128,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         editor_layout.setContentsMargins(0, 0, 0, 0)
         self.find_bar = FindBar(self.editor_container)
         self.find_bar.set_editor(self.editor)
-        self.find_bar.setMinimumWidth(600)
+        self.find_bar.setMinimumWidth(280)
         self.doc_header = QLabel()
         self.doc_header.setObjectName("doc_header")
         editor_layout.addWidget(self.doc_header)
@@ -207,7 +207,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.btn_home.clicked.connect(self._go_home)
         self.btn_board = QToolButton()
         self.btn_board.setAutoRaise(True)
-        self.btn_board.setText("🗺")
+        self.btn_board.setIcon(map_icon(20))
         self.btn_board.setEnabled(False)
         self.btn_board.clicked.connect(self._open_board)
         self._board_dialog = None
@@ -959,14 +959,20 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if self._focus_mode:
             self._exit_focus()
 
+    def _place_find_bar(self) -> None:
+        """Repositionne la barre de recherche flottante en bas à droite de la zone éditeur, en la réduisant
+        si besoin pour qu'elle ne dépasse JAMAIS du conteneur (même fenêtre étroite)."""
+        w = min(self.find_bar.width(), self.editor_container.width() - 12)
+        w = max(w, 200)
+        h = self.find_bar.height()
+        self.find_bar.resize(w, h)
+        self.find_bar.move(self.editor_container.width() - w - 6, self.editor_container.height() - h - 6)
+        self.find_bar.raise_()
+
     def eventFilter(self, obj, event) -> bool:
         """Repositionne la barre de recherche flottante en bas à droite de la zone éditeur à chaque redimensionnement."""
         if obj is self.editor_container and event.type() == QEvent.Type.Resize:
-            self.find_bar.move(
-                self.editor_container.width() - self.find_bar.width() - 8,
-                self.editor_container.height() - self.find_bar.height() - 8,
-            )
-            self.find_bar.raise_()
+            self._place_find_bar()
         return super().eventFilter(obj, event)
 
     def open_project_options(self) -> None:

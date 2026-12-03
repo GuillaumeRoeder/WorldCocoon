@@ -193,6 +193,7 @@ STRINGS = {
         "board_z_front": "Mettre au premier plan",
         "board_z_back": "Mettre en arrière-plan",
         "board_recenter": "Recentrer la vue",
+        "board_ungroup": "Dégrouper (sortir du cadre)",
     },
     "en": {
         "app_title": "Cocoon",
@@ -384,6 +385,7 @@ STRINGS = {
         "board_z_front": "Bring to front",
         "board_z_back": "Send to back",
         "board_recenter": "Recenter view",
+        "board_ungroup": "Ungroup (leave frame)",
     },
 }
 

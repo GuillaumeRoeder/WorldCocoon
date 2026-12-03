@@ -38,7 +38,7 @@ def run() -> None:
         assert p_b.list_board_images() == []
 
         winN2 = MainWindow()
-        assert winN2.btn_board.text() == "🗺" and not winN2.btn_board.isEnabled()
+        assert not winN2.btn_board.icon().isNull() and not winN2.btn_board.isEnabled()
         assert win.btn_board.isEnabled()
         win._open_board()
         dlg = win._board_dialog
@@ -311,6 +311,7 @@ def run() -> None:
         dlg._assign_item_to_frame(item_p)
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         item_p._ejected = False  # nouveau drag : on peut réassigner
+        dlg._on_item_press(item_p)  # nouveau clic : bannissement levé
         # bouger une image DANS son cadre : tant qu'elle chevauche le cadre, il s'adapte à son contenu
         item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         dlg._assign_item_to_frame(item_p)
@@ -325,6 +326,19 @@ def run() -> None:
         assert frame_p.rect().width() > w_in  # le cadre a suivi l'image en direct
         dlg._assign_item_to_frame(item_p)
         assert board_core.get_frame(win.project.data, fe_p["id"])["w"] == frame_p.rect().width()
+        # Dégrouper : l'image sort du cadre, et le cadre est banni jusqu'au prochain clic
+        assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        dlg._ungroup_item(item_p)
+        assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
+        assert dlg._frame_at(item_p) is None  # cadre banni : pas de réassignation
+        dlg._on_item_press(item_p)  # nouveau clic : bannissement levé
+        assert dlg._frame_at(item_p) is frame_p
+        # Ctrl+S dans le canvas sauvegarde le projet
+        from unittest.mock import patch as _patch
+        with _patch.object(dlg.project, "save") as _m:
+            dlg._save()
+            _m.assert_called_once()
         dlg.delete_frame(fe_p["id"])
         dlg.close()
 

@@ -68,6 +68,11 @@ class BaseTree(QTreeWidget):
         trash_item.setData(0, ROLE_ID, TRASH_ID)
         trash_item.setData(0, ROLE_TYPE, "trash")
         self.build(trash, trash_item, TRASH_ID, stickers)
+        # la corbeille reste TOUJOURS le dernier item racine, donc EN BAS de l'arbre
+        idx = self.indexOfTopLevelItem(trash_item)
+        if idx >= 0:
+            self.takeTopLevelItem(idx)
+            self.addTopLevelItem(trash_item)
 
     def dropEvent(self, event) -> None:
         """Après un glisser-déposer interne, émet orderChanged pour persister le nouvel ordre."""
