@@ -311,6 +311,20 @@ def run() -> None:
         dlg._assign_item_to_frame(item_p)
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         item_p._ejected = False  # nouveau drag : on peut réassigner
+        # bouger une image DANS son cadre : tant qu'elle chevauche le cadre, il s'adapte à son contenu
+        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
+        dlg._assign_item_to_frame(item_p)
+        item_q.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
+        dlg._assign_item_to_frame(item_q)
+        assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        assert e_q["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        w_in = frame_p.rect().width()
+        item_p.setPos(frame_p.pos().x() + frame_p.rect().width() - 5, frame_p.pos().y())  # centre dehors, chevauchement
+        assert dlg._frame_at(item_p) is frame_p
+        dlg._on_item_hover(item_p)
+        assert frame_p.rect().width() > w_in  # le cadre a suivi l'image en direct
+        dlg._assign_item_to_frame(item_p)
+        assert board_core.get_frame(win.project.data, fe_p["id"])["w"] == frame_p.rect().width()
         dlg.delete_frame(fe_p["id"])
         dlg.close()
 

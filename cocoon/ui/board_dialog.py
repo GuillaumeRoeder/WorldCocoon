@@ -635,12 +635,21 @@ class BoardDialog(QDialog):
                 item.setPos(item.pos().x() + dx, item.pos().y() + dy)
 
     def _frame_at(self, item: BoardItem) -> BoardFrame | None:
-        """Retourne le premier cadre qui contient le CENTRE de l'image (tant que le centre est dehors,
-        on ne grandit pas le cadre : on peut donc sortir l'image librement)."""
-        center = item.sceneBoundingRect().center()
+        """Cadre cible d'une image : d'abord celui qui contient son CENTRE ; sinon, si l'image APPARTIENT
+        déjà à un cadre et qu'elle le chevauche encore (intersection), ce cadre — comme ça on peut
+        la bouger dans son cadre et il s'adapte à son contenu, la sortie se fait au secouement."""
+        rect = item.sceneBoundingRect()
+        center = rect.center()
+        member = None
         for candidate in self.scene.items():
-            if isinstance(candidate, BoardFrame) and candidate.sceneBoundingRect().contains(center):
+            if not isinstance(candidate, BoardFrame):
+                continue
+            if candidate.sceneBoundingRect().contains(center):
                 return candidate
+            if item.entry_id in candidate.image_ids:
+                member = candidate
+        if member is not None and member.sceneBoundingRect().intersects(rect):
+            return member
         return None
 
     def _on_item_hover(self, item: BoardItem) -> None:
