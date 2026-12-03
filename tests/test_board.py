@@ -63,10 +63,11 @@ def run() -> None:
         entries2 = dlg.add_image_files([img_path])
         item2 = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == entries2[0]["id"])
         item2.setSelected(True)
-        assert item2.handle.isVisible()
+        assert len(item2.handles) == 4 and all(h.isVisible() for h in item2.handles.values())
         from types import SimpleNamespace
         from PySide6.QtCore import QPointF
-        _corner3 = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
+        # poignée coin HAUT-GAUCHE (tl) : le coin opposé (br) reste fixe, échelle x3
+        _corner3 = QPointF(2, 2)
         item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner3), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
         assert item2._resizing is True
         _triple = QPointF(item2.pixmap().width() * 3, item2.pixmap().height() * 3)
@@ -74,26 +75,26 @@ def run() -> None:
         item2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
         assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 3.0
         item2.setSelected(False)
-        assert not item2.handle.isVisible()
+        assert not any(h.isVisible() for h in item2.handles.values())
 
-        # clic dans le COIN (poignée cachée) = resize, pas déplacement de l'image
-        _corner = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
+        # poignée coin BAS-DROIT (br) : le coin opposé (tl) suit, le br reste fixe -> échelle x2 en tirant vers tl
+        item2.setScale(1.0)
         _pos_before = item2.pos()
-        _ev_press = SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None)
-        item2.mousePressEvent(_ev_press)
+        _corner = QPointF(item2.pixmap().width() - 2, item2.pixmap().height() - 2)
+        item2.mousePressEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_corner), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
         assert item2._resizing is True
-        _big = QPointF(item2.pixmap().width() * 2, item2.pixmap().height() * 2)
-        _ev_move = SimpleNamespace(scenePos=lambda: item2.mapToScene(_big), accept=lambda: None)
-        item2.mouseMoveEvent(_ev_move)
+        _w, _h = item2.pixmap().width(), item2.pixmap().height()
+        _opposite = QPointF(-_w, -_h)  # 2x la diagonale depuis le coin br, côté opposé
+        item2.mouseMoveEvent(SimpleNamespace(scenePos=lambda: item2.mapToScene(_opposite), accept=lambda: None))
         assert board_core.get_image(win.project.data, entries2[0]["id"])["scale"] == 2.0
-        assert item2.pos() == _pos_before
-        _ev_rel = SimpleNamespace(accept=lambda: None)
-        item2.mouseReleaseEvent(_ev_rel)
+        assert item2.pos() == _pos_before - QPointF(_w, _h)  # le coin br est resté fixe
+        item2.mouseReleaseEvent(SimpleNamespace(accept=lambda: None))
         assert item2._resizing is False
-        # idem pour un cadre
+        # idem pour un cadre : poignée tl -> w/h libres, origine fixe
         fe2 = dlg.add_frame(title="Coin")
         frame2 = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == fe2["id"])
-        _fc = QPointF(frame2.rect().width() - 2, frame2.rect().height() - 2)
+        assert len(frame2.handles) == 4
+        _fc = QPointF(2, 2)
         _fpos = frame2.pos()
         frame2.mousePressEvent(SimpleNamespace(scenePos=lambda: frame2.mapToScene(_fc), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
         assert frame2._resizing is True
@@ -117,7 +118,7 @@ def run() -> None:
         dlg.set_frame_dashed(fe["id"], False)
         assert frame.pen().style() == Qt.PenStyle.SolidLine
         frame.setSelected(True)
-        _fc2 = QPointF(frame.rect().width() - 2, frame.rect().height() - 2)
+        _fc2 = QPointF(2, 2)
         frame.mousePressEvent(SimpleNamespace(scenePos=lambda: frame.mapToScene(_fc2), button=lambda: Qt.MouseButton.LeftButton, accept=lambda: None))
         assert frame._resizing is True
         frame.mouseMoveEvent(SimpleNamespace(scenePos=lambda: frame.mapToScene(QPointF(500, 400)), accept=lambda: None))
@@ -221,41 +222,49 @@ def run() -> None:
         assert abs(t2["x"] - _empty_scene.x()) < 0.01 and abs(t2["y"] - _empty_scene.y()) < 0.01
         dlg._delete_selected()
 
-        # --- aperçu live : le cadre grandit pendant le drag, reprend sa taille si on s'éloigne, applique au lâcher ---
+        # --- aperçu live : tant que le CENTRE de l'image est dans le cadre, il grandit en direct ---
+        # --- s'éloigner (centre dehors) restaure la taille, lâcher applique, sortir retire et rétrécit ---
         e_p = dlg.add_image_files([img_path])[0]
         item_p = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_p["id"])
         fe_p = dlg.add_frame(title="Apercu")
         frame_p = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == fe_p["id"])
-        w0 = frame_p.rect().width()
-        h0 = frame_p.rect().height()
-        x0 = frame_p.pos().x()
-        y0 = frame_p.pos().y()
-        # image posée sur le bord droit du cadre : intersection (son centre est dehors)
-        item_p.setPos(frame_p.pos().x() + frame_p.rect().width() - 10, frame_p.pos().y() + 50)
-        assert dlg._frame_at(item_p) is frame_p
-        dlg._on_item_hover(item_p)
-        assert dlg._hover_frame is frame_p
-        assert frame_p.rect().width() > w0  # le cadre a dynamiquement grandi
-        # rien n'est persisté pendant l'aperçu
-        assert board_core.get_frame(win.project.data, fe_p["id"])["w"] == w0
-        # l'image s'éloigne sans drop : le cadre reprend sa taille normale
-        item_p.setPos(5000, 5000)
-        dlg._on_item_hover(item_p)
-        assert dlg._hover_frame is None
-        assert frame_p.rect().width() == w0 and frame_p.rect().height() == h0
-        assert frame_p.pos().x() == x0 and frame_p.pos().y() == y0
-        # on revient sur le cadre puis on lâche : la taille aperçue est appliquée et persistée
-        item_p.setPos(frame_p.pos().x() + frame_p.rect().width() - 10, frame_p.pos().y() + 50)
-        dlg._on_item_hover(item_p)
-        w_grown = frame_p.rect().width()
+        # 1re image au centre du cadre -> assignée, le cadre s'ajuste au contenu
+        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         dlg._assign_item_to_frame(item_p)
         assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        w1 = frame_p.rect().width()
+        h1 = frame_p.rect().height()
+        x1 = frame_p.pos().x()
+        y1 = frame_p.pos().y()
+        # 2e image dont le centre est dans le cadre mais qui dépasse du bord droit
+        e_q = dlg.add_image_files([img_path])[0]
+        item_q = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_q["id"])
+        item_q.setPos(frame_p.pos().x() + frame_p.rect().width() - 20, frame_p.pos().y())
+        assert dlg._frame_at(item_q) is frame_p
+        dlg._on_item_hover(item_q)
+        assert dlg._hover_frame is frame_p
+        assert frame_p.rect().width() > w1  # le cadre a dynamiquement grandi
+        assert board_core.get_frame(win.project.data, fe_p["id"])["w"] == w1  # rien de persisté pendant l'aperçu
+        # l'image s'éloigne (centre dehors) : le cadre reprend sa taille, on peut la sortir
+        item_q.setPos(5000, 5000)
+        assert dlg._frame_at(item_q) is None
+        dlg._on_item_hover(item_q)
+        assert dlg._hover_frame is None
+        assert frame_p.rect().width() == w1 and frame_p.rect().height() == h1
+        assert frame_p.pos().x() == x1 and frame_p.pos().y() == y1
+        # on revient puis on lâche : la taille aperçue est appliquée et persistée
+        item_q.setPos(frame_p.pos().x() + frame_p.rect().width() - 20, frame_p.pos().y())
+        dlg._on_item_hover(item_q)
+        w_grown = frame_p.rect().width()
+        dlg._assign_item_to_frame(item_q)
+        assert e_q["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         assert frame_p.rect().width() == w_grown
         assert board_core.get_frame(win.project.data, fe_p["id"])["w"] == w_grown
-        # l'image ressortie du cadre (loin) est retirée du cadre
-        item_p.setPos(5000, 5000)
-        dlg._assign_item_to_frame(item_p)
-        assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        # l'image ressortie du cadre (centre loin) est retirée ET le cadre rétrécit au contenu restant
+        item_q.setPos(5000, 5000)
+        dlg._assign_item_to_frame(item_q)
+        assert e_q["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        assert frame_p.rect().width() == w1 and frame_p.rect().height() == h1
         dlg.delete_frame(fe_p["id"])
         dlg.close()
 
