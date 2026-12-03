@@ -655,11 +655,18 @@ class Project:
         """Retourne les encadrements du board (`board_frames` : {id, title, color, dashed, x, y, w, h})."""
         return board.list_frames(self.data)
 
-    def add_board_frame(self, title: str = "", color: str = board.DEFAULT_FRAME_COLOR, dashed: bool = False) -> dict:
-        """Ajoute un encadrement au board et sauvegarde ; retourne l'entrée créée."""
-        entry = board.add_frame(self.data, title=title, color=color, dashed=dashed)
+    def add_board_frame(self, title: str = "", color: str = board.DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None) -> dict:
+        """Ajoute un encadrement au board (avec les images groupées éventuelles) et sauvegarde ; retourne l'entrée créée."""
+        entry = board.add_frame(self.data, title=title, color=color, dashed=dashed, x=x, y=y, w=w, h=h, image_ids=image_ids)
         self.save()
         return entry
+
+    def set_board_frame_images(self, frame_id: str, image_ids: list) -> bool:
+        """Définit les images groupées dans un encadrement et sauvegarde ; retourne True si trouvé."""
+        ok = board.set_frame_images(self.data, frame_id, image_ids)
+        if ok:
+            self.save()
+        return ok
 
     def remove_board_frame(self, frame_id: str) -> bool:
         """Supprime un encadrement du board et sauvegarde ; retourne True s'il existait."""
@@ -678,6 +685,37 @@ class Project:
     def set_board_frame_style(self, frame_id: str, title: str | None = None, color: str | None = None, dashed: bool | None = None) -> bool:
         """Met à jour le titre/la couleur/le pointillé d'un encadrement et sauvegarde ; retourne True si trouvé."""
         ok = board.set_frame_style(self.data, frame_id, title=title, color=color, dashed=dashed)
+        if ok:
+            self.save()
+        return ok
+
+    def list_board_texts(self) -> list:
+        """Retourne les blocs de texte du board (`board_texts` : {id, text, x, y, color, size})."""
+        return board.list_texts(self.data)
+
+    def add_board_text(self, text: str = "", x: float = 0.0, y: float = 0.0) -> dict:
+        """Ajoute un bloc de texte au board et sauvegarde ; retourne l'entrée créée."""
+        entry = board.add_text(self.data, text=text, x=x, y=y)
+        self.save()
+        return entry
+
+    def remove_board_text(self, text_id: str) -> bool:
+        """Supprime un bloc de texte du board et sauvegarde ; retourne True s'il existait."""
+        ok = board.remove_text(self.data, text_id)
+        if ok:
+            self.save()
+        return ok
+
+    def set_board_text_geom(self, text_id: str, x: float | None = None, y: float | None = None) -> bool:
+        """Met à jour la position d'un bloc de texte et sauvegarde ; retourne True si trouvé."""
+        ok = board.set_text_geom(self.data, text_id, x=x, y=y)
+        if ok:
+            self.save()
+        return ok
+
+    def set_board_text_content(self, text_id: str, text: str | None = None, color: str | None = None, size: int | None = None) -> bool:
+        """Met à jour le contenu d'un bloc de texte et sauvegarde ; retourne True si trouvé."""
+        ok = board.set_text_content(self.data, text_id, text=text, color=color, size=size)
         if ok:
             self.save()
         return ok

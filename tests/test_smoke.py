@@ -1483,6 +1483,55 @@ def run() -> None:
         assert e["x"] == 50 and e["y"] == 60
         dlg.delete_frame(fe["id"])
         assert win.project.list_board_frames() == []
+
+        # --- v1.7 : groupement (G), déplacer un cadre déplace ses images, glisser dans un cadre, pan Alt ---
+        e_a = dlg.add_image_files([img_path])[0]
+        e_b = dlg.add_image_files([img_path])[0]
+        items_ab = [i for i in dlg.scene.items() if isinstance(i, BoardItem)]
+        items_ab[0].setPos(0, 0)
+        items_ab[1].setPos(200, 150)
+        dlg.scene.clearSelection()
+        items_ab[0].setSelected(True)
+        items_ab[1].setSelected(True)
+        gentry = dlg.group_selected()
+        assert gentry is not None and set(gentry["images"]) == {e_a["id"], e_b["id"]}
+        _rect = items_ab[0].sceneBoundingRect().united(items_ab[1].sceneBoundingRect())
+        assert abs(gentry["x"] - (_rect.left() - 16)) < 0.01
+        assert abs(gentry["w"] - (_rect.width() + 32)) < 0.01
+        gframe = next(f for f in dlg.scene.items() if isinstance(f, BoardFrame) and f.entry_id == gentry["id"])
+        x0 = board_core.get_image(win.project.data, e_a["id"])["x"]
+        gframe.setPos(gframe.pos().x() + 50, gframe.pos().y() + 30)
+        assert board_core.get_image(win.project.data, e_a["id"])["x"] == x0 + 50
+        e_c = dlg.add_image_files([img_path])[0]
+        item_c = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_c["id"])
+        item_c.setPos(gframe.sceneBoundingRect().center())
+        dlg._assign_item_to_frame(item_c)
+        assert e_c["id"] in board_core.get_frame(win.project.data, gentry["id"])["images"]
+        item_c.setPos(5000, 5000)
+        dlg._assign_item_to_frame(item_c)
+        assert e_c["id"] not in board_core.get_frame(win.project.data, gentry["id"])["images"]
+        h0 = dlg.view.horizontalScrollBar().value()
+        v0 = dlg.view.verticalScrollBar().value()
+        QTest.mousePress(dlg.view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.AltModifier, _QPoint(100, 100))
+        QTest.mouseMove(dlg.view.viewport(), _QPoint(140, 130))
+        QTest.mouseRelease(dlg.view.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.AltModifier, _QPoint(140, 130))
+        assert (dlg.view.horizontalScrollBar().value(), dlg.view.verticalScrollBar().value()) != (h0, v0)
+
+        # --- v1.7 : blocs de texte + icônes des boutons d'ajout ---
+        from cocoon.ui.board_dialog import BoardTextItem
+        assert not dlg.btn_add.icon().isNull() and not dlg.btn_frame.icon().isNull() and not dlg.btn_text.icon().isNull()
+        te = dlg.add_text("Titre")
+        titem = next(i for i in dlg.scene.items() if isinstance(i, BoardTextItem))
+        assert titem.entry_id == te["id"] and titem.toPlainText() == "Titre"
+        titem.setPlainText("Acte II")
+        QApplication.processEvents()
+        assert board_core.get_text(win.project.data, te["id"])["text"] == "Acte II"
+        titem.setPos(300, 250)
+        assert board_core.get_text(win.project.data, te["id"])["x"] == 300
+        dlg.scene.clearSelection()
+        titem.setSelected(True)
+        dlg._delete_selected()
+        assert win.project.list_board_texts() == []
         dlg.close()
 
     print("smoke OK")

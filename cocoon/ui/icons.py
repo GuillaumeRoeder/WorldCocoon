@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QPolygon
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap, QPolygon
 
 RESOURCES_DIR = Path(__file__).resolve().parent.parent / "resources"
 LOGO_PATH = RESOURCES_DIR / "logos" / "logo.png"
@@ -68,3 +68,63 @@ def logo_icon(size: int = 32) -> QIcon:
                 )
                 return QIcon(scaled)
     return castle_icon(size)
+
+
+def _base_pixmap(size: int) -> tuple:
+    """Pixmap transparent de `size` + QPainter ouvert (à fermer avec painter.end())."""
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    return pixmap, painter
+
+
+def image_icon(size: int = 24) -> QIcon:
+    """Icône « image » standard dessinée : cadre + soleil + montagnes."""
+    pixmap, painter = _base_pixmap(size)
+    s = size
+    painter.setPen(QPen(QColor("#888888"), max(1, s // 16)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(int(s * 0.08), int(s * 0.12), int(s * 0.84), int(s * 0.76), s // 8, s // 8)
+    painter.setBrush(QColor("#f2c14e"))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawEllipse(int(s * 0.60), int(s * 0.24), int(s * 0.16), int(s * 0.16))
+    painter.setBrush(QColor("#5a9e6f"))
+    painter.drawPolygon(QPolygon([
+        QPoint(int(s * 0.10), int(s * 0.86)),
+        QPoint(int(s * 0.38), int(s * 0.42)),
+        QPoint(int(s * 0.62), int(s * 0.86)),
+    ]))
+    painter.setBrush(QColor("#3a6ea5"))
+    painter.drawPolygon(QPolygon([
+        QPoint(int(s * 0.42), int(s * 0.86)),
+        QPoint(int(s * 0.68), int(s * 0.52)),
+        QPoint(int(s * 0.90), int(s * 0.86)),
+    ]))
+    painter.end()
+    return QIcon(pixmap)
+
+
+def frame_icon(size: int = 24) -> QIcon:
+    """Icône « cadre » dessinée (créée ici, aucun standard Qt équivalent) : rectangle avec barre de titre."""
+    pixmap, painter = _base_pixmap(size)
+    s = size
+    painter.setPen(QPen(QColor("#e8862e"), max(1, s // 14)))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(int(s * 0.10), int(s * 0.18), int(s * 0.80), int(s * 0.72), s // 10, s // 10)
+    painter.setBrush(QColor("#e8862e"))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawRoundedRect(int(s * 0.10), int(s * 0.18), int(s * 0.80), int(s * 0.18), s // 10, s // 10)
+    painter.end()
+    return QIcon(pixmap)
+
+
+def text_icon(size: int = 24) -> QIcon:
+    """Icône « texte » standard dessinée : un « T »."""
+    pixmap, painter = _base_pixmap(size)
+    s = size
+    painter.setPen(QPen(QColor("#888888"), max(2, s // 10), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    painter.drawLine(QPoint(int(s * 0.22), int(s * 0.24)), QPoint(int(s * 0.78), int(s * 0.24)))
+    painter.drawLine(QPoint(int(s * 0.50), int(s * 0.24)), QPoint(int(s * 0.50), int(s * 0.80)))
+    painter.end()
+    return QIcon(pixmap)

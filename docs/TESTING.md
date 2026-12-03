@@ -119,7 +119,10 @@ Lancer l'application depuis les sources (voir README, section « Tester la v0 en
 - [ ] Bouton **🗺 en haut à droite** de la barre de menu : **grisé sans projet ouvert**, actif avec un projet ; clic → fenêtre du board (non modale)
 - [ ] **Ajouter une image…** (sélection multiple) ou **glisser-déposer** des images depuis l'explorateur → images copiées dans `board/` du cocon + entrées `{id, file, x, y, scale}` dans `project.json` (`board`), items visibles sur le canvas
 - [ ] **Déplacer** une image à la souris → position persistée (rouvrir le board = même position) ; **redimensionner à la souris** via la poignée (carré blanc) en bas à droite de la sélection (persisté) ; **Taille ±** aussi ; **clic droit / Suppr** supprime (fichier `board/` supprimé aussi)
-- [ ] **Encadrements** : bouton **Ajouter un cadre…** → cadre avec titre, couleur et bordure (pointillée en option via clic droit) persistés dans `project.json` (`board_frames`) ; déplaçable/redimensionnable à la souris comme une image ; clic droit → renommer / couleur / pointillé / supprimer
+- [ ] **Texte** : bouton **Ajouter un texte…** (icône T) → bloc au centre, **double-clic = édition**, déplacer = position persistée, **clic droit / Suppr** supprime (`board_texts` dans `project.json`)
+- [ ] **Encadrements** : bouton **Ajouter un cadre…** (icône) ou **G** sur une sélection d'images → cadre englobant ; déplacer le cadre déplace les images groupées ; glisser une image dans un cadre l'ajoute (cadre ajusté au contenu)
+- [ ] **Alt + clic glissé** dans le canvas = pan (barres de défilement bougent)
+- [ ] Les 3 boutons d'ajout (image / cadre / texte) affichent des **icônes** → cadre avec titre, couleur et bordure (pointillée en option via clic droit) persistés dans `project.json` (`board_frames`) ; déplaçable/redimensionnable à la souris comme une image ; clic droit → renommer / couleur / pointillé / supprimer
 - [ ] **Molette = zoom** ; combo fond **uni / quadrillé**
 - [ ] Rouvrir le projet (ou un autre poste, le cocon = un dossier copiable) → le board est identique
 

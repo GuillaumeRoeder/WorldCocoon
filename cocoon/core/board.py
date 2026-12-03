@@ -51,6 +51,9 @@ def remove_image(root: str | Path, data: dict, image_id: str) -> bool:
     if entry is None:
         return False
     list_images(data).remove(entry)
+    for frame in list_frames(data):
+        if image_id in frame.get("images", []):
+            frame["images"].remove(image_id)
     path = board_dir(root) / entry["file"]
     if path.exists():
         path.unlink()
@@ -90,8 +93,8 @@ def get_frame(data: dict, frame_id: str) -> dict | None:
     return None
 
 
-def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0) -> dict:
-    """Ajoute un encadrement au board (titre, couleur, pointillé, géométrie) et retourne l'entrée créée."""
+def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, dashed: bool = False, x: float = 0.0, y: float = 0.0, w: float = 320.0, h: float = 200.0, image_ids: list | None = None) -> dict:
+    """Ajoute un encadrement au board (titre, couleur, pointillé, géométrie, images groupées) et retourne l'entrée créée."""
     entry = {
         "id": uuid.uuid4().hex[:12],
         "title": title,
@@ -101,6 +104,7 @@ def add_frame(data: dict, title: str = "", color: str = DEFAULT_FRAME_COLOR, das
         "y": float(y),
         "w": float(w),
         "h": float(h),
+        "images": list(image_ids or []),
     }
     list_frames(data).append(entry)
     return entry
@@ -142,4 +146,90 @@ def set_frame_style(data: dict, frame_id: str, title: str | None = None, color: 
         entry["color"] = color
     if dashed is not None:
         entry["dashed"] = bool(dashed)
+    return True
+
+
+def set_frame_images(data: dict, frame_id: str, image_ids: list) -> bool:
+    """Définit la liste des images groupées dans un encadrement ; retourne True si trouvé."""
+    entry = get_frame(data, frame_id)
+    if entry is None:
+        return False
+    entry["images"] = list(image_ids)
+    return True
+
+
+def frame_of_image(data: dict, image_id: str) -> dict | None:
+    """Retourne l'encadrement qui groupe l'image donnée, ou None."""
+    for frame in list_frames(data):
+        if image_id in frame.get("images", []):
+            return frame
+    return None
+
+
+# --- Textes du board : {id, text, x, y, color, size} dans project.json (`board_texts`) ---
+
+TEXTS_KEY = "board_texts"
+DEFAULT_TEXT_COLOR = "#f0f0f0"
+DEFAULT_TEXT_SIZE = 16
+
+
+def list_texts(data: dict) -> list:
+    """Retourne la liste des blocs de texte du board (dicts {id, text, x, y, color, size})."""
+    return data.setdefault(TEXTS_KEY, [])
+
+
+def get_text(data: dict, text_id: str) -> dict | None:
+    """Retourne le bloc de texte portant l'id, ou None."""
+    for entry in list_texts(data):
+        if entry["id"] == text_id:
+            return entry
+    return None
+
+
+def add_text(data: dict, text: str = "", x: float = 0.0, y: float = 0.0, color: str = DEFAULT_TEXT_COLOR, size: int = DEFAULT_TEXT_SIZE) -> dict:
+    """Ajoute un bloc de texte au board et retourne l'entrée créée."""
+    entry = {
+        "id": uuid.uuid4().hex[:12],
+        "text": text,
+        "x": float(x),
+        "y": float(y),
+        "color": color,
+        "size": int(size),
+    }
+    list_texts(data).append(entry)
+    return entry
+
+
+def remove_text(data: dict, text_id: str) -> bool:
+    """Supprime un bloc de texte du board ; retourne True s'il existait."""
+    entry = get_text(data, text_id)
+    if entry is None:
+        return False
+    list_texts(data).remove(entry)
+    return True
+
+
+def set_text_geom(data: dict, text_id: str, x: float | None = None, y: float | None = None) -> bool:
+    """Met à jour la position d'un bloc de texte ; retourne True si trouvé."""
+    entry = get_text(data, text_id)
+    if entry is None:
+        return False
+    if x is not None:
+        entry["x"] = float(x)
+    if y is not None:
+        entry["y"] = float(y)
+    return True
+
+
+def set_text_content(data: dict, text_id: str, text: str | None = None, color: str | None = None, size: int | None = None) -> bool:
+    """Met à jour le contenu (texte/couleur/taille) d'un bloc de texte ; retourne True si trouvé."""
+    entry = get_text(data, text_id)
+    if entry is None:
+        return False
+    if text is not None:
+        entry["text"] = text
+    if color is not None:
+        entry["color"] = color
+    if size is not None:
+        entry["size"] = max(6, int(size))
     return True
