@@ -73,5 +73,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist-release/* \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Cocoon $GITHUB_REF_NAME" \
             --notes "Binaires standalone 100 % locaux : Cocoon-windows-x64.exe (Windows) et Cocoon-linux-x86_64 (Linux, onefile). Tout est embarqué (logo, thèmes, dictionnaires FR/EN) — aucune installation requise."
