@@ -37,6 +37,12 @@ def run() -> None:
         _c = _QPoint(24 + _pix.width() // 2, win.home.height() - 24 - _pix.height() // 2)
         assert win.home.childAt(_c) is not win.home.decor_label
 
+        # --- illustration de DROITE dans le menu home (aussi en couche inférieure) ---
+        _pix_r = win.home.decor_right_label.pixmap()
+        assert _pix_r is not None and not _pix_r.isNull()
+        _cr = _QPoint(win.home.width() - 24 - _pix_r.width() // 2, win.home.height() - 24 - _pix_r.height() // 2)
+        assert win.home.childAt(_cr) is not win.home.decor_right_label
+
         # --- corbeille TOUJOURS en bas des arborescences (dernier item racine) ---
         from cocoon.ui.base_tree import TRASH_ID
         for tree in (win.tree, win.side.wiki_tree):
