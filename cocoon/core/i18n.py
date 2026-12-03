@@ -185,6 +185,8 @@ STRINGS = {
         "board_frame_color": "Couleur du cadre…",
         "board_frame_dashed": "Bordure pointillée",
         "board_frame_delete": "Supprimer le cadre",
+        "board_line_solid": "pleine",
+        "board_line_dashed": "pointillée",
     },
     "en": {
         "app_title": "Cocoon",
@@ -368,6 +370,8 @@ STRINGS = {
         "board_frame_color": "Frame color…",
         "board_frame_dashed": "Dashed border",
         "board_frame_delete": "Delete frame",
+        "board_line_solid": "solid",
+        "board_line_dashed": "dashed",
     },
 }
 

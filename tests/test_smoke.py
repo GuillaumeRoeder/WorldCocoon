@@ -1465,11 +1465,11 @@ def run() -> None:
         fe = dlg.add_frame(title="Chapitre 1", color="#3aa0ff", dashed=True)
         assert win.project.list_board_frames()[0]["id"] == fe["id"]
         frame = next(i for i in dlg.scene.items() if isinstance(i, BoardFrame))
-        assert frame.title_item.text() == "Chapitre 1"
+        assert frame.title_item.toPlainText() == "Chapitre 1"
         assert frame.pen().style() == Qt.PenStyle.DashLine
         dlg.rename_frame(fe["id"], "Acte I")
         assert board_core.get_frame(win.project.data, fe["id"])["title"] == "Acte I"
-        assert frame.title_item.text() == "Acte I"
+        assert frame.title_item.toPlainText() == "Acte I"
         dlg.set_frame_color(fe["id"], "#ff0000")
         assert board_core.get_frame(win.project.data, fe["id"])["color"] == "#ff0000"
         dlg.set_frame_dashed(fe["id"], False)
@@ -1481,6 +1481,25 @@ def run() -> None:
         frame.setPos(50, 60)
         e = board_core.get_frame(win.project.data, fe["id"])
         assert e["x"] == 50 and e["y"] == 60
+        # barre contextuelle : visible quand un cadre est sélectionné, avec icônes de style
+        dlg.scene.clearSelection()
+        assert not dlg.frame_controls.isVisible()
+        frame.setSelected(True)
+        QApplication.processEvents()
+        assert dlg.frame_controls.isVisible()
+        assert dlg.frame_style_combo.count() == 2
+        assert not dlg.frame_style_combo.itemIcon(0).isNull() and not dlg.frame_style_combo.itemIcon(1).isNull()
+        # édition inline du titre (double-clic) persistée
+        frame.title_item.setPlainText("Nouveau titre")
+        QApplication.processEvents()
+        assert board_core.get_frame(win.project.data, fe["id"])["title"] == "Nouveau titre"
+        # le titre reste en haut à gauche après ajustement du cadre au contenu
+        e_x = dlg.add_image_files([img_path])[0]
+        item_x = next(i for i in dlg.scene.items() if isinstance(i, BoardItem) and i.entry_id == e_x["id"])
+        item_x.setPos(frame.sceneBoundingRect().center())
+        dlg._assign_item_to_frame(item_x)
+        assert frame.rect().x() == 0 and frame.rect().y() == 0
+        assert frame.title_item.pos().x() == 4 and frame.title_item.pos().y() == -20
         dlg.delete_frame(fe["id"])
         assert win.project.list_board_frames() == []
 

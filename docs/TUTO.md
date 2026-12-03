@@ -51,9 +51,9 @@ Copiez simplement le dossier du cocon sur une autre machine (ou une clé USB) et
 ## 9. Board visuel (mood board, carte)
 
 - Bouton **🗺 en haut à droite** de la barre de menu (grisé sans projet) → fenêtre du **board** : glissez-déposez des images depuis l'explorateur, ou **Ajouter une image…** (sélection multiple).
-- Les images sont copiées dans `board/` du dossier projet et leurs positions dans `project.json` : déplacez-les à la souris, **redimensionnez-les à la poignée** (carré en bas à droite de la sélection ; boutons Taille ± aussi), **clic droit / Suppr** pour supprimer, molette pour zoomer, fond uni ou quadrillé.
+- Les images sont copiées dans `board/` du dossier projet et leurs positions dans `project.json` : déplacez-les à la souris, **redimensionnez-les à la poignée** (carré blanc en bas à droite de la sélection), **clic droit / Suppr** pour supprimer, molette pour zoomer, fond uni ou quadrillé.
 - **Ajouter un texte…** (icône T) : bloc de texte éditable au **double-clic**, déplaçable, supprimable (clic droit / Suppr).
-- **Ajouter un cadre…** (icône cadre) ou touche **G** avec des images sélectionnées : encadrement avec **titre**, **couleur** et **pointillé** au choix (clic droit sur le cadre pour modifier) ; déplacer le cadre déplace les images qu'il contient, et glisser une image dans un cadre l'y regroupe (le cadre s'ajuste).
+- **Ajouter un cadre…** (icône cadre) ou touche **G** avec des images sélectionnées : encadrement avec **titre** (éditable au **double-clic** directement sur le titre), **couleur** et **pointillé** au choix — sélectionnez le cadre, la barre d'outils affiche un **color picker** et un **combo pleine/pointillé avec icônes** (clic droit aussi possible) ; déplacer le cadre déplace les images qu'il contient, et glisser une image dans un cadre l'y regroupe (le cadre s'ajuste).
 - **Alt + clic glissé** : se déplacer dans le canvas (pan).
 
 ## 10. À venir

@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
     QGraphicsPixmapItem,
     QGraphicsRectItem,
     QGraphicsScene,
-    QGraphicsSimpleTextItem,
     QGraphicsTextItem,
     QGraphicsView,
     QHBoxLayout,
@@ -24,12 +23,14 @@ from PySide6.QtWidgets import (
     QMenu,
     QToolButton,
     QVBoxLayout,
+    QWidget,
 )
 
 from ..core import board as board_core
 from ..core.i18n import tr
 from ..core.project import Project
-from .icons import frame_icon, image_icon, text_icon
+from .icons import frame_icon, image_icon, line_dashed_icon, line_solid_icon, text_icon
+from .tree_widget import color_icon
 
 GRID_STEP = 24
 ZOOM_FACTOR = 1.15
@@ -117,13 +118,14 @@ class BoardItem(QGraphicsPixmapItem):
 class BoardFrame(QGraphicsRectItem):
     """Encadrement du board : titre + couleur + bordure unie ou pointillée, déplaçable/redimensionnable, persisté."""
 
-    def __init__(self, entry: dict, on_geom=None, on_group_move=None):
+    def __init__(self, entry: dict, on_geom=None, on_group_move=None, on_style=None):
         """Crée le cadre à partir d'une entrée {id, title, color, dashed, x, y, w, h, images}."""
         super().__init__(0, 0, entry.get("w", 320.0), entry.get("h", 200.0))
         self.entry_id = entry["id"]
         self.image_ids = list(entry.get("images", []))
         self._on_geom = on_geom
         self._on_group_move = on_group_move
+        self._on_style = on_style
         self.setPos(entry.get("x", 0.0), entry.get("y", 0.0))
         self.setZValue(-1)
         self.setFlags(
@@ -131,11 +133,18 @@ class BoardFrame(QGraphicsRectItem):
             | QGraphicsRectItem.GraphicsItemFlag.ItemIsSelectable
             | QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges
         )
-        self.title_item = QGraphicsSimpleTextItem(self)
+        self.title_item = QGraphicsTextItem(entry.get("title") or "", self)
         self.title_item.setPos(4, -20)
+        self.title_item.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
+        self.title_item.document().contentsChanged.connect(self._persist_title)
         self.handle = HandleItem(self)
         self.handle.setPos(self.handle_anchor())
         self.apply_style(entry)
+
+    def _persist_title(self) -> None:
+        """Persiste le titre quand il est édité au double-clic (édition inline)."""
+        if self._on_style is not None:
+            self._on_style(self.entry_id, self.title_item.toPlainText())
 
     def apply_style(self, entry: dict) -> None:
         """Applique la couleur / le pointillé / le titre depuis l'entrée."""
@@ -147,8 +156,10 @@ class BoardFrame(QGraphicsRectItem):
         fill = QColor(color)
         fill.setAlpha(40)
         self.setBrush(QBrush(fill))
-        self.title_item.setText(entry.get("title") or "")
-        self.title_item.setBrush(QBrush(color))
+        title = entry.get("title") or ""
+        if self.title_item.toPlainText() != title:
+            self.title_item.setPlainText(title)
+        self.title_item.setDefaultTextColor(color)
 
     def handle_anchor(self) -> QPointF:
         """Position de la poignée : coin bas-droit du cadre."""
@@ -350,16 +361,23 @@ class BoardDialog(QDialog):
         self.btn_zoom_out.clicked.connect(lambda: self.view.scale(1 / ZOOM_FACTOR, 1 / ZOOM_FACTOR))
         toolbar.addWidget(self.btn_zoom_out)
         toolbar.addSpacing(8)
-        self.btn_bigger = QToolButton()
-        self.btn_bigger.setText("⤢ +")
-        self.btn_bigger.setToolTip(tr("board_scale_up"))
-        self.btn_bigger.clicked.connect(lambda: self._scale_selected(SCALE_FACTOR))
-        toolbar.addWidget(self.btn_bigger)
-        self.btn_smaller = QToolButton()
-        self.btn_smaller.setText("⤡ −")
-        self.btn_smaller.setToolTip(tr("board_scale_down"))
-        self.btn_smaller.clicked.connect(lambda: self._scale_selected(1 / SCALE_FACTOR))
-        toolbar.addWidget(self.btn_smaller)
+        toolbar.addSpacing(8)
+        # section contextuelle : visible quand un CADRE est sélectionné (color picker + style de bordure)
+        self.frame_controls = QWidget()
+        fc = QHBoxLayout(self.frame_controls)
+        fc.setContentsMargins(0, 0, 0, 0)
+        self.frame_color_btn = QToolButton()
+        self.frame_color_btn.setAutoRaise(True)
+        self.frame_color_btn.setToolTip(tr("board_frame_color"))
+        self.frame_color_btn.clicked.connect(self._pick_frame_color)
+        fc.addWidget(self.frame_color_btn)
+        self.frame_style_combo = QComboBox()
+        self.frame_style_combo.addItem(line_solid_icon(20), tr("board_line_solid"), False)
+        self.frame_style_combo.addItem(line_dashed_icon(20), tr("board_line_dashed"), True)
+        self.frame_style_combo.currentIndexChanged.connect(self._on_style_combo)
+        fc.addWidget(self.frame_style_combo)
+        self.frame_controls.hide()
+        toolbar.addWidget(self.frame_controls)
         toolbar.addSpacing(8)
         self.btn_delete = QToolButton()
         self.btn_delete.setText("✕")
@@ -386,7 +404,7 @@ class BoardDialog(QDialog):
         """Recrée tous les items du canvas (encadrements puis images) depuis le projet."""
         self.scene.clear()
         for entry in self.project.list_board_frames():
-            self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom, on_group_move=self._move_group))
+            self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom, on_group_move=self._move_group, on_style=self._on_frame_style))
         for entry in self.project.list_board_images():
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if pixmap.isNull():
@@ -396,13 +414,14 @@ class BoardDialog(QDialog):
         for entry in self.project.list_board_texts():
             self.scene.addItem(BoardTextItem(entry, on_geom=self._on_text_geom, on_content=self._on_text_content))
         QShortcut(QKeySequence("G"), self, self.group_selected)
+        self.scene.selectionChanged.connect(self._update_selection_toolbar)
 
     def add_frame(self, title: str = "", color: str = "#e8862e", dashed: bool = False) -> dict:
         """Ajoute un encadrement au board (titre/couleur/pointillé), l'affiche au centre de la vue, persiste. Retourne l'entrée."""
         center = self.view.mapToScene(self.view.viewport().rect().center())
         entry = self.project.add_board_frame(title=title or tr("board_frame_default"), color=color, dashed=dashed)
         self.project.set_board_frame_geom(entry["id"], x=center.x() - 160, y=center.y() - 100)
-        frame = BoardFrame(self.project.list_board_frames()[-1], on_geom=self._on_frame_geom, on_group_move=self._move_group)
+        frame = BoardFrame(self.project.list_board_frames()[-1], on_geom=self._on_frame_geom, on_group_move=self._move_group, on_style=self._on_frame_style)
         self.scene.addItem(frame)
         self.changed.emit()
         return entry
@@ -441,7 +460,7 @@ class BoardDialog(QDialog):
             w=rect.width() + 2 * margin, h=rect.height() + 2 * margin,
             image_ids=ids,
         )
-        self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom, on_group_move=self._move_group))
+        self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom, on_group_move=self._move_group, on_style=self._on_frame_style))
         self.changed.emit()
         return entry
 
@@ -477,7 +496,8 @@ class BoardDialog(QDialog):
             self.changed.emit()
 
     def _fit_frame_to_content(self, frame: BoardFrame) -> None:
-        """Agrandit le cadre pour englober toutes ses images (marge incluse) et persiste la géométrie."""
+        """Agrandit le cadre pour englober toutes ses images (marge incluse) ; le rect reste ancré en (0,0)
+        et le titre reste en haut à gauche du cadre. Persiste la géométrie."""
         rect = None
         for item in self.scene.items():
             if isinstance(item, BoardItem) and item.entry_id in frame.image_ids:
@@ -487,8 +507,44 @@ class BoardDialog(QDialog):
             return
         margin = 16.0
         local = frame.mapRectFromScene(QRectF(rect.left() - margin, rect.top() - margin, rect.width() + 2 * margin, rect.height() + 2 * margin))
-        frame.setRect(local)
+        frame.setPos(frame.pos() + local.topLeft())
+        frame.setRect(0, 0, local.width(), local.height())
+        frame.title_item.setPos(4, -20)
         self.project.set_board_frame_geom(frame.entry_id, x=frame.pos().x(), y=frame.pos().y(), w=local.width(), h=local.height())
+
+    def _update_selection_toolbar(self) -> None:
+        """Affiche la section « cadre » (couleur + style de bordure) quand un cadre est sélectionné, sinon la masque."""
+        item = self._selected_item()
+        is_frame = isinstance(item, BoardFrame)
+        self.frame_controls.setVisible(is_frame)
+        if not is_frame:
+            return
+        entry = board_core.get_frame(self.project.data, item.entry_id) or {}
+        self.frame_color_btn.setIcon(color_icon(entry.get("color") or "#e8862e", 18))
+        self.frame_style_combo.blockSignals(True)
+        self.frame_style_combo.setCurrentIndex(1 if entry.get("dashed") else 0)
+        self.frame_style_combo.blockSignals(False)
+
+    def _pick_frame_color(self) -> None:
+        """Color picker du cadre sélectionné (QColorDialog) puis persistance."""
+        item = self._selected_item()
+        if not isinstance(item, BoardFrame):
+            return
+        entry = board_core.get_frame(self.project.data, item.entry_id) or {}
+        color = QColorDialog.getColor(QColor(entry.get("color") or "#e8862e"), self, tr("board_frame_color"))
+        if color.isValid():
+            self.set_frame_color(item.entry_id, color.name())
+
+    def _on_style_combo(self, index: int) -> None:
+        """Combo style de bordure (icône pleine/pointillée) : applique au cadre sélectionné."""
+        item = self._selected_item()
+        if isinstance(item, BoardFrame):
+            self.set_frame_dashed(item.entry_id, bool(self.frame_style_combo.itemData(index)))
+
+    def _on_frame_style(self, frame_id: str, title: str) -> None:
+        """Persiste le titre du cadre édité au double-clic."""
+        self.project.set_board_frame_style(frame_id, title=title)
+        self.changed.emit()
 
     def rename_frame(self, frame_id: str, title: str) -> None:
         """Renomme un encadrement (persisté) et met à jour son titre affiché."""

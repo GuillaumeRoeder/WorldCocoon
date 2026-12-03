@@ -128,3 +128,21 @@ def text_icon(size: int = 24) -> QIcon:
     painter.drawLine(QPoint(int(s * 0.50), int(s * 0.24)), QPoint(int(s * 0.50), int(s * 0.80)))
     painter.end()
     return QIcon(pixmap)
+
+
+def line_solid_icon(size: int = 24, color: str = "#888888") -> QIcon:
+    """Icône « ligne pleine » : un trait horizontal continu."""
+    pixmap, painter = _base_pixmap(size)
+    painter.setPen(QPen(QColor(color), max(2, size // 8), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+    painter.drawLine(QPoint(int(size * 0.10), size // 2), QPoint(int(size * 0.90), size // 2))
+    painter.end()
+    return QIcon(pixmap)
+
+
+def line_dashed_icon(size: int = 24, color: str = "#888888") -> QIcon:
+    """Icône « pointillé » : un trait horizontal en pointillés."""
+    pixmap, painter = _base_pixmap(size)
+    painter.setPen(QPen(QColor(color), max(2, size // 8), Qt.PenStyle.DashLine, Qt.PenCapStyle.RoundCap))
+    painter.drawLine(QPoint(int(size * 0.10), size // 2), QPoint(int(size * 0.90), size // 2))
+    painter.end()
+    return QIcon(pixmap)
