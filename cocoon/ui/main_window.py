@@ -1190,6 +1190,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         dialog = StickerDialog(self.project, self)
         dialog.changed.connect(self._reload_tree)
         dialog.changed.connect(self._update_doc_header)
+        dialog.changed.connect(self.characters_panel.refresh)
         dialog.exec()
 
     def _ensure_project(self) -> bool:

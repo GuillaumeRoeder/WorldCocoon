@@ -40,45 +40,38 @@ IMAGE_FILTER = "Images (*.png *.jpg *.jpeg *.gif *.bmp *.webp *.svg)"
 
 
 class HandleItem(QGraphicsRectItem):
-    """Poignée de redimensionnement à la souris (petit carré au coin bas-droit d'un item sélectionné)."""
+    """Poignée de redimensionnement purement VISUELLE (petit carré au coin bas-droit d'un item sélectionné).
+
+    Elle n'intercepte pas la souris (NoButton) : c'est l'item parent qui gère le resize
+    dans toute la zone du coin (mousePress/mouseMove), donc aucun risque de déplacer l'item
+    au lieu de le redimensionner.
+    """
 
     SIZE = 10
+    ZONE = 24  # zone cliquable de resize autour du coin, en unités item
 
     def __init__(self, parent_item):
-        """Crée la poignée enfant de `parent_item` (BoardItem ou BoardFrame), cachée par défaut."""
+        """Crée la poignée visuelle enfant de `parent_item` (BoardItem ou BoardFrame), cachée par défaut."""
         super().__init__(-self.SIZE / 2, -self.SIZE / 2, self.SIZE, self.SIZE, parent_item)
         self.parent_item = parent_item
         self._lock = False
         self.setBrush(QBrush(QColor(255, 255, 255)))
         self.setPen(QPen(QColor(30, 30, 30)))
         self.setZValue(10)
-        self.setFlags(
-            QGraphicsRectItem.GraphicsItemFlag.ItemIsMovable
-            | QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges
-        )
+        self.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         self.hide()
-
-    def itemChange(self, change, value):
-        """Au déplacement de la poignée, redimensionne le parent (puis repose la poignée au coin)."""
-        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and not self._lock:
-            self._lock = True
-            try:
-                self.parent_item.resize_from_handle(value.x(), value.y())
-                self.setPos(self.parent_item.handle_anchor())
-            finally:
-                self._lock = False
-        return super().itemChange(change, value)
 
 
 class BoardItem(QGraphicsPixmapItem):
     """Image du board : déplaçable/sélectionnable, redimensionnable à la souris (poignée), persistée via `on_geom`."""
 
-    def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None, on_released=None):
+    def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None, on_released=None, on_hover=None):
         """Crée l'item à partir d'une entrée {id, file, x, y, scale} et de son pixmap."""
         super().__init__(pixmap)
         self.entry_id = entry["id"]
         self._on_geom = on_geom
         self._on_released = on_released
+        self._on_hover = on_hover
         self.setFlags(
             QGraphicsPixmapItem.GraphicsItemFlag.ItemIsMovable
             | QGraphicsPixmapItem.GraphicsItemFlag.ItemIsSelectable
@@ -116,7 +109,7 @@ class BoardItem(QGraphicsPixmapItem):
             pos = self.mapFromScene(event.scenePos())
             w = self.pixmap().width()
             h = self.pixmap().height()
-            if pos.x() >= w - HandleItem.SIZE * 2 and pos.y() >= h - HandleItem.SIZE * 2:
+            if pos.x() >= w - HandleItem.ZONE and pos.y() >= h - HandleItem.ZONE:
                 self._resizing = True
                 event.accept()
                 return
@@ -127,12 +120,12 @@ class BoardItem(QGraphicsPixmapItem):
         if self._resizing:
             pos = self.mapFromScene(event.scenePos())
             self.resize_from_handle(pos.x(), pos.y())
-            self.handle._lock = True
             self.handle.setPos(self.handle_anchor())
-            self.handle._lock = False
             event.accept()
             return
         super().mouseMoveEvent(event)
+        if self._on_hover is not None:
+            self._on_hover(self)
 
     def mouseReleaseEvent(self, event) -> None:
         """Fin du drag (ou du resize) : notifie le dialog pour assigner l'image à un cadre."""
@@ -166,7 +159,6 @@ class BoardFrame(QGraphicsRectItem):
             | QGraphicsRectItem.GraphicsItemFlag.ItemSendsGeometryChanges
         )
         self.title_item = QGraphicsTextItem(entry.get("title") or "", self)
-        self.title_item.setPos(4, -20)
         self.title_item.setTextInteractionFlags(Qt.TextInteractionFlag.TextEditorInteraction)
         self.title_item.document().contentsChanged.connect(self._persist_title)
         self._resizing = False
@@ -178,7 +170,7 @@ class BoardFrame(QGraphicsRectItem):
         """Clic dans le coin bas-droit (zone de la poignée) = début du redimensionnement, pas un déplacement."""
         if event.button() == Qt.MouseButton.LeftButton:
             pos = self.mapFromScene(event.scenePos())
-            if pos.x() >= self.rect().width() - HandleItem.SIZE * 2 and pos.y() >= self.rect().height() - HandleItem.SIZE * 2:
+            if pos.x() >= self.rect().width() - HandleItem.ZONE and pos.y() >= self.rect().height() - HandleItem.ZONE:
                 self._resizing = True
                 event.accept()
                 return
@@ -189,9 +181,7 @@ class BoardFrame(QGraphicsRectItem):
         if self._resizing:
             pos = self.mapFromScene(event.scenePos())
             self.resize_from_handle(pos.x(), pos.y())
-            self.handle._lock = True
             self.handle.setPos(self.handle_anchor())
-            self.handle._lock = False
             event.accept()
             return
         super().mouseMoveEvent(event)
@@ -226,6 +216,11 @@ class BoardFrame(QGraphicsRectItem):
         font = QFont(self.title_item.font())
         font.setPointSize(entry.get("title_size", 16))
         self.title_item.setFont(font)
+        self._place_title()
+
+    def _place_title(self) -> None:
+        """Ancre le titre en haut à gauche, AU-DESSUS du cadre (selon la hauteur réelle du texte)."""
+        self.title_item.setPos(4, -self.title_item.boundingRect().height() - 4)
 
     def handle_anchor(self) -> QPointF:
         """Position de la poignée : coin bas-droit du cadre."""
@@ -238,8 +233,9 @@ class BoardFrame(QGraphicsRectItem):
             self._on_geom(self.entry_id, self.pos().x(), self.pos().y(), self.rect().width(), self.rect().height())
 
     def itemChange(self, change, value):
-        """Persiste la position au déplacement (et déplace les images groupées du même delta) ; poignée selon la sélection."""
-        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange:
+        """Persiste la position au déplacement (et déplace les images groupées du même delta) ; poignée selon la sélection.
+        Pendant un aperçu live (`_previewing`) rien n'est persisté ni déplacé."""
+        if change == QGraphicsItem.GraphicsItemChange.ItemPositionChange and not getattr(self, "_previewing", False):
             delta = value - self.pos()
             if self._on_group_move is not None and (delta.x() or delta.y()):
                 self._on_group_move(self.entry_id, delta.x(), delta.y())
@@ -285,16 +281,19 @@ class BoardTextItem(QGraphicsTextItem):
 
 
 class BoardView(QGraphicsView):
-    """Vue du canvas : accepte le drag&drop de fichiers image, zoom à la molette, fond uni ou quadrillé."""
+    """Vue du canvas : drag&drop de fichiers image, zoom à la molette, sélection multiple par zone
+    (rubber band), pan au Alt+clic, fond uni ou quadrillé, double-clic sur le vide = nouveau bloc de texte."""
 
     filesDropped = Signal(list)
+    textAtRequested = Signal(QPointF)
 
     def __init__(self, scene: QGraphicsScene, parent=None):
-        """Configure la vue : drops acceptés, rendu lissé, scène large pour déplacer librement."""
+        """Configure la vue : drops acceptés, rendu lissé, rubber band, scène large pour déplacer librement."""
         super().__init__(scene, parent)
         self.setAcceptDrops(True)
         self.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.AnchorUnderMouse)
+        self.setDragMode(QGraphicsView.DragMode.RubberBandDrag)
         self._grid = False
         self._panning = False
         self._pan_last = None
@@ -385,6 +384,14 @@ class BoardView(QGraphicsView):
             return
         super().mouseReleaseEvent(event)
 
+    def mouseDoubleClickEvent(self, event) -> None:
+        """Double-clic sur le canvas vide : demande la création d'un bloc de texte à la position du clic."""
+        if event.button() == Qt.MouseButton.LeftButton and self.itemAt(event.position().toPoint()) is None:
+            self.textAtRequested.emit(self.mapToScene(event.position().toPoint()))
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
 
 class BoardDialog(QDialog):
     """Fenêtre du board du projet : canvas + barre d'outils (ajouter, zoom, taille, fond, supprimer)."""
@@ -467,6 +474,9 @@ class BoardDialog(QDialog):
         self.scene = QGraphicsScene(self)
         self.view = BoardView(self.scene, self)
         self.view.filesDropped.connect(self.add_image_files)
+        self.view.textAtRequested.connect(self.add_text_at)
+        self._hover_frame = None
+        self._hover_saved = None
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._on_canvas_context_menu)
         layout.addWidget(self.view)
@@ -475,13 +485,15 @@ class BoardDialog(QDialog):
     def reload(self) -> None:
         """Recrée tous les items du canvas (encadrements puis images) depuis le projet."""
         self.scene.clear()
+        self._hover_frame = None
+        self._hover_saved = None
         for entry in self.project.list_board_frames():
             self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom, on_group_move=self._move_group, on_style=self._on_frame_style))
         for entry in self.project.list_board_images():
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if pixmap.isNull():
                 continue
-            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame)
+            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover)
             self.scene.addItem(item)
         for entry in self.project.list_board_texts():
             self.scene.addItem(BoardTextItem(entry, on_geom=self._on_text_geom, on_content=self._on_text_content))
@@ -501,8 +513,15 @@ class BoardDialog(QDialog):
     def add_text(self, text: str = "") -> dict:
         """Ajoute un bloc de texte au centre de la vue (éditable au double-clic), persisté. Retourne l'entrée."""
         center = self.view.mapToScene(self.view.viewport().rect().center())
-        entry = self.project.add_board_text(text=text, x=center.x(), y=center.y())
-        self.scene.addItem(BoardTextItem(entry, on_geom=self._on_text_geom, on_content=self._on_text_content))
+        return self.add_text_at(center, text=text)
+
+    def add_text_at(self, pos: QPointF, text: str = "") -> dict:
+        """Ajoute un bloc de texte à la position `pos` (double-clic sur le canvas), sélectionné et en édition. Retourne l'entrée."""
+        entry = self.project.add_board_text(text=text, x=pos.x(), y=pos.y())
+        item = BoardTextItem(entry, on_geom=self._on_text_geom, on_content=self._on_text_content)
+        self.scene.addItem(item)
+        item.setSelected(True)
+        item.setFocus(Qt.FocusReason.MouseFocusReason)
         self.changed.emit()
         return entry
 
@@ -545,44 +564,102 @@ class BoardDialog(QDialog):
             if isinstance(item, BoardItem) and item.entry_id in entry.get("images", []):
                 item.setPos(item.pos().x() + dx, item.pos().y() + dy)
 
-    def _assign_item_to_frame(self, item: BoardItem) -> None:
-        """Au lâcher d'une image : l'assigne au cadre qui contient son centre (ou la retire de tous les cadres), et ajuste le cadre au contenu."""
-        center = item.sceneBoundingRect().center()
-        target = None
+    def _frame_at(self, item: BoardItem, include_current: bool = True) -> BoardFrame | None:
+        """Retourne le premier cadre dont le rectangle intersecte celui de l'image (test d'intersection, pas le centre)."""
+        rect = item.sceneBoundingRect()
         for candidate in self.scene.items():
-            if isinstance(candidate, BoardFrame) and candidate.sceneBoundingRect().contains(center):
-                target = candidate
-                break
+            if isinstance(candidate, BoardFrame) and candidate.sceneBoundingRect().intersects(rect):
+                return candidate
+        return None
+
+    def _on_item_hover(self, item: BoardItem) -> None:
+        """Pendant le drag d'une image : le cadre intersecté GRANDIT EN DIRECT pour montrer la taille
+        qu'il aura au lâcher (rien n'est persisté). Si l'image s'éloigne, le cadre reprend sa taille."""
+        target = self._frame_at(item)
+        if target is None:
+            self._restore_hover()
+            return
+        fit = self._compute_fit(target, extra=(item,))
+        if fit is None:
+            self._restore_hover()
+            return
+        if self._hover_frame is not target:
+            self._restore_hover()
+            self._hover_frame = target
+            self._hover_saved = (target.pos(), target.rect().width(), target.rect().height())
+        new_pos, w, h = fit
+        target._previewing = True
+        target.setPos(new_pos)
+        target.setRect(0, 0, w, h)
+        target._place_title()
+        target.handle.setPos(target.handle_anchor())
+        target._previewing = False
+
+    def _restore_hover(self) -> None:
+        """Restaure la géométrie d'origine du cadre qui était en aperçu live (sans persister)."""
+        if self._hover_frame is not None and self._hover_saved is not None:
+            pos, w, h = self._hover_saved
+            frame = self._hover_frame
+            frame._previewing = True
+            frame.setPos(pos)
+            frame.setRect(0, 0, w, h)
+            frame._place_title()
+            frame.handle.setPos(frame.handle_anchor())
+            frame._previewing = False
+        self._hover_frame = None
+        self._hover_saved = None
+
+    def _assign_item_to_frame(self, item: BoardItem) -> None:
+        """Au lâcher d'une image : l'assigne au cadre qu'elle intersecte (ou la retire de tous les cadres),
+        applique la taille aperçue (ou restaure le cadre si l'image est sortie)."""
+        target = self._frame_at(item)
         changed = False
         for frame in [f for f in self.scene.items() if isinstance(f, BoardFrame)]:
             if item.entry_id in frame.image_ids and frame is not target:
                 frame.image_ids.remove(item.entry_id)
                 self.project.set_board_frame_images(frame.entry_id, frame.image_ids)
                 changed = True
-        if target is not None and item.entry_id not in target.image_ids:
-            target.image_ids.append(item.entry_id)
-            self.project.set_board_frame_images(target.entry_id, target.image_ids)
-            self._fit_frame_to_content(target)
-            changed = True
+        if target is not None:
+            if item.entry_id not in target.image_ids:
+                target.image_ids.append(item.entry_id)
+                self.project.set_board_frame_images(target.entry_id, target.image_ids)
+                changed = True
+            if self._hover_frame is target and self._hover_saved is not None:
+                # aperçu live actif : on applique exactement la géométrie aperçue (sans rajouter de marge)
+                self.project.set_board_frame_geom(target.entry_id, x=target.pos().x(), y=target.pos().y(), w=target.rect().width(), h=target.rect().height())
+            else:
+                self._fit_frame_to_content(target)
+        else:
+            self._restore_hover()
+        self._hover_frame = None
+        self._hover_saved = None
         if changed:
             self.changed.emit()
 
-    def _fit_frame_to_content(self, frame: BoardFrame) -> None:
-        """Agrandit le cadre pour englober toutes ses images (marge incluse) ; le rect reste ancré en (0,0)
-        et le titre reste en haut à gauche du cadre. Persiste la géométrie."""
-        rect = None
+    def _compute_fit(self, frame: BoardFrame, extra=()) -> tuple | None:
+        """Calcule (sans appliquer) la géométrie que prendrait le cadre pour englober son rectangle actuel
+        ET ses images (+ `extra`), marge incluse : le cadre ne peut que grandir. Retourne (position, largeur, hauteur)."""
+        rect = frame.sceneBoundingRect()
+        ids = set(frame.image_ids)
         for item in self.scene.items():
-            if isinstance(item, BoardItem) and item.entry_id in frame.image_ids:
-                r = item.sceneBoundingRect()
-                rect = r if rect is None else rect.united(r)
-        if rect is None:
-            return
+            if isinstance(item, BoardItem) and (item.entry_id in ids or item in extra):
+                rect = rect.united(item.sceneBoundingRect())
         margin = 16.0
         local = frame.mapRectFromScene(QRectF(rect.left() - margin, rect.top() - margin, rect.width() + 2 * margin, rect.height() + 2 * margin))
-        frame.setPos(frame.pos() + local.topLeft())
-        frame.setRect(0, 0, local.width(), local.height())
-        frame.title_item.setPos(4, -20)
-        self.project.set_board_frame_geom(frame.entry_id, x=frame.pos().x(), y=frame.pos().y(), w=local.width(), h=local.height())
+        return (frame.pos() + local.topLeft(), local.width(), local.height())
+
+    def _fit_frame_to_content(self, frame: BoardFrame) -> None:
+        """Agrandit le cadre pour englober toutes ses images (marge incluse) ; le rect reste ancré en (0,0)
+        et le titre reste ancré en haut à gauche au-dessus du cadre. Persiste la géométrie."""
+        fit = self._compute_fit(frame)
+        if fit is None:
+            return
+        new_pos, w, h = fit
+        frame.setPos(new_pos)
+        frame.setRect(0, 0, w, h)
+        frame._place_title()
+        frame.handle.setPos(frame.handle_anchor())
+        self.project.set_board_frame_geom(frame.entry_id, x=new_pos.x(), y=new_pos.y(), w=w, h=h)
 
     def _update_selection_toolbar(self) -> None:
         """Affiche la section « cadre » (couleur + style de bordure) quand un cadre est sélectionné, sinon la masque."""
@@ -679,7 +756,7 @@ class BoardDialog(QDialog):
             entry = self.project.add_board_image(path)
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if not pixmap.isNull():
-                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame)
+                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover)
                 item.setPos(40 + 24 * len(entries), 40 + 24 * len(entries))
                 self.scene.addItem(item)
             entries.append(entry)
