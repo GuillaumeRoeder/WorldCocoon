@@ -146,3 +146,36 @@ def line_dashed_icon(size: int = 24, color: str = "#888888") -> QIcon:
     painter.drawLine(QPoint(int(size * 0.10), size // 2), QPoint(int(size * 0.90), size // 2))
     painter.end()
     return QIcon(pixmap)
+
+
+def map_icon(size: int = 24, color: str = "#888888") -> QIcon:
+    """Icône « carte » (board) : une carte pliée avec un repère de localisation."""
+    pixmap, painter = _base_pixmap(size)
+    pen = QPen(QColor(color), max(2, size // 10), Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    s = size
+    painter.drawPolygon(QPolygon([
+        QPoint(int(s * 0.10), int(s * 0.22)), QPoint(int(s * 0.38), int(s * 0.12)),
+        QPoint(int(s * 0.62), int(s * 0.22)), QPoint(int(s * 0.90), int(s * 0.12)),
+        QPoint(int(s * 0.90), int(s * 0.80)), QPoint(int(s * 0.62), int(s * 0.90)),
+        QPoint(int(s * 0.38), int(s * 0.80)), QPoint(int(s * 0.10), int(s * 0.90)),
+    ]))
+    painter.drawLine(QPoint(int(s * 0.38), int(s * 0.12)), QPoint(int(s * 0.38), int(s * 0.80)))
+    painter.drawLine(QPoint(int(s * 0.62), int(s * 0.22)), QPoint(int(s * 0.62), int(s * 0.90)))
+    painter.setBrush(QColor(color))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawEllipse(QPoint(int(s * 0.50), int(s * 0.45)), int(s * 0.09), int(s * 0.09))
+    painter.end()
+    return QIcon(pixmap)
+
+
+def head_icon(size: int = 24, color: str = "#888888") -> QIcon:
+    """Petit symbole de tête (personnage) : un cercle (tête) sur un demi-cercle (épaules)."""
+    pixmap, painter = _base_pixmap(size)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(color))
+    painter.drawEllipse(QPoint(int(size * 0.5), int(size * 0.30)), int(size * 0.20), int(size * 0.20))
+    painter.drawEllipse(QPoint(int(size * 0.5), int(size * 0.92)), int(size * 0.36), int(size * 0.36))
+    painter.end()
+    return QIcon(pixmap)

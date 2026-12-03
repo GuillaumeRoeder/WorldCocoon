@@ -37,6 +37,26 @@ def run() -> None:
         _c = _QPoint(24 + _pix.width() // 2, win.home.height() - 24 - _pix.height() // 2)
         assert win.home.childAt(_c) is not win.home.decor_label
 
+        # --- corbeille TOUJOURS en bas des arborescences (dernier item racine) ---
+        from cocoon.ui.base_tree import TRASH_ID
+        for tree in (win.tree, win.side.wiki_tree):
+            root = tree.invisibleRootItem()
+            last = root.child(root.childCount() - 1)
+            assert last.data(0, 1) == TRASH_ID or "Corbeille" in last.text(0) or "\U0001f5d1" in last.text(0)
+
+        # --- icône de tête à côté du titre du panneau personnages ---
+        assert win.characters_panel.title_icon.pixmap() is not None
+        assert not win.characters_panel.title_icon.pixmap().isNull()
+
+        # --- la barre Ctrl+F ne dépasse jamais de la zone éditeur (fenêtre étroite) ---
+        win.open_find_bar()
+        assert win.find_bar.isVisible()
+        win.editor_container.resize(320, 300)
+        QApplication.processEvents()
+        assert 0 <= win.find_bar.x()
+        assert win.find_bar.x() + win.find_bar.width() <= win.editor_container.width()
+        win.find_bar.close_bar()
+
     print("test_ui_misc OK")
 
 

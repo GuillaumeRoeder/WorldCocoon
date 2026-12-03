@@ -84,7 +84,7 @@ class BoardItem(QGraphicsPixmapItem):
     """Image du board : déplaçable/sélectionnable, redimensionnable par les BOUTONS Taille ± de la barre,
     persistée via `on_geom`."""
 
-    def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None, on_released=None, on_hover=None, on_shake=None):
+    def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None, on_released=None, on_hover=None, on_shake=None, on_press=None):
         """Crée l'item à partir d'une entrée {id, file, x, y, scale} et de son pixmap."""
         super().__init__(pixmap)
         self.entry_id = entry["id"]
@@ -92,6 +92,7 @@ class BoardItem(QGraphicsPixmapItem):
         self._on_released = on_released
         self._on_hover = on_hover
         self._on_shake = on_shake
+        self._on_press = on_press
         self._move_hist = []
         self._ejected = False  # True après un secouement : l'image ne rentre plus dans un cadre pendant ce drag
         self.setFlags(
@@ -109,8 +110,10 @@ class BoardItem(QGraphicsPixmapItem):
         return super().itemChange(change, value)
 
     def mousePressEvent(self, event) -> None:
-        """Nouveau drag : on réinitialise l'éjection. Alt+clic / bouton central = pan ; sinon déplacement."""
+        """Nouveau clic/drag : on réinitialise l'éjection et le bannissement des cadres. Alt+clic / bouton central = pan."""
         self._ejected = False
+        if self._on_press is not None:
+            self._on_press(self)
         if _forward_pan_to_view(self, event):
             return
         super().mousePressEvent(event)
@@ -522,6 +525,8 @@ class BoardDialog(QDialog):
         self.view.textAtRequested.connect(self.add_text_at)
         self._hover_frame = None
         self._hover_saved = None
+        self._banished = set()  # cadres interdits de réassignation jusqu'au prochain clic
+        QShortcut(QKeySequence.Save, self, self._save)
         self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.view.customContextMenuRequested.connect(self._on_canvas_context_menu)
         layout.addWidget(self.view)
@@ -563,7 +568,7 @@ class BoardDialog(QDialog):
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if pixmap.isNull():
                 continue
-            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake)
+            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake, on_press=self._on_item_press)
             item.setZValue(entry.get("z", 0))
             self.scene.addItem(item)
         for entry in self.project.list_board_texts():
@@ -643,7 +648,7 @@ class BoardDialog(QDialog):
         center = rect.center()
         member = None
         for candidate in self.scene.items():
-            if not isinstance(candidate, BoardFrame):
+            if not isinstance(candidate, BoardFrame) or candidate.entry_id in self._banished:
                 continue
             if candidate.sceneBoundingRect().contains(center):
                 return candidate
@@ -691,17 +696,31 @@ class BoardDialog(QDialog):
         self._hover_frame = None
         self._hover_saved = None
 
-    def _on_item_shake(self, item: BoardItem) -> None:
-        """Secouer une image qui est dans un cadre l'en éjecte (retirée de tous les cadres, cadres réajustés au contenu)."""
+    def _save(self) -> None:
+        """Ctrl+S dans le canvas : sauvegarde le projet (cocon)."""
+        self.project.save()
+
+    def _on_item_press(self, item: BoardItem) -> None:
+        """Nouveau clic sur une image : lève le bannissement des cadres (on peut se réassigner)."""
+        self._banished.clear()
+
+    def _ungroup_item(self, item: BoardItem) -> None:
+        """Dégrouper : sort l'image de tous ses cadres (réajustés au contenu) et BANNIT ces cadres :
+        l'image ne s'y réassignera pas tant qu'on n'a pas lâché et recliqué dessus."""
         changed = False
         for frame in [f for f in self.scene.items() if isinstance(f, BoardFrame)]:
             if item.entry_id in frame.image_ids:
                 frame.image_ids.remove(item.entry_id)
                 self.project.set_board_frame_images(frame.entry_id, frame.image_ids)
+                self._banished.add(frame.entry_id)
                 self._fit_frame_to_content(frame)
                 changed = True
         if changed:
             self.changed.emit()
+
+    def _on_item_shake(self, item: BoardItem) -> None:
+        """Secouer une image qui est dans un cadre l'en éjecte (dégrouper + bannissement)."""
+        self._ungroup_item(item)
 
     def _assign_item_to_frame(self, item: BoardItem) -> None:
         """Au lâcher d'une image : l'assigne au cadre qu'elle intersecte (ou la retire de tous les cadres),
@@ -856,7 +875,7 @@ class BoardDialog(QDialog):
             entry = self.project.add_board_image(path)
             pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
             if not pixmap.isNull():
-                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake)
+                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake, on_press=self._on_item_press)
                 if pos is not None:
                     item.setPos(pos.x() - pixmap.width() * item.scale() / 2 + 24 * len(entries),
                                 pos.y() - pixmap.height() * item.scale() / 2 + 24 * len(entries))
@@ -983,6 +1002,8 @@ class BoardDialog(QDialog):
         if not isinstance(item, BoardItem):
             return
         menu = QMenu(self)
+        action_ungroup = menu.addAction(tr("board_ungroup"))
+        menu.addSeparator()
         action_front = menu.addAction(tr("board_z_front"))
         action_forward = menu.addAction(tr("board_z_forward"))
         action_backward = menu.addAction(tr("board_z_backward"))
@@ -994,6 +1015,8 @@ class BoardDialog(QDialog):
             self.project.remove_board_image(item.entry_id)
             self.scene.removeItem(item)
             self.changed.emit()
+        elif chosen == action_ungroup:
+            self._ungroup_item(item)
         elif chosen == action_front:
             self._set_z_order(item, "front")
         elif chosen == action_forward:
