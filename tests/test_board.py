@@ -295,11 +295,12 @@ def run() -> None:
         item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         dlg._assign_item_to_frame(item_p)
         assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        # seuil à 3 px : ±4px déclenchent, ±2px ne déclenchent pas
-        for _sx in (0, 2, 0, 2, 0):
+        # sensibilité d'origine : ±2px ne déclenchent pas (amplitude < 4px)
+        for _sx in (0, 2, 0, 2, 0, 2, 0):
             item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
         assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        for _sx in (0, 4, 0, 4, 0):
+        # 4 inversions à ±10px en moins de 0,6s déclenchent
+        for _sx in (0, 10, 0, 10, 0, 10, 0):
             item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         # éjection collante : tant qu'on reste cliqué, l'image secouée ne rentre plus dans un cadre

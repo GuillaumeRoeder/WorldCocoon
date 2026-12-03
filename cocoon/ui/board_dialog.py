@@ -128,19 +128,19 @@ class BoardItem(QGraphicsPixmapItem):
         """Détecte un secouement (allers-retours rapides) pendant le drag : éjecte l'image de son cadre."""
         now = time.monotonic()
         self._move_hist.append((now, scene_pos.x(), scene_pos.y()))
-        self._move_hist = [m for m in self._move_hist if now - m[0] <= 1.0]
-        if len(self._move_hist) < 4 or self._on_shake is None:
+        self._move_hist = [m for m in self._move_hist if now - m[0] <= 0.6]
+        if len(self._move_hist) < 6 or self._on_shake is None:
             return
         signs = []
         for (_, x0, y0), (_, x1, y1) in zip(self._move_hist, self._move_hist[1:]):
             dx, dy = x1 - x0, y1 - y0
             if abs(dx) >= abs(dy):
-                if abs(dx) >= 3:  # seuil à 3 px : un va-et-vient franc suffit
+                if abs(dx) >= 4:
                     signs.append(1 if dx > 0 else -1)
-            elif abs(dy) >= 3:
+            elif abs(dy) >= 4:
                 signs.append(1 if dy > 0 else -1)
         reversals = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
-        if reversals >= 2:
+        if reversals >= 4:
             self._move_hist.clear()
             self._ejected = True  # tant qu'on reste cliqué, l'image ne rentre plus dans un cadre
             self._on_shake(self)
