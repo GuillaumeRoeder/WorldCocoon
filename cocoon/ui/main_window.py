@@ -4,7 +4,7 @@ import copy
 import shutil
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, QSize, Qt
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt
 from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -35,6 +35,7 @@ from ..core.manuscript import build_manuscript, iter_nodes
 from ..core.stats import html_to_text
 from ..core.project import DEFAULT_TAB_STOP_CM, EDITOR_WARMTH_MAX, WARMTH_COLORS, WARMTH_TARGETS, Project
 from ..core.recents import add_recent, load_recents, remove_recent
+from ..core.search import replace_in_documents, search_nodes, search_wiki_nodes, word_at_cursor
 from ..core.sound import set_sounds_enabled, sounds_enabled
 from ..core.spell import SpellChecker, split_words
 from ..core import spell as spell_core
@@ -42,9 +43,11 @@ from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
 from .character_panel import CharacterPanel
 from .editor import Editor
+from .find_bar import FindBar
 from .format_bar import FormatBar
 from .home_page import HomePage
 from .icons import logo_icon
+from .search_panel import SearchPanel
 from .project_options import ProjectOptionsDialog
 from .side_panel import SidePanel
 from .spell_highlighter import SpellHighlighter
@@ -113,13 +116,19 @@ class MainWindow(QMainWindow):
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
+        self.side.wiki_search.searchRequested.connect(self._on_wiki_search)
+        self.side.wiki_search.resultActivated.connect(self._open_wiki_from_search)
         self.autocompleter = WordAutocompleter(
             self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
         )
         self.editor.set_autocompleter(self.autocompleter)
         self.editor_container = QWidget()
+        self.editor_container.installEventFilter(self)
         editor_layout = QVBoxLayout(self.editor_container)
         editor_layout.setContentsMargins(0, 0, 0, 0)
+        self.find_bar = FindBar(self.editor_container)
+        self.find_bar.set_editor(self.editor)
+        self.find_bar.setFixedWidth(460)
         self.doc_header = QLabel()
         self.doc_header.setObjectName("doc_header")
         editor_layout.addWidget(self.doc_header)
@@ -147,6 +156,12 @@ class MainWindow(QMainWindow):
         self.left_container = QWidget()
         left_layout = QVBoxLayout(self.left_container)
         left_layout.setContentsMargins(0, 0, 0, 0)
+        self.project_search = SearchPanel(with_replace=True)
+        self.project_search.hide()
+        self.project_search.searchRequested.connect(self._on_project_search)
+        self.project_search.resultActivated.connect(self._open_node_from_search)
+        self.project_search.replaceAllRequested.connect(self._replace_all_in_project)
+        left_layout.addWidget(self.project_search)
         left_layout.addWidget(self.tree)
         self.characters_panel = CharacterPanel()
         left_layout.addWidget(self.characters_panel)
@@ -265,6 +280,13 @@ class MainWindow(QMainWindow):
             self._spell_lang_group.addAction(action)
             self._spell_lang_actions[lang] = action
         menu_view.addSeparator()
+        self.action_find = menu_view.addAction(tr("find_in_editor"))
+        self.action_find.setShortcut("Ctrl+F")
+        self.action_find.triggered.connect(self.open_find_bar)
+        self.action_find_project = menu_view.addAction(tr("find_in_project"))
+        self.action_find_project.setShortcut("Ctrl+Shift+F")
+        self.action_find_project.triggered.connect(self.toggle_project_search)
+        menu_view.addSeparator()
         action_stats = menu_view.addAction(tr("stats_menu"))
         action_stats.triggered.connect(self.open_stats_dialog)
         menu_sound = self.menuBar().addMenu(tr("menu_sound"))
@@ -294,6 +316,9 @@ class MainWindow(QMainWindow):
             self.warmth_color_combo.setItemText(index, tr("warmth_" + color))
         self.format_bar.retranslate()
         self.side.wiki_format_bar.retranslate()
+        self.find_bar.retranslate()
+        self.project_search.retranslate()
+        self.side.wiki_search.retranslate()
         self._build_menus()
         self.action_focus.setChecked(self._focus_mode)
         self.action_sounds.setChecked(sounds_enabled())
@@ -499,6 +524,10 @@ class MainWindow(QMainWindow):
         self.current_wiki = None
         self.pending_docs.clear()
         self.dirty = False
+        self.project_search.hide()
+        self.project_search.clear()
+        self.side.wiki_search.clear()
+        self.find_bar.close_bar()
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -536,6 +565,10 @@ class MainWindow(QMainWindow):
         self.current_wiki = None
         self.pending_docs.clear()
         self.dirty = False
+        self.project_search.hide()
+        self.project_search.clear()
+        self.side.wiki_search.clear()
+        self.find_bar.close_bar()
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -932,9 +965,85 @@ class MainWindow(QMainWindow):
         self.action_focus.setChecked(False)
 
     def _exit_focus_if_active(self) -> None:
-        """Quitte le mode sans distraction si actif (raccourci Échap)."""
+        """Raccourci Échap : ferme d'abord la barre de recherche si ouverte, sinon quitte le mode sans distraction."""
+        if self.find_bar.isVisible():
+            self.find_bar.close_bar()
+            return
         if self._focus_mode:
             self._exit_focus()
+
+    def eventFilter(self, obj, event) -> bool:
+        """Repositionne la barre de recherche flottante en haut à droite de la zone éditeur à chaque redimensionnement."""
+        if obj is self.editor_container and event.type() == QEvent.Type.Resize:
+            self.find_bar.move(self.editor_container.width() - self.find_bar.width() - 8, 8)
+            self.find_bar.raise_()
+        return super().eventFilter(obj, event)
+
+    def open_find_bar(self) -> None:
+        """Ouvre la barre de recherche de l'éditeur (Ctrl+F), pré-remplie avec le mot sous le curseur."""
+        if self.project is None:
+            return
+        self.find_bar.open_bar(word_at_cursor(self.editor.textCursor()))
+
+    def toggle_project_search(self) -> None:
+        """Affiche/masque le panneau de recherche projet (Ctrl+Maj+F) au-dessus de l'arbre des nodes."""
+        if self.project is None:
+            return
+        visible = not self.project_search.isVisible()
+        self.project_search.setVisible(visible)
+        if visible:
+            self.project_search.search_edit.setFocus()
+            self.project_search.search_edit.selectAll()
+
+    def _on_project_search(self, query: str) -> None:
+        """Lance la recherche dans tous les documents du manuscrit et affiche les résultats (node + extrait)."""
+        if self.project is None:
+            self.project_search.set_results([])
+            return
+        self.project_search.set_results(search_nodes(self.project, query, self.pending_docs) if query else [])
+
+    def _open_node_from_search(self, doc_id: str) -> None:
+        """Ouvre dans l'éditeur le node cliqué dans les résultats de recherche projet."""
+        item = self._find_item(doc_id)
+        if item is not None:
+            self._on_tree_clicked(item, 0)
+
+    def _replace_all_in_project(self, query: str, replacement: str) -> None:
+        """Remplace `query` par `replacement` dans tous les documents du projet (écrit selon le mode de sauvegarde)."""
+        if self.project is None or not query:
+            return
+        changed = replace_in_documents(self.project, query, replacement, self.pending_docs)
+        if not changed:
+            return
+        for doc_id, (html, _count) in changed.items():
+            if self._save_mode() == "auto":
+                self.project.save_document(doc_id, html)
+            else:
+                self.pending_docs[doc_id] = html
+        if self.current_doc_id in changed:
+            html = changed[self.current_doc_id][0]
+            self.editor.blockSignals(True)
+            self.editor.setHtml(html)
+            self.editor.blockSignals(False)
+        total = sum(count for _html, count in changed.values())
+        self.project.save()
+        self._touch()
+        self._on_project_search(query)
+        self._update_status()
+        self.statusBar().showMessage(tr("replace_done").format(total, len(changed)), 8000)
+
+    def _on_wiki_search(self, query: str) -> None:
+        """Lance la recherche dans les contenus des wikinodes et affiche les résultats cliquables."""
+        if self.project is None:
+            self.side.wiki_search.set_results([])
+            return
+        self.side.wiki_search.set_results(search_wiki_nodes(self.project, query) if query else [])
+
+    def _open_wiki_from_search(self, wid: str) -> None:
+        """Ouvre dans l'éditeur wiki le wikinode cliqué dans les résultats de recherche wiki."""
+        item = self.side.wiki_tree.find_item(wid)
+        if item is not None:
+            self._on_wiki_clicked(item, 0)
 
     def open_project_options(self) -> None:
         """Ouvre la boîte de dialogue « Options du projet » (renommage) et met à jour titre + récents si validé."""
