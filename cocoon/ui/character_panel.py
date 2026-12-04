@@ -148,6 +148,7 @@ class CharacterPanel(QWidget):
         if dialog.exec():
             fields = dialog.apply()
             self.project.update_character(cid, fields["name"], fields["age"], fields["description"], fields.get("sticker"))
+            self.project.set_character_fields(cid, fields.get("fields", []))
             self.refresh()
             return True
         return False
