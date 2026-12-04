@@ -144,6 +144,41 @@ def run() -> None:
         captured["dlg"].changed.emit()
         assert dot_color() == "#00ff00"
 
+        # --- champs libres de la fiche (titre + taille petit/moyen/grand + texte, persistés, supprimables) ---
+        assert p_ch.list_character_fields(c1["id"]) == []
+        f1 = p_ch.add_character_field(c1["id"], "Surnom", "small", "Ael")
+        f2 = p_ch.add_character_field(c1["id"], "Histoire", "large", "Née en…")
+        assert f1 is not None and f2 is not None
+        stored = Project.open(root).get_character(c1["id"])["fields"]
+        assert [f["title"] for f in stored] == ["Surnom", "Histoire"]
+        assert stored[0]["size"] == "small" and stored[1]["size"] == "large"
+        assert p_ch.add_character_field("inconnu", "x") is None
+        # taille invalide ramenée à medium ; update_character ne touche pas aux champs libres
+        assert p_ch.set_character_fields(c1["id"], [{"id": f1["id"], "title": "Surnom", "size": "huge", "text": "Ael"}]) is True
+        assert Project.open(root).get_character(c1["id"])["fields"][0]["size"] == "medium"
+        p_ch.update_character(c1["id"], "Aeliana", "127", "desc")
+        assert len(Project.open(root).get_character(c1["id"])["fields"]) == 1
+        assert p_ch.remove_character_field(c1["id"], f2["id"]) is True
+        assert p_ch.remove_character_field(c1["id"], f2["id"]) is False
+        assert p_ch.list_character_fields(c1["id"])[0]["id"] == f1["id"]
+        # via la boîte de dialogue : le bouton + ajoute une ligne, apply() retourne les champs
+        dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
+        assert len(dlg._field_rows) == 1
+        dlg.btn_add_field.click()
+        assert len(dlg._field_rows) == 2
+        dlg._field_rows[1]["title_edit"].setText("Arme")
+        dlg._field_rows[1]["size_combo"].setCurrentIndex(dlg._field_rows[1]["size_combo"].findData("large"))
+        dlg._field_rows[1]["text_edit"].setPlainText("Épée de rubis")
+        fields = dlg.apply()["fields"]
+        assert len(fields) == 2 and fields[1]["title"] == "Arme" and fields[1]["size"] == "large"
+        assert p_ch.set_character_fields(c1["id"], fields) is True
+        assert [f["title"] for f in Project.open(root).get_character(c1["id"])["fields"]] == ["Surnom", "Arme"]
+        # suppression d'une ligne directement dans la dialogue
+        dlg2 = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
+        assert len(dlg2._field_rows) == 2
+        dlg2._remove_field_row(dlg2._field_rows[0]["row"])
+        assert len(dlg2.apply()["fields"]) == 1
+
         panel.set_project(None)
         assert panel.list.count() == 0 and not panel.btn_add.isEnabled()
         panel.set_project(winCh.project)

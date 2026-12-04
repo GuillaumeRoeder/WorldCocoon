@@ -35,6 +35,9 @@ def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+CHARACTER_FIELD_SIZES = ("small", "medium", "large")  # tailles possibles d'un champ libre de fiche personnage
+
+
 def _normalize(data: dict) -> dict:
     """Normalise le dict du projet à l'ouverture : corbeilles par défaut et migration de l'ancien wiki catégories/notes en wikinodes."""
     data.setdefault("trash", [])
@@ -649,6 +652,60 @@ class Project:
         character["age"] = age
         character["description"] = description
         character["sticker"] = sticker
+        self.save()
+        return True
+
+    def list_character_fields(self, cid: str) -> list:
+        """Retourne les champs libres d'une fiche personnage (liste de {id, title, size, text}, vide si aucune)."""
+        character = self.get_character(cid)
+        if character is None:
+            return []
+        return [dict(f) for f in character.get("fields", [])]
+
+    def add_character_field(self, cid: str, title: str = "", size: str = "medium", text: str = "") -> dict | None:
+        """Ajoute un champ libre à une fiche personnage (persisté) et le retourne ; None si fiche absente."""
+        character = self.get_character(cid)
+        if character is None:
+            return None
+        field = {
+            "id": new_id(),
+            "title": (title or "").strip(),
+            "size": size if size in CHARACTER_FIELD_SIZES else "medium",
+            "text": text or "",
+        }
+        character.setdefault("fields", []).append(field)
+        self.save()
+        return field
+
+    def set_character_fields(self, cid: str, fields: list) -> bool:
+        """Remplace tous les champs libres d'une fiche (liste de {id?, title, size, text}, normalisée et persistée) ; True si fiche trouvée."""
+        character = self.get_character(cid)
+        if character is None:
+            return False
+        normalized = []
+        for f in fields or []:
+            fid = str(f.get("id") or "").strip() or new_id()
+            size = str(f.get("size") or "medium")
+            normalized.append({
+                "id": fid,
+                "title": str(f.get("title") or "").strip(),
+                "size": size if size in CHARACTER_FIELD_SIZES else "medium",
+                "text": str(f.get("text") or ""),
+            })
+        character["fields"] = normalized
+        self.save()
+        return True
+
+    def remove_character_field(self, cid: str, fid: str) -> bool:
+        """Supprime un champ libre d'une fiche personnage ; retourne True si le champ existait."""
+        character = self.get_character(cid)
+        if character is None:
+            return False
+        fields = character.get("fields", [])
+        remaining = [f for f in fields if f.get("id") != fid]
+        if len(remaining) == len(fields):
+            return False
+        character["fields"] = remaining
         self.save()
         return True
 
