@@ -93,6 +93,12 @@ class SpellChecker:
             return []
         return list(self._dict.suggest(word.strip()))
 
+    def add_user_word(self, word: str) -> None:
+        """Ajoute un mot aux mots perso de la session (la persistance dans user.dic est faite par le projet)."""
+        word = (word or "").strip()
+        if word:
+            self.user_words.add(word.lower())
+
 
 def suggest_with_timeout(checker, word: str, timeout: float = 4.0, limit: int = 8) -> list:
     """Suggestions Hunspell d'un mot fautif, exécutées dans un thread avec timeout borné :
@@ -112,9 +118,3 @@ def suggest_with_timeout(checker, word: str, timeout: float = 4.0, limit: int = 
     thread.start()
     thread.join(timeout)
     return holder.get("s", [])
-
-    def add_user_word(self, word: str) -> None:
-        """Ajoute un mot aux mots perso de la session (la persistance dans user.dic est faite par le projet)."""
-        word = (word or "").strip()
-        if word:
-            self.user_words.add(word.lower())
