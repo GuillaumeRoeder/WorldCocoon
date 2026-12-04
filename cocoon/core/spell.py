@@ -100,6 +100,14 @@ class SpellChecker:
             self.user_words.add(word.lower())
 
 
+def normalize_word_for_suggest(word: str) -> str:
+    """Normalise un mot pour la suggestion : minuscules, on garde le plus long segment alphabétique
+    (évite les cas pathologiques type « s'éffraient » qui font exploser le temps de spylls), tronqué à 24 caractères."""
+    parts = re.split(r"[^0-9a-zà-ÿœæ]+", (word or "").lower())
+    best = max(parts, key=len) if parts else ""
+    return best[:24]
+
+
 def suggest_with_timeout(checker, word: str, timeout: float = 4.0, limit: int = 8) -> list:
     """Suggestions Hunspell d'un mot fautif, exécutées dans un thread avec timeout borné :
     retourne [] si le calcul dépasse `timeout` secondes (spylls, 100 % Python, peut bloquer très longtemps

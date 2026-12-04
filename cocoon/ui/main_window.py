@@ -46,7 +46,7 @@ from ..core.project import (
 from ..core.grammar import grammar_suggestions, neighbors_at
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
-from ..core.spell import SpellChecker, suggest_with_timeout
+from ..core.spell import SpellChecker, normalize_word_for_suggest, suggest_with_timeout
 from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
@@ -1151,8 +1151,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         for name, action in self._spell_lang_actions.items():
             action.setChecked(name == current)
 
-    def _build_editor_context_menu(self, pos) -> QMenu:
-        """Construit le menu contextuel de l'éditeur (testable hors UI, sans l'ouvrir) : si le mot sous le curseur est fautif, suggestions + « ajouter au dictionnaire » en tête, puis le menu standard."""
+    def _build_editor_context_menu(self, pos, async_suggestions: bool = False) -> QMenu:
+        """Construit le menu contextuel de l'éditeur (testable hors UI, sans l'ouvrir) : si le mot sous le curseur est fautif, suggestions + « ajouter au dictionnaire » en tête, puis le menu standard.
+        async_suggestions=True (chemin UI) : les suggestions spylls sont calculées en arrière-plan et insérées dans le menu quand elles arrivent (aucun blocage)."""
         menu = QMenu(self)
         cursor = self.editor.cursorForPosition(pos)
         cursor.select(QTextCursor.SelectionType.WordUnderCursor)
@@ -1168,18 +1169,22 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
         checker = self._spell_checker
         if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
-            # spylls (Python pur) peut bloquer longtemps sur certains mots : timeout borné + cache par mot,
-            # et si le timeout est atteint, recalcul en arrière-plan pour remplir le cache la prochaine fois
-            if word not in self._suggest_cache:
-                result = suggest_with_timeout(checker, word)
-                self._suggest_cache[word] = result
-                if not result:
-                    self._refill_suggest_cache(word)
-                if len(self._suggest_cache) > 200:
-                    self._suggest_cache.pop(next(iter(self._suggest_cache)))
-            for suggestion in self._suggest_cache[word]:
-                action = menu.addAction(suggestion)
-                action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
+            # spylls (Python pur) peut bloquer longtemps sur certains mots : mot normalisé + cache par mot ;
+            # en async, calcul en arrière-plan et insertion dans le menu quand le résultat arrive
+            sword = normalize_word_for_suggest(word)
+            if async_suggestions and sword not in self._suggest_cache:
+                self._request_suggestions_async(sword, menu, cursor)
+            else:
+                if sword not in self._suggest_cache:
+                    result = suggest_with_timeout(checker, sword)
+                    self._suggest_cache[sword] = result
+                    if not result:
+                        self._refill_suggest_cache(sword)
+                    if len(self._suggest_cache) > 200:
+                        self._suggest_cache.pop(next(iter(self._suggest_cache)))
+                for suggestion in self._suggest_cache[sword]:
+                    action = menu.addAction(suggestion)
+                    action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
             menu.addSeparator()
             action_add = menu.addAction(tr("spell_add_dict"))
             action_add.triggered.connect(lambda checked=False, w=word: self._add_spell_word(w))
@@ -1200,6 +1205,31 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         menu.addActions(standard.actions())
         return menu
 
+    def _request_suggestions_async(self, word: str, menu: QMenu, cursor) -> None:
+        """Calcule les suggestions spylls d'un mot en arrière-plan (thread daemon, aucun blocage de l'UI) ;
+        quand le résultat arrive, l'insère en haut du menu contextuel s'il est encore ouvert, et met le cache à jour."""
+        checker = self._spell_checker
+
+        def work() -> None:
+            try:
+                result = checker.suggest(word)[:8] if checker is not None and checker.active else []
+            except Exception:
+                result = []
+            self._suggest_cache[word] = result
+
+            def insert() -> None:
+                if menu.isVisible() and result:
+                    first = menu.actions()[0] if menu.actions() else None
+                    for suggestion in reversed(result):
+                        action = menu.addAction(suggestion)
+                        action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
+                        if first is not None:
+                            menu.insertAction(first, action)
+
+            QTimer.singleShot(0, insert)
+
+        threading.Thread(target=work, daemon=True).start()
+
     def _refill_suggest_cache(self, word: str) -> None:
         """Recalcule en arrière-plan (thread daemon, sans bloquer l'UI) les suggestions d'un mot pour lequel
         le timeout a été atteint, et met à jour le cache pour le prochain clic droit sur ce mot."""
@@ -1217,7 +1247,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
 
     def _on_editor_context_menu(self, pos) -> None:
         """Ouvre le menu contextuel de l'éditeur (suggestions du correcteur en tête si mot fautif, puis menu standard)."""
-        menu = self._build_editor_context_menu(pos)
+        menu = self._build_editor_context_menu(pos, async_suggestions=True)  # suggestions spylls en arrière-plan
         menu.exec(self.editor.viewport().mapToGlobal(pos))
 
     def _clean_editor_document(self) -> None:

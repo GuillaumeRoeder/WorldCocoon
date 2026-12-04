@@ -1031,6 +1031,24 @@ def run() -> None:
         sugg = next(a for a in menu.actions() if a.text() == "maison")
         sugg.trigger()
         assert winS.editor.toPlainText() == "maison bleue"
+        # chemin UI async : le menu s'ouvre sans attendre spylls, le cache se remplit en arrière-plan
+        from cocoon.core.spell import normalize_word_for_suggest
+        assert normalize_word_for_suggest("s'éffraient") == "effraient"
+        assert normalize_word_for_suggest("Maison") == "maison"
+        winS.editor.setPlainText("houze bleue")
+        _c2 = winS.editor.textCursor()
+        _c2.setPosition(2)
+        winS.editor.setTextCursor(_c2)
+        menu_async = winS._build_editor_context_menu(winS.editor.cursorRect(_c2).center(), async_suggestions=True)
+        assert tr("spell_add_dict") in [a.text() for a in menu_async.actions()]
+        for _ in range(100):
+            if "houze" in winS._suggest_cache:
+                break
+            QTest.qWait(50)
+        assert "houze" in winS._suggest_cache  # rempli en arrière-plan, sans bloquer
+        menu_sync = winS._build_editor_context_menu(winS.editor.cursorRect(_c2).center())
+        texts_sync = [a.text() for a in menu_sync.actions()]
+        assert all(s in texts_sync for s in winS._suggest_cache["houze"])
         winS.close()
 
         assert Project.open(root).get_spell_lang() == "fr"
