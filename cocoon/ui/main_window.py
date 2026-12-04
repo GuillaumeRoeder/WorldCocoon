@@ -4,8 +4,8 @@ import copy
 import shutil
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt
-from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut, QTextCursor
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QDesktopServices, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import backup, cloud as cloud_core, prefs, stats, storage
+from .. import __version__ as APP_VERSION
+from ..core import backup, cloud as cloud_core, prefs, stats, storage, updater
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
@@ -183,6 +184,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._zoom_out_shortcut.activated.connect(lambda: self._scale_ui(0.8))
         self._ui_base_point_size = None
         self._apply_ui_scale()
+        QTimer.singleShot(2500, self._check_updates_startup)
 
         self.status = QLabel("")
         self.statusBar().addPermanentWidget(self.status)
@@ -245,6 +247,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
         action_manage = menu_file.addAction(tr("manage_backups"))
         action_manage.triggered.connect(self._manage_backups)
+        menu_file.addSeparator()
+        self.action_update = menu_file.addAction(tr("update_menu"))
+        self.action_update.triggered.connect(self.check_update_manual)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -860,6 +865,43 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             option.setTabStopDistance(px)
             edit.document().setDefaultTextOption(option)
         self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
+
+    def _check_updates_startup(self) -> None:
+        """Au démarrage (différé, non bloquant) : vérifie la dernière release si la préférence est activée."""
+        if prefs.check_updates():
+            self._do_check_update(notify_none=False)
+
+    def check_update_manual(self) -> None:
+        """Menu Fichier → Mettre à jour… : vérifie la dernière release et affiche le résultat (manuel)."""
+        self.statusBar().showMessage(tr("update_checking"), 4000)
+        self._do_check_update(notify_none=True)
+
+    def _do_check_update(self, notify_none: bool) -> None:
+        """Interroge les releases GitHub ; si une version plus récente existe, notifie (barre de statut +
+        boîte non modale avec bouton vers la page des téléchargements). Mode manuel : aucun téléchargement."""
+        try:
+            release = updater.latest_release()
+        except Exception:
+            if notify_none:
+                QMessageBox.information(self, tr("update_menu"), tr("update_error"))
+            return
+        if release is None:
+            return
+        if updater.is_newer(release["tag"], APP_VERSION):
+            text = tr("update_available").format(tag=release["tag"], current=APP_VERSION)
+            self.statusBar().showMessage(text, 15000)
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("update_menu"))
+            box.setText(text)
+            btn_open = box.addButton(tr("update_open_page"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            box.setWindowModality(Qt.WindowModality.NonModal)
+            box.show()
+            def _open() -> None:
+                QDesktopServices.openUrl(QUrl(release["url"]))
+            btn_open.clicked.connect(_open)
+        elif notify_none:
+            QMessageBox.information(self, tr("update_menu"), tr("update_none").format(current=APP_VERSION))
 
     def _apply_ui_scale(self) -> None:
         """Applique le zoom global de l'interface persisté (Ctrl++ / Ctrl+-) à la police de l'application."""
