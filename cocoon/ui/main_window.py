@@ -618,6 +618,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         + persistance différée de project.json si des commentaires ont été décalés. Évite les freezes à chaque frappe."""
         if self.project is None:
             return
+        self._doc_words = self.editor.word_count()
         self._total_words = self.project.total_stats(self.pending_docs)["words"]
         if self._comments_dirty:
             self.project.force_save()
@@ -644,6 +645,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project_search.clear()
         self.find_bar.close_bar()
         self._total_words = 0
+        self._doc_words = 0
         self._total_stale = True
         self._comments_dirty = False
         self.btn_board.setEnabled(False)
@@ -992,8 +994,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Met à jour la barre de statut (compteurs, total projet, indicateur non sauvegardé), sa visibilité et l'état grisé des outils d'écriture."""
         self._sync_statusbar()
         self._sync_editors_enabled()
-        words = self.editor.word_count()
-        chars = self.editor.char_count()
+        words = self._doc_words  # en cache, recalculé en debounce (évite toPlainText() à chaque frappe)
+        chars = max(0, self.editor.document().characterCount() - 1)  # O(1)
         text = f"{words} {tr('words')} · {chars} {tr('chars')}"
         if self.project is not None:
             text += f"  ·  {tr('project_total')} {self._total_words} {tr('words')}"
@@ -1178,21 +1180,19 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         checker = self._spell_checker
         if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
             # spylls (Python pur) peut bloquer longtemps sur certains mots : mot normalisé + cache par mot ;
-            # en async, calcul en arrière-plan et insertion dans le menu quand le résultat arrive
+            # au 1er clic on tente un suggest synchrone court (2 s) pour afficher les corrections tout de suite,
+            # et si ça dépasse, calcul en arrière-plan inséré dans le menu à l'arrivée
             sword = normalize_word_for_suggest(word)
-            if async_suggestions and sword not in self._suggest_cache:
-                self._request_suggestions_async(sword, menu, cursor)
-            else:
-                if sword not in self._suggest_cache:
-                    result = suggest_with_timeout(checker, sword)
-                    self._suggest_cache[sword] = result
-                    if not result:
-                        self._refill_suggest_cache(sword)
-                    if len(self._suggest_cache) > 200:
-                        self._suggest_cache.pop(next(iter(self._suggest_cache)))
-                for suggestion in self._suggest_cache[sword]:
-                    action = menu.addAction(suggestion)
-                    action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
+            if sword not in self._suggest_cache:
+                result = suggest_with_timeout(checker, sword, timeout=2.0)
+                self._suggest_cache[sword] = result
+                if not result and async_suggestions:
+                    self._request_suggestions_async(sword, menu, cursor)
+                if len(self._suggest_cache) > 200:
+                    self._suggest_cache.pop(next(iter(self._suggest_cache)))
+            for suggestion in self._suggest_cache[sword]:
+                action = menu.addAction(suggestion)
+                action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
             menu.addSeparator()
             action_add = menu.addAction(tr("spell_add_dict"))
             action_add.triggered.connect(lambda checked=False, w=word: self._add_spell_word(w))
@@ -1235,21 +1235,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                             menu.insertAction(first, action)
 
             QTimer.singleShot(0, insert)
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def _refill_suggest_cache(self, word: str) -> None:
-        """Recalcule en arrière-plan (thread daemon, sans bloquer l'UI) les suggestions d'un mot pour lequel
-        le timeout a été atteint, et met à jour le cache pour le prochain clic droit sur ce mot."""
-        checker = self._spell_checker
-
-        def work() -> None:
-            try:
-                result = checker.suggest(word)[:8] if checker is not None and checker.active else []
-            except Exception:
-                result = []
-            if result:
-                self._suggest_cache[word] = result
 
         threading.Thread(target=work, daemon=True).start()
 
