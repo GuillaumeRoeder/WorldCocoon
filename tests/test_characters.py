@@ -161,22 +161,39 @@ def run() -> None:
         assert p_ch.remove_character_field(c1["id"], f2["id"]) is True
         assert p_ch.remove_character_field(c1["id"], f2["id"]) is False
         assert p_ch.list_character_fields(c1["id"])[0]["id"] == f1["id"]
-        # via la boîte de dialogue : le bouton + ajoute une ligne, apply() retourne les champs
+        # via la boîte de dialogue : popup nom+taille, le champ s'ajoute avec label + zone de texte à la taille
+        from cocoon.ui.character_dialog import CharacterFieldDialog
         dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
         assert len(dlg._field_rows) == 1
-        dlg.btn_add_field.click()
+
+        def fill_field_popup(d):
+            d.name_edit.setText("Arme")
+            d.size_combo.setCurrentIndex(d.size_combo.findData("large"))
+            return 1
+
+        with patch.object(CharacterFieldDialog, "exec", fill_field_popup):
+            dlg.btn_add_field.click()
         assert len(dlg._field_rows) == 2
-        dlg._field_rows[1]["title_edit"].setText("Arme")
-        dlg._field_rows[1]["size_combo"].setCurrentIndex(dlg._field_rows[1]["size_combo"].findData("large"))
-        dlg._field_rows[1]["text_edit"].setPlainText("Épée de rubis")
+        row2 = dlg._field_rows[1]
+        assert row2["title"] == "Arme" and row2["size"] == "large"
+        assert row2["text_edit"].maximumHeight() == 200  # hauteur « grand »
+        row2["text_edit"].setPlainText("Épée de rubis")
         fields = dlg.apply()["fields"]
         assert len(fields) == 2 and fields[1]["title"] == "Arme" and fields[1]["size"] == "large"
         assert p_ch.set_character_fields(c1["id"], fields) is True
         assert [f["title"] for f in Project.open(root).get_character(c1["id"])["fields"]] == ["Surnom", "Arme"]
-        # suppression d'une ligne directement dans la dialogue
+        # popup annulée ou nom vide -> aucun champ ajouté
+        with patch.object(CharacterFieldDialog, "exec", lambda d: 0):
+            dlg.btn_add_field.click()
+        assert len(dlg._field_rows) == 2
+        # suppression d'une ligne : warning de sécurité (Non = rien ne change, Oui = supprimé)
         dlg2 = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
         assert len(dlg2._field_rows) == 2
-        dlg2._remove_field_row(dlg2._field_rows[0]["row"])
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            dlg2._remove_field_row(dlg2._field_rows[0]["row"])
+        assert len(dlg2._field_rows) == 2
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            dlg2._remove_field_row(dlg2._field_rows[0]["row"])
         assert len(dlg2.apply()["fields"]) == 1
 
         panel.set_project(None)
