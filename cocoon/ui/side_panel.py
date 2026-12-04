@@ -148,6 +148,15 @@ class SidePanel(QWidget):
             project.add_note_tab(tr("tab_notes"))
         self.reload_note_tabs()
 
+    def _first_note_index(self) -> int | None:
+        """Index de la première tab de note (pas le « + »), ou None s'il n'y en a aucune."""
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count()):
+            data = bar.tabData(i)
+            if data and data != "__add__":
+                return i
+        return None
+
     def _add_tab_index(self) -> int:
         """Index actuel de l'onglet « + » (repéré par tabData, jamais par un index fixe)."""
         bar = self.notes_tabs.tabBar()
@@ -172,7 +181,11 @@ class SidePanel(QWidget):
         self._move_add_tab_last()
         self.notes_tabs.blockSignals(False)
         self._reloading_tabs = False
-        self.notes_tabs.setCurrentIndex(0)
+        first = self._first_note_index()
+        if first is not None:
+            self.notes_tabs.blockSignals(True)
+            self.notes_tabs.setCurrentIndex(first)
+            self.notes_tabs.blockSignals(False)
 
     def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
         """Crée l'éditeur rich text d'un onglet note, pré-rempli et persisté à chaque modification."""
@@ -210,7 +223,11 @@ class SidePanel(QWidget):
         if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None or getattr(self, "_reloading_tabs", False):
             return
         name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
-        self.notes_tabs.setCurrentIndex(0)  # revient sur la première note
+        first = self._first_note_index()
+        if first is not None:
+            self.notes_tabs.blockSignals(True)
+            self.notes_tabs.setCurrentIndex(first)
+            self.notes_tabs.blockSignals(False)
         if not ok or not name.strip():
             return
         entry = self.project.add_note_tab(name.strip())
@@ -237,6 +254,7 @@ class SidePanel(QWidget):
         menu = QMenu(self)
         action_rename = menu.addAction(tr("note_tab_rename"))
         action_delete = menu.addAction(tr("note_tab_delete"))
+        action_delete.setEnabled(len(self.project.list_note_tabs()) > 1)  # la dernière note ne se supprime pas
         chosen = menu.exec(bar.mapToGlobal(pos))
         if chosen == action_rename:
             old_name = bar.tabText(index)

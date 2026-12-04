@@ -93,6 +93,11 @@ def run() -> None:
         assert win.project.remove_note_tab(e_tab["id"]) is True
         win.side.reload_note_tabs()
         assert win.side._tab_index_for(e_tab["id"]) is None
+        # il reste une seule note -> suppression interdite (grisée), le « + » reste dispo
+        assert len(win.project.list_note_tabs()) == 1
+        bar2 = win.side.notes_tabs.tabBar()
+        assert bar2.tabText(bar2.count() - 1) == "+"
+        assert win.side._first_note_index() is not None
 
     print("test_ui_misc OK")
 
