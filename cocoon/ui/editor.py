@@ -1,9 +1,9 @@
 """Éditeur WYSIWYG central (QTextEdit) : conversion live --- → — (tiret cadratin), sons de machine à écrire, compteurs,
 et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QPalette, QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QTextEdit, QToolTip
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import QLabel, QTextEdit
 
 from ..core.project import COMMENT_COLORS
 from ..core.sound import typewriter
@@ -23,6 +23,7 @@ class Editor(QTextEdit):
         self._comments: list = []  # commentaires du document courant [{id, start, end, text, color}]
         self._comment_selections: list = []  # extra-selections des commentaires
         self._find_selections: list = []  # extra-selections de la barre de recherche (fusionnées, pas écrasées)
+        self._comment_tip: QLabel | None = None  # tooltip personnalisé (fond = couleur du commentaire)
         self.viewport().installEventFilter(self)
 
     def set_enter_indent(self, enabled: bool) -> None:
@@ -142,25 +143,41 @@ class Editor(QTextEdit):
         super().focusInEvent(event)
         self.refresh_comment_selections()
 
+    def _comment_tooltip(self) -> QLabel:
+        """Crée (à la volée) le tooltip personnalisé des commentaires : fenêtre ToolTip, retour à la ligne, fond stylé."""
+        if self._comment_tip is None:
+            self._comment_tip = QLabel(self)
+            self._comment_tip.setWindowFlags(Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
+            self._comment_tip.setWordWrap(True)
+            self._comment_tip.setMaximumWidth(340)
+        return self._comment_tip
+
+    def _hide_comment_tooltip(self) -> None:
+        """Masque le tooltip de commentaire s'il est affiché."""
+        if self._comment_tip is not None:
+            self._comment_tip.hide()
+
     def eventFilter(self, obj, event):
-        """Au survol d'une zone commentée, affiche le commentaire en tooltip à côté du curseur."""
+        """Au survol d'une zone commentée, affiche le commentaire dans un grand tooltip à côté du curseur,
+        sur fond de la couleur du commentaire (QToolTip système ne permet pas ce style : label personnalisé)."""
         if obj is self.viewport() and event.type() == QEvent.Type.MouseMove:
             pos = self.cursorForPosition(event.position().toPoint()).position()
             comment = self.comment_at(pos)
             if comment is not None and comment.get("text"):
-                # tooltip plus grand, en plus grosse police, sur fond de la couleur du commentaire
-                # (QToolTip n'a pas de setStyleSheet : on passe par la palette, méthode statique valide)
-                color = QColor(COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"]))
-                pal = QToolTip.palette()
-                pal.setColor(QPalette.ColorRole.ToolTipBase, color)
-                pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#1a1a1a"))
-                QToolTip.setPalette(pal)
-                QToolTip.setFont(QFont("Sans Serif", 12))
-                QToolTip.showText(event.globalPosition().toPoint(), str(comment["text"]), self)
+                color = COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"])
+                tip = self._comment_tooltip()
+                tip.setText(str(comment["text"]))
+                tip.setStyleSheet(
+                    f"QLabel {{ background-color: {color}; color: #1a1a1a; padding: 8px; "
+                    "border-radius: 4px; font-size: 12pt; }}"
+                )
+                tip.adjustSize()
+                tip.move(event.globalPosition().toPoint() + QPoint(12, 12))
+                tip.show()
             else:
-                QToolTip.hideText()
+                self._hide_comment_tooltip()
         elif obj is self.viewport() and event.type() == QEvent.Type.Leave:
-            QToolTip.hideText()
+            self._hide_comment_tooltip()
         return super().eventFilter(obj, event)
 
     def word_count(self) -> int:

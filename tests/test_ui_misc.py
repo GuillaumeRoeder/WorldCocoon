@@ -156,16 +156,14 @@ def run() -> None:
         assert len(win.editor.extraSelections()) == 2
         # surlignage bien visible : bande de couleur (alpha 150)
         assert win.editor.extraSelections()[0].format.background().color().alpha() == 150
-        # au survol d'une zone commentée : tooltip plus grand (grosse police) sur fond de la couleur du commentaire
+        # au survol d'une zone commentée : grand tooltip personnalisé, fond = couleur du commentaire (rouge #ef9a9a ici)
         from PySide6.QtCore import QEvent as _QEv, QPointF as _QPF
         from PySide6.QtGui import QMouseEvent as _QME
-        from PySide6.QtWidgets import QToolTip as _QTT
-        from PySide6.QtGui import QPalette as _QPal
         ev = _QME(_QEv.Type.MouseMove, _QPF(5, 5), _QPF(50, 50), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
         win.editor.eventFilter(win.editor.viewport(), ev)
-        assert _QTT.font().pointSize() == 12
-        # fond du tooltip = couleur du commentaire sous le curseur (rouge #ef9a9a pour le commentaire en [0, 7[)
-        assert _QTT.palette().color(_QPal.ColorRole.ToolTipBase).name() == "#ef9a9a"
+        tip = win.editor._comment_tip
+        assert tip is not None and tip.isVisible() and tip.text() == "note popup"
+        assert "#ef9a9a" in tip.styleSheet() and "12pt" in tip.styleSheet()
         # la barre de recherche ne doit pas écraser le surlignage des commentaires (et inversement)
         win.open_find_bar()
         win.find_bar.research()
