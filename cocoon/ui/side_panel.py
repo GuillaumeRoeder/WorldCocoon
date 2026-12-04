@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
-    QLabel,
+
     QLineEdit,
     QListWidget,
     QMenu,
@@ -36,22 +36,12 @@ class SidePanel(QWidget):
         self.notes_container = QWidget()
         notes_layout = QVBoxLayout(self.notes_container)
         notes_layout.setContentsMargins(4, 4, 4, 0)
-        # bloc Notes en onglets : onglet 0 = note du node courant, puis onglets libres, « + » en dernier
+        # bloc Notes en onglets : toutes les notes sont du même genre (libres), « + » en dernier
         self.notes_tabs = QTabWidget()
         self.notes_tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)  # nom tronqué, tooltip = nom complet
         self.notes_tabs.tabBar().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.notes_tabs.tabBar().customContextMenuRequested.connect(self._on_tabbar_context_menu)
         self.notes_tabs.currentChanged.connect(self._on_tab_changed)
-        notes_page = QWidget()
-        page_layout = QVBoxLayout(notes_page)
-        page_layout.setContentsMargins(0, 0, 0, 0)
-        self.notes_header = QLabel(tr("tab_notes"))
-        self.notes_header.setObjectName("notes_header")
-        page_layout.addWidget(self.notes_header)
-        self.notes_edit = QTextEdit()
-        self.notes_edit.setAcceptRichText(True)
-        page_layout.addWidget(self.notes_edit)
-        self.notes_tabs.addTab(notes_page, tr("tab_notes"))
         self._add_tab = self.notes_tabs.addTab(QWidget(), tr("note_tab_add"))
         self.notes_tabs.tabBar().setTabData(self._add_tab, "__add__")
         self.notes_tabs.tabBar().setTabToolTip(self._add_tab, tr("note_tab_add"))
@@ -115,16 +105,6 @@ class SidePanel(QWidget):
         self._note_editors = {}  # tab_id -> QTextEdit
         self._reloading_tabs = False
 
-    def set_notes_node(self, title: str | None, color: str | None = None) -> None:
-        """Met à jour l'en-tête du bloc Notes : « Notes · <titre du node ouvert> » quand un node est ouvert, « Notes » sinon ; `color` = couleur du sticker du node (bordure gauche colorée), None pour l'effacer."""
-        label = f"{tr('tab_notes')} · {title}" if title else tr("tab_notes")
-        self.notes_header.setText(label)
-        self.notes_tabs.setTabText(0, label)
-        if color:
-            self.notes_header.setStyleSheet(f"border-left: 4px solid {color}; padding-left: 6px;")
-        else:
-            self.notes_header.setStyleSheet("")
-
     def toggle_wiki_tree(self) -> None:
         """Bascule l'affichage de l'arbre wiki : replié sur le côté, la page wiki ouverte prend toute la largeur."""
         self.set_wiki_tree_visible(not self._wiki_tree_visible)
@@ -162,8 +142,10 @@ class SidePanel(QWidget):
         self.words_list.addItems([str(w) for w in words])
 
     def set_project(self, project) -> None:
-        """Affecte le projet courant et reconstruit les onglets commentaires persistés."""
+        """Affecte le projet courant et reconstruit les onglets notes (une note « Note » par défaut si aucune)."""
         self.project = project
+        if project is not None and not project.list_note_tabs():
+            project.add_note_tab(tr("tab_notes"))
         self.reload_note_tabs()
 
     def _add_tab_index(self) -> int:
@@ -228,7 +210,7 @@ class SidePanel(QWidget):
         if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None or getattr(self, "_reloading_tabs", False):
             return
         name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
-        self.notes_tabs.setCurrentIndex(0)  # revient sur l'onglet Notes du node
+        self.notes_tabs.setCurrentIndex(0)  # revient sur la première note
         if not ok or not name.strip():
             return
         entry = self.project.add_note_tab(name.strip())
@@ -244,15 +226,24 @@ class SidePanel(QWidget):
             self.project.set_note_tab_content(tab_id, edit.toHtml())
 
     def _on_tabbar_context_menu(self, pos) -> None:
-        """Clic droit sur une tab : « Supprimer ce commentaire » (seulement sur les onglets commentaires)."""
-        index = self.notes_tabs.tabBar().tabAt(pos)
+        """Clic droit sur une tab de note : « Renommer… » / « Supprimer » (toutes les notes, y compris la 1re)."""
+        bar = self.notes_tabs.tabBar()
+        index = bar.tabAt(pos)
         if index < 0:
             return
-        tab_id = self.notes_tabs.tabBar().tabData(index)
-        if not tab_id or self.project is None:
+        tab_id = bar.tabData(index)
+        if not tab_id or tab_id == "__add__" or self.project is None:
             return
         menu = QMenu(self)
+        action_rename = menu.addAction(tr("note_tab_rename"))
         action_delete = menu.addAction(tr("note_tab_delete"))
-        if menu.exec(self.notes_tabs.tabBar().mapToGlobal(pos)) == action_delete:
+        chosen = menu.exec(bar.mapToGlobal(pos))
+        if chosen == action_rename:
+            old_name = bar.tabText(index)
+            name, ok = QInputDialog.getText(self, tr("note_tab_rename"), tr("note_tab_name"), text=old_name)
+            if ok and name.strip() and self.project.rename_note_tab(tab_id, name.strip()):
+                bar.setTabText(index, name.strip())
+                bar.setTabToolTip(index, name.strip())
+        elif chosen == action_delete:
             self.project.remove_note_tab(tab_id)
             self.reload_note_tabs()

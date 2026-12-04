@@ -83,7 +83,12 @@ def run() -> None:
         assert bar.tabText(bar.count() - 1) == "+"  # onglet « + » en dernier
         win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
         QApplication.processEvents()
-        assert win.project.list_note_tabs()[0]["content"]
+        assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["content"]
+        # note par défaut « Note » créée à l'ouverture du projet
+        assert any(t["name"] == "Note" for t in win.project.list_note_tabs())
+        # renommage
+        assert win.project.rename_note_tab(e_tab["id"], "Ma note renommée")
+        assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["name"] == "Ma note renommée"
         assert win.side._tab_index_for(e_tab["id"]) is not None
         assert win.project.remove_note_tab(e_tab["id"]) is True
         win.side.reload_note_tabs()

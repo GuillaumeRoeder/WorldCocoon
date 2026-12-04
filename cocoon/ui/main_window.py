@@ -115,7 +115,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.wiki_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.side.wiki_tree.customContextMenuRequested.connect(self._on_wiki_context_menu)
         self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
-        self.side.notes_edit.textChanged.connect(self._on_notes_changed)
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
@@ -562,9 +561,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
-        self.side.notes_edit.blockSignals(True)
-        self.side.notes_edit.clear()
-        self.side.notes_edit.blockSignals(False)
         add_recent(folder, project.data.get("name", ""))
         self._exit_focus()
         self._refresh_spell_checker()
@@ -716,9 +712,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.editor.blockSignals(True)
             self.editor.clear()
             self.editor.blockSignals(False)
-            self.side.notes_edit.blockSignals(True)
-            self.side.notes_edit.clear()
-            self.side.notes_edit.blockSignals(False)
             self._update_status()
 
     def _on_wiki_selection_changed(self) -> None:
@@ -750,9 +743,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.blockSignals(True)
         self.editor.setHtml(html)
         self.editor.blockSignals(False)
-        self.side.notes_edit.blockSignals(True)
-        self.side.notes_edit.setHtml(self.project.get_notes(doc_id))
-        self.side.notes_edit.blockSignals(False)
         self._update_doc_header()
         self._update_status()
 
@@ -786,12 +776,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self._refresh_glossary()
             self._refresh_spell_checker()
 
-    def _on_notes_changed(self) -> None:
-        """Enregistre la note (HTML) du node courant à chaque modification."""
-        if self.project is not None and self.current_doc_id is not None:
-            self.project.set_notes(self.current_doc_id, self.side.notes_edit.toHtml())
-            self._touch()
-
     def _editing_enabled(self) -> bool:
         """True si un node du projet est actuellement ouvert (sélectionné et hors corbeille) : seul cas où l'on peut écrire."""
         return (
@@ -812,17 +796,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Met à jour l'en-tête au-dessus de l'éditeur (fil d'Ariane « racine › … › node ») et l'en-tête du bloc Notes (« Notes · <node> » + couleur de son sticker) ; vide les deux sans node ouvert."""
         if self.project is None or self.current_doc_id is None:
             self.doc_header.setText("")
-            self.side.set_notes_node(None)
             return
         path = self.project.node_path(self.current_doc_id)
         self.doc_header.setText(" › ".join(path))
-        color = None
-        node = self.project.find(self.current_doc_id)
-        if node is not None and node.get("sticker"):
-            sticker = next((s for s in self.project.list_stickers() if s.get("id") == node["sticker"]), None)
-            if sticker is not None:
-                color = sticker.get("color")
-        self.side.set_notes_node(path[-1] if path else None, color)
 
     def _sync_editors_enabled(self) -> None:
         """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
@@ -840,8 +816,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         warmth_on = self.project is not None
         self.warmth_slider.setEnabled(warmth_on)
         self.warmth_bar.setVisible(warmth_on and not self._focus_mode)
-        self.side.notes_edit.setEnabled(enabled)
-        self.side.notes_container.setVisible(enabled)
+        self.side.notes_container.setVisible(self.project is not None and not self._focus_mode)
         wiki_enabled = self._wiki_editing_enabled()
         self.side.wiki_edit.setEnabled(wiki_enabled)
         self.side.wiki_format_bar.setEnabled(wiki_enabled)
@@ -864,7 +839,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         screen = QApplication.primaryScreen()
         dpi = screen.logicalDotsPerInch() if screen is not None else 96.0
         px = cm * dpi / 2.54
-        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+        for edit in (self.editor, self.side.wiki_edit):
             option = edit.document().defaultTextOption()
             option.setTabStopDistance(px)
             edit.document().setDefaultTextOption(option)
@@ -928,7 +903,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Applique la police par défaut du projet (preset manuscrit/roman) comme police par défaut des trois éditeurs riches."""
         name = self.project.get_default_font() if self.project is not None else DEFAULT_FONT
         font = QFont(name)
-        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+        for edit in (self.editor, self.side.wiki_edit):
             edit.document().setDefaultFont(font)
 
     def _update_status(self) -> None:

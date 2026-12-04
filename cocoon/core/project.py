@@ -198,6 +198,18 @@ class Project:
         self.save()
         return entry
 
+    def rename_note_tab(self, tab_id: str, name: str) -> bool:
+        """Renomme un onglet note (persisté) ; retourne True si trouvé."""
+        name = (name or "").strip()
+        if not name:
+            return False
+        for tab in self.list_note_tabs():
+            if tab["id"] == tab_id:
+                tab["name"] = name
+                self.save()
+                return True
+        return False
+
     def remove_note_tab(self, tab_id: str) -> bool:
         """Supprime un onglet commentaire (persisté) ; retourne True s'il existait."""
         tabs = self.list_note_tabs()
