@@ -93,6 +93,10 @@ def run() -> None:
         # tailles réduites : noms de personnages 10 pt, label Backups de l'accueil 9 pt
         assert "QLabel#character_name { font-size: 10pt; }" in _qss
         assert "HomePage QLabel#backups_label { font-size: 9pt; }" in _qss
+        # popups plus compactes (texte + boutons à 10pt) et petits boutons ▸/✕ des personnages (9pt)
+        assert "QDialog { font-size: 10pt; }" in _qss
+        assert "QDialog QPushButton, QDialog QToolButton { font-size: 10pt;" in _qss
+        assert "QListWidget#character_list QToolButton { font-size: 9pt;" in _qss
 
         # --- onglets Notes (haut du panneau droit) : ajout via projet, elide+tooltip, suppression ---
         e_tab = win.project.add_note_tab("Un nom de note très long pour tester la troncature")

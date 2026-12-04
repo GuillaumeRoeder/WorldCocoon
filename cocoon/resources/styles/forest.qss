@@ -100,3 +100,7 @@ QLabel#character_name { font-size: 10pt; }
 HomePage QLabel#backups_label { font-size: 9pt; }
 
 QDialog#character_dialog { font-size: 10pt; }
+
+QDialog { font-size: 10pt; }
+QDialog QPushButton, QDialog QToolButton { font-size: 10pt; padding: 3px 8px; }
+QListWidget#character_list QToolButton { font-size: 9pt; padding: 1px 4px; }

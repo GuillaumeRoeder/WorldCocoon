@@ -814,6 +814,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setHtml(html)
         self._loading_doc = False
         self.editor.blockSignals(False)
+        # formatage par node : resynchronise le format courant de l'éditeur sur celui du document chargé
+        # (sinon le format du node précédent continuerait de s'appliquer au texte tapé)
+        self.editor.setCurrentCharFormat(self.editor.textCursor().charFormat())
+        self.format_bar._refresh()
         self.editor.set_comments(self.project.list_comments(doc_id))
         self._update_doc_header()
         self._update_status()
@@ -1555,6 +1559,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.vrac_edit.blockSignals(True)
         self.side.vrac_edit.setHtml(node["content"] if node else "")
         self.side.vrac_edit.blockSignals(False)
+        self.side.vrac_edit.setCurrentCharFormat(self.side.vrac_edit.textCursor().charFormat())  # formatage par node
+        self.side.vrac_format_bar._refresh()
         self._sync_editors_enabled()
 
     def _on_vrac_note_changed(self) -> None:

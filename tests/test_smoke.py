@@ -57,6 +57,17 @@ def run() -> None:
         assert win.editor.word_count() == 1
         assert win.editor.char_count() == len(text)
 
+        # formatage par node : le format courant de l'éditeur suit le document ouvert (pas celui du node précédent)
+        nA = project.add_node(title="Police A")
+        storage.write_document(root, nA["id"], '<p><span style="font-family: Garamond;">A</span></p>')
+        win._on_tree_clicked(win._find_item(nA["id"]), 0)
+        assert "Garamond" in win.editor.currentCharFormat().font().family()
+        win._on_tree_clicked(win._find_item(n2["id"]), 0)
+        assert "Garamond" not in win.editor.currentCharFormat().font().family()
+        project.move_to_trash(nA["id"])
+        project.empty_trash()
+        project.force_save()
+
         from PySide6.QtGui import QTextCursor as _QTC2
         win.editor.setPlainText(f"{EM_DASH} Bonjour.")
         _cur = win.editor.textCursor()
