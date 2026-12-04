@@ -160,10 +160,12 @@ def run() -> None:
         from PySide6.QtCore import QEvent as _QEv, QPointF as _QPF
         from PySide6.QtGui import QMouseEvent as _QME
         from PySide6.QtWidgets import QToolTip as _QTT
+        from PySide6.QtGui import QPalette as _QPal
         ev = _QME(_QEv.Type.MouseMove, _QPF(5, 5), _QPF(50, 50), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
         win.editor.eventFilter(win.editor.viewport(), ev)
         assert _QTT.font().pointSize() == 12
-        assert "background-color" in _QTT.styleSheet()
+        # fond du tooltip = couleur du commentaire sous le curseur (rouge #ef9a9a pour le commentaire en [0, 7[)
+        assert _QTT.palette().color(_QPal.ColorRole.ToolTipBase).name() == "#ef9a9a"
         # la barre de recherche ne doit pas écraser le surlignage des commentaires (et inversement)
         win.open_find_bar()
         win.find_bar.research()

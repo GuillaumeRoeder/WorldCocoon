@@ -2,7 +2,7 @@
 et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QFont, QKeyEvent, QTextCharFormat, QTextCursor
+from PySide6.QtGui import QColor, QFont, QKeyEvent, QPalette, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QTextEdit, QToolTip
 
 from ..core.project import COMMENT_COLORS
@@ -144,12 +144,13 @@ class Editor(QTextEdit):
             comment = self.comment_at(pos)
             if comment is not None and comment.get("text"):
                 # tooltip plus grand, en plus grosse police, sur fond de la couleur du commentaire
-                color = COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"])
+                # (QToolTip n'a pas de setStyleSheet : on passe par la palette, méthode statique valide)
+                color = QColor(COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"]))
+                pal = QToolTip.palette()
+                pal.setColor(QPalette.ColorRole.ToolTipBase, color)
+                pal.setColor(QPalette.ColorRole.ToolTipText, QColor("#1a1a1a"))
+                QToolTip.setPalette(pal)
                 QToolTip.setFont(QFont("Sans Serif", 12))
-                QToolTip.setStyleSheet(
-                    f"QToolTip {{ background-color: {color}; color: #1a1a1a; padding: 8px; "
-                    "border: 1px solid rgba(0,0,0,0.25); border-radius: 4px; }}"
-                )
                 QToolTip.showText(event.globalPosition().toPoint(), str(comment["text"]), self)
             else:
                 QToolTip.hideText()
