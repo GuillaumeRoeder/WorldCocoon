@@ -89,6 +89,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._focus_sizes: list | None = None
         self._loading_doc = False  # True pendant le setHtml d'un node (évite de décaler les commentaires au chargement)
         self._comment_color = "yellow"  # couleur utilisée pour le prochain commentaire ajouté
+        self._total_words = 0  # total projet mis en cache (recalculé en debounce, pas à chaque frappe)
+        self._total_stale = True
+        self._comments_dirty = False  # project.json à réécrire (debounce) après décalage des commentaires
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.timeout.connect(self._refresh_debounced_status)
         self._build_ui()
         apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
@@ -597,7 +603,20 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.stack.setCurrentWidget(self.editor_page)
         self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')} — v{APP_VERSION}")
         self._update_status()
+        self._refresh_debounced_status()  # calcule le total du projet dès l'ouverture
         return True
+
+    def _refresh_debounced_status(self) -> None:
+        """Recalcul différé (debounce 600 ms via _status_timer) : total du projet (lit tous les documents)
+        + persistance différée de project.json si des commentaires ont été décalés. Évite les freezes à chaque frappe."""
+        if self.project is None:
+            return
+        self._total_words = self.project.total_stats(self.pending_docs)["words"]
+        if self._comments_dirty:
+            self.project.save()
+            self._comments_dirty = False
+        self._total_stale = False
+        self._update_status()
 
     def close_project(self) -> None:
         """Ferme le projet courant (sauvegarde si besoin) et retourne à la page d'accueil."""
@@ -617,6 +636,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project_search.hide()
         self.project_search.clear()
         self.find_bar.close_bar()
+        self._total_words = 0
+        self._total_stale = True
+        self._comments_dirty = False
         self.btn_board.setEnabled(False)
         self._update_cloud_actions()
         self.editor.blockSignals(True)
@@ -785,6 +807,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
         self._save_current_document()
         self.editor.refresh_comment_selections()  # réapplique le surlignage des commentaires à chaque frappe
+        self._total_stale = True
         self._update_status()
 
     def _autocomplete_words(self) -> list:
@@ -963,8 +986,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         chars = self.editor.char_count()
         text = f"{words} {tr('words')} · {chars} {tr('chars')}"
         if self.project is not None:
-            total = self.project.total_stats(self.pending_docs)
-            text += f"  ·  {tr('project_total')} {total['words']} {tr('words')}"
+            text += f"  ·  {tr('project_total')} {self._total_words} {tr('words')}"
+            if self._total_stale:
+                self._status_timer.start(600)  # recalcul différé : total_stats relit tous les documents du projet
             if not self._editing_enabled():
                 text += f"  ·  {tr('select_node_hint')}"
         if self.dirty:
@@ -1182,7 +1206,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         comments = self.project.list_comments(self.current_doc_id)
         shifted = shift_comment_offsets(comments, pos, removed, added)
         if shifted != comments:
-            self.project.set_comments(self.current_doc_id, shifted)
+            # persistance différée (debounce) : pas d'écriture disque de project.json à chaque frappe
+            self.project.set_comments(self.current_doc_id, shifted, persist=False)
+            self._comments_dirty = True
             self.editor.set_comments(shifted)
 
     def _add_comment_at_selection(self, text: str, color: str | None = None) -> dict | None:

@@ -588,6 +588,12 @@ def run() -> None:
         assert p_stats["words"] >= 1
         win._update_status()
         assert tr("project_total") in win.status.text()
+        # total du projet en cache + recalculé en debounce (évite de relire tous les documents à chaque frappe)
+        assert win._status_timer.isSingleShot()
+        win._total_stale = True
+        win._refresh_debounced_status()
+        assert win._total_words == win.project.total_stats()["words"]
+        assert win._total_stale is False
 
         assert win.warmth_slider.maximum() == 40
         # feuille : marge 28 px via viewport margins (le padding QSS insettrait la scrollbar) ;

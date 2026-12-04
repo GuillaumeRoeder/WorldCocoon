@@ -775,10 +775,12 @@ class Project:
         """Retourne les commentaires du node (liste de {id, start, end, text, color}, offsets en caractères du texte brut)."""
         return [dict(c) for c in self.data.setdefault("comments", {}).get(doc_id, [])]
 
-    def set_comments(self, doc_id: str, comments: list) -> None:
-        """Remplace tous les commentaires d'un node (persisté dans `comments` de project.json)."""
+    def set_comments(self, doc_id: str, comments: list, persist: bool = True) -> None:
+        """Remplace tous les commentaires d'un node ; persisté dans `comments` de project.json sauf si persist=False
+        (persistance différée par l'UI pour éviter une écriture disque à chaque frappe)."""
         self.data.setdefault("comments", {})[doc_id] = [dict(c) for c in comments or []]
-        self.save()
+        if persist:
+            self.save()
 
     def add_comment(self, doc_id: str, start: int, end: int, text: str, color: str = "yellow") -> dict:
         """Ajoute un commentaire sur une plage [start, end[ du node (persisté) et le retourne."""
