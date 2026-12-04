@@ -35,7 +35,7 @@ def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-CHARACTER_FIELD_SIZES = ("small", "medium", "large")  # tailles possibles d'un champ libre de fiche personnage
+CHARACTER_FIELD_SIZES = ("small", "large")  # tailles d'un champ libre de fiche personnage : petit = ligne (QLineEdit), grand = grande zone (QPlainTextEdit)
 
 COMMENT_COLORS = {  # couleurs prédéfinies des commentaires éditeur (ordre d'affichage dans la popup)
     "yellow": "#ffeb3b",
@@ -691,7 +691,7 @@ class Project:
             return []
         return [dict(f) for f in character.get("fields", [])]
 
-    def add_character_field(self, cid: str, title: str = "", size: str = "medium", text: str = "") -> dict | None:
+    def add_character_field(self, cid: str, title: str = "", size: str = "small", text: str = "") -> dict | None:
         """Ajoute un champ libre à une fiche personnage (persisté) et le retourne ; None si fiche absente."""
         character = self.get_character(cid)
         if character is None:
@@ -699,7 +699,7 @@ class Project:
         field = {
             "id": new_id(),
             "title": (title or "").strip(),
-            "size": size if size in CHARACTER_FIELD_SIZES else "medium",
+            "size": size if size in CHARACTER_FIELD_SIZES else "small",
             "text": text or "",
         }
         character.setdefault("fields", []).append(field)
@@ -714,11 +714,11 @@ class Project:
         normalized = []
         for f in fields or []:
             fid = str(f.get("id") or "").strip() or new_id()
-            size = str(f.get("size") or "medium")
+            size = str(f.get("size") or "small")
             normalized.append({
                 "id": fid,
                 "title": str(f.get("title") or "").strip(),
-                "size": size if size in CHARACTER_FIELD_SIZES else "medium",
+                "size": size if size in CHARACTER_FIELD_SIZES else "small",
                 "text": str(f.get("text") or ""),
             })
         character["fields"] = normalized

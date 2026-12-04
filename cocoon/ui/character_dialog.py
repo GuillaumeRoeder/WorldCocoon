@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -18,11 +19,11 @@ from PySide6.QtWidgets import (
 from ..core.i18n import tr
 from ..core.project import CHARACTER_FIELD_SIZES, new_id
 
-FIELD_HEIGHTS = {"small": 40, "medium": 100, "large": 200}  # hauteur fixe de la zone de texte selon la taille choisie
+LARGE_FIELD_HEIGHT = 120  # hauteur de la grande zone de texte d'un champ « grand » (comme la description)
 
 
 class CharacterFieldDialog(QDialog):
-    """Petite popup de création d'un champ libre : nom (ligne) + taille (combo Petit/Moyen/Grand)."""
+    """Petite popup de création d'un champ libre : nom (ligne) + taille (combo Petit/Grand)."""
 
     def __init__(self, parent=None):
         """Construit la popup avec un champ nom et un choix de taille."""
@@ -49,9 +50,9 @@ class CharacterFieldDialog(QDialog):
 
 
 class CharacterDialog(QDialog):
-    """Fiche personnage éditable : nom (ligne), âge (ligne), description (multi-lignes), sticker (combo),
-    puis champs libres personnalisés (popup nom+taille à la création, label + zone de texte à la taille choisie,
-    ✕ avec confirmation pour supprimer chaque champ)."""
+    """Fiche personnage éditable (avec scrollbar) : nom (ligne), âge (ligne), description (multi-lignes), sticker (combo),
+    puis champs libres personnalisés (popup nom+taille à la création : petit = ligne, grand = grande zone,
+    label + ✕ avec confirmation pour supprimer chaque champ)."""
 
     def __init__(self, character: dict, stickers: list | None = None, parent=None):
         """Construit le dialogue pré-rempli avec la fiche personnage (dict id/name/age/description/sticker/fields) et la liste des stickers du projet."""
@@ -59,6 +60,10 @@ class CharacterDialog(QDialog):
         self.setWindowTitle(tr("character_sheet"))
         self._field_rows: list = []  # [{fid, title, size, text_edit, row_widget}]
         layout = QVBoxLayout(self)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
         form = QFormLayout()
         self.name_edit = QLineEdit(character.get("name", ""))
         self.age_edit = QLineEdit(character.get("age", ""))
@@ -75,36 +80,38 @@ class CharacterDialog(QDialog):
         form.addRow(tr("char_age"), self.age_edit)
         form.addRow(tr("char_description"), self.desc_edit)
         form.addRow(tr("char_sticker"), self.sticker_combo)
-        layout.addLayout(form)
+        content_layout.addLayout(form)
 
         self.fields_container = QWidget()
         self.fields_layout = QVBoxLayout(self.fields_container)
         self.fields_layout.setContentsMargins(0, 0, 0, 0)
         for field in character.get("fields", []):
             self._add_field_row(field)
-        layout.addWidget(self.fields_container)
+        content_layout.addWidget(self.fields_container)
         self.btn_add_field = QPushButton(tr("char_field_add"))
         self.btn_add_field.clicked.connect(self._on_add_field)
-        layout.addWidget(self.btn_add_field)
+        content_layout.addWidget(self.btn_add_field)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons)
+        content_layout.addWidget(buttons)
+        scroll.setWidget(content)
+        layout.addWidget(scroll)
 
     def _on_add_field(self) -> None:
-        """Ouvre la petite popup (nom + taille) ; à la validation, ajoute le champ avec son label et sa zone de texte."""
+        """Ouvre la petite popup (nom + taille) ; à la validation, ajoute le champ avec son label et son widget de texte."""
         dialog = CharacterFieldDialog(self)
         if dialog.exec() and dialog.name_edit.text().strip():
             name, size = dialog.values()
             self._add_field_row({"id": new_id(), "title": name, "size": size, "text": ""})
 
     def _add_field_row(self, field: dict) -> None:
-        """Ajoute une ligne de champ libre : label du titre + zone de texte à la taille choisie + bouton ✕."""
+        """Ajoute une ligne de champ libre : label du titre + widget de texte (ligne si petit, grande zone si grand) + ✕."""
         title = str(field.get("title") or "").strip() or tr("char_field_untitled")
-        size = str(field.get("size") or "medium")
-        if size not in FIELD_HEIGHTS:
-            size = "medium"
+        size = str(field.get("size") or "small")
+        if size not in CHARACTER_FIELD_SIZES:
+            size = "small"
         row = QWidget()
         row_layout = QVBoxLayout(row)
         row_layout.setContentsMargins(0, 4, 0, 4)
@@ -118,10 +125,11 @@ class CharacterDialog(QDialog):
         del_btn.setToolTip(tr("char_field_delete"))
         header.addWidget(del_btn)
         row_layout.addLayout(header)
-        text_edit = QPlainTextEdit(str(field.get("text") or ""))
-        height = FIELD_HEIGHTS[size]
-        text_edit.setMinimumHeight(height)
-        text_edit.setMaximumHeight(height)
+        if size == "small":
+            text_edit = QLineEdit(str(field.get("text") or ""))  # petit = champ ligne, comme le nom
+        else:
+            text_edit = QPlainTextEdit(str(field.get("text") or ""))  # grand = grande zone, comme la description
+            text_edit.setMinimumHeight(LARGE_FIELD_HEIGHT)
         row_layout.addWidget(text_edit)
         del_btn.clicked.connect(lambda checked=False, r=row: self._remove_field_row(r))
         self.fields_layout.addWidget(row)
@@ -163,7 +171,7 @@ class CharacterDialog(QDialog):
                     "id": r["fid"],
                     "title": r["title"],
                     "size": r["size"],
-                    "text": r["text_edit"].toPlainText(),
+                    "text": r["text_edit"].toPlainText() if isinstance(r["text_edit"], QPlainTextEdit) else r["text_edit"].text(),
                 }
                 for r in self._field_rows
             ],

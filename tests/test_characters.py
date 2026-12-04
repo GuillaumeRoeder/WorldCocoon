@@ -155,7 +155,7 @@ def run() -> None:
         assert p_ch.add_character_field("inconnu", "x") is None
         # taille invalide ramenée à medium ; update_character ne touche pas aux champs libres
         assert p_ch.set_character_fields(c1["id"], [{"id": f1["id"], "title": "Surnom", "size": "huge", "text": "Ael"}]) is True
-        assert Project.open(root).get_character(c1["id"])["fields"][0]["size"] == "medium"
+        assert Project.open(root).get_character(c1["id"])["fields"][0]["size"] == "small"  # taille invalide -> petit
         p_ch.update_character(c1["id"], "Aeliana", "127", "desc")
         assert len(Project.open(root).get_character(c1["id"])["fields"]) == 1
         assert p_ch.remove_character_field(c1["id"], f2["id"]) is True
@@ -165,6 +165,8 @@ def run() -> None:
         from cocoon.ui.character_dialog import CharacterFieldDialog
         dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
         assert len(dlg._field_rows) == 1
+        from PySide6.QtWidgets import QScrollArea as _QSA
+        assert any(isinstance(w, _QSA) and w.widgetResizable() for w in dlg.findChildren(_QSA))  # fiche scrollable
 
         def fill_field_popup(d):
             d.name_edit.setText("Arme")
@@ -176,7 +178,21 @@ def run() -> None:
         assert len(dlg._field_rows) == 2
         row2 = dlg._field_rows[1]
         assert row2["title"] == "Arme" and row2["size"] == "large"
-        assert row2["text_edit"].maximumHeight() == 200  # hauteur « grand »
+        from PySide6.QtWidgets import QLineEdit as _QLE, QPlainTextEdit as _QPTE
+        assert isinstance(row2["text_edit"], _QPTE) and row2["text_edit"].minimumHeight() == 120  # grand = grande zone
+
+        def fill_field_small(d):
+            d.name_edit.setText("Surnom court")
+            d.size_combo.setCurrentIndex(d.size_combo.findData("small"))
+            return 1
+
+        with patch.object(CharacterFieldDialog, "exec", fill_field_small):
+            dlg.btn_add_field.click()
+        row3 = dlg._field_rows[2]
+        assert row3["size"] == "small" and isinstance(row3["text_edit"], _QLE)  # petit = champ ligne
+        row3["text_edit"].setText("Ael")
+        dlg._field_rows.pop(2)  # on garde seulement 2 champs pour la suite
+        dlg.fields_layout.removeWidget(row3["row"])
         row2["text_edit"].setPlainText("Épée de rubis")
         fields = dlg.apply()["fields"]
         assert len(fields) == 2 and fields[1]["title"] == "Arme" and fields[1]["size"] == "large"
