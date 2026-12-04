@@ -5,6 +5,7 @@ Si spylls ou le dictionnaire manque, le correcteur est inactif et tout est consi
 """
 
 import re
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QSettings
@@ -91,6 +92,26 @@ class SpellChecker:
         if not self.active or not (word or "").strip():
             return []
         return list(self._dict.suggest(word.strip()))
+
+
+def suggest_with_timeout(checker, word: str, timeout: float = 1.5, limit: int = 8) -> list:
+    """Suggestions Hunspell d'un mot fautif, exécutées dans un thread avec timeout borné :
+    retourne [] si le calcul dépasse `timeout` secondes (spylls, 100 % Python, peut bloquer très longtemps
+    sur certains mots — ex. avec apostrophe — et figer l'UI au clic droit)."""
+    if checker is None or not getattr(checker, "active", False) or not (word or "").strip():
+        return []
+    holder: dict = {}
+
+    def work() -> None:
+        try:
+            holder["s"] = checker.suggest(word)[:limit]
+        except Exception:
+            holder["s"] = []
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    thread.join(timeout)
+    return holder.get("s", [])
 
     def add_user_word(self, word: str) -> None:
         """Ajoute un mot aux mots perso de la session (la persistance dans user.dic est faite par le projet)."""

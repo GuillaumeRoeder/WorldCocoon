@@ -179,6 +179,26 @@ def run() -> None:
         assert _shift([{"start": 5, "end": 6}], 5, 1, 0) == []
         # action « nettoyer » du menu contextuel : titre FR explicite
         assert tr("editor_clean") == "Nettoyer le texte (tabulations, lignes vides)\u2026"
+        # suggestions orthographiques avec timeout borné (anti-freeze au clic droit sur un mot fautif)
+        from cocoon.core.spell import suggest_with_timeout
+
+        class _SlowChecker:
+            active = True
+
+            def suggest(self, w):
+                import time
+                time.sleep(5)
+                return ["x"]
+
+        class _FastChecker:
+            active = True
+
+            def suggest(self, w):
+                return ["sugg1", "sugg2"]
+
+        assert suggest_with_timeout(_SlowChecker(), "s'éffraient", timeout=0.2) == []
+        assert suggest_with_timeout(_FastChecker(), "maison") == ["sugg1", "sugg2"]
+        assert suggest_with_timeout(None, "x") == []
 
     print("test_ui_misc OK")
 

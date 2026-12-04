@@ -45,7 +45,7 @@ from ..core.project import (
 from ..core.grammar import grammar_suggestions, neighbors_at
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
-from ..core.spell import SpellChecker
+from ..core.spell import SpellChecker, suggest_with_timeout
 from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
@@ -95,6 +95,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._status_timer = QTimer(self)
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(self._refresh_debounced_status)
+        self._suggest_cache: dict = {}  # suggestions orthographiques par mot (évite de relancer spylls au chaque clic droit)
         self._build_ui()
         apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
@@ -1166,7 +1167,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
         checker = self._spell_checker
         if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
-            for suggestion in checker.suggest(word)[:8]:
+            # spylls (Python pur) peut bloquer longtemps sur certains mots : timeout + cache par mot
+            if word not in self._suggest_cache:
+                self._suggest_cache[word] = suggest_with_timeout(checker, word)
+                if len(self._suggest_cache) > 200:
+                    self._suggest_cache.pop(next(iter(self._suggest_cache)))
+            for suggestion in self._suggest_cache[word]:
                 action = menu.addAction(suggestion)
                 action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
             menu.addSeparator()

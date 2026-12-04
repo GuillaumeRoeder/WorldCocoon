@@ -6,11 +6,9 @@ Backend pur (aucun widget Qt), testable hors UI. Si aucun code n'est configuré,
 sont poussés en clair (choix assumé de l'utilisateur, le cloud voit le contenu).
 """
 
-import base64
 import hashlib
 import json
 import os
-import shutil
 import uuid
 from pathlib import Path
 
@@ -167,26 +165,3 @@ def pull_project(root: str | Path, data: dict, dest_root: str | Path | None = No
     return {"pulled": count, "encrypted": bool(code)}
 
 
-def remove_cloud_copy(data: dict) -> bool:
-    """Supprime la copie cloud du projet (si configuré) : on perd alors la connaissance du projet cloud."""
-    cfg = get_cloud_config(data)
-    if cfg is None:
-        return False
-    dest = cloud_project_dir(cfg, get_cloud_id(data))
-    if dest.exists():
-        shutil.rmtree(dest)
-    data.pop(CLOUD_KEY, None)
-    return True
-
-
-def encode_code(code: str) -> str:
-    """Encode le code d'accès pour affichage stocké (base64) — le code reste lisible en clair dans la config."""
-    return base64.b64encode(code.encode("utf-8")).decode("ascii") if code else ""
-
-
-def decode_code(encoded: str) -> str:
-    """Décode un code affiché (base64) ; retourne '' si invalide."""
-    try:
-        return base64.b64decode(encoded.encode("ascii")).decode("utf-8")
-    except Exception:
-        return ""

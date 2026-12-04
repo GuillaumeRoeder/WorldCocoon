@@ -51,7 +51,3 @@ def check_updates() -> bool:
     """True si la vérification de mises à jour au démarrage est activée (True par défaut)."""
     return bool(QSettings("WorldCocoon", "Cocoon").value("check_updates", True, type=bool))
 
-
-def set_check_updates(enabled: bool) -> None:
-    """Active/désactive la vérification de mises à jour au démarrage (persisté globalement)."""
-    QSettings("WorldCocoon", "Cocoon").setValue("check_updates", bool(enabled))

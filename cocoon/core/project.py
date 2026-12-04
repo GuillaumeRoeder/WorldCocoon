@@ -553,10 +553,6 @@ class Project:
         """Écrit le HTML d'un document dans le projet (jamais dans le backup)."""
         storage.write_document(self.root, doc_id, html)
 
-    def get_notes(self, doc_id: str) -> str:
-        """Retourne la note (HTML) associée à un node."""
-        return self.data["notes"].get(doc_id, "")
-
     def set_notes(self, doc_id: str, html: str) -> None:
         """Enregistre la note (HTML) d'un node."""
         self.data["notes"][doc_id] = html
