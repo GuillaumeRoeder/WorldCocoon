@@ -4,8 +4,8 @@ import copy
 import shutil
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt
-from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QFont, QKeySequence, QShortcut, QTextCursor
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QDesktopServices, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -27,7 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core import backup, prefs, stats, storage
+from .. import __version__ as APP_VERSION
+from ..core import backup, cloud as cloud_core, prefs, stats, storage, updater
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
@@ -41,6 +42,7 @@ from ..core import spell as spell_core
 from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
 from .character_panel import CharacterPanel
+from .cloud_dialog import CloudDialog
 from .editor import Editor
 from .find_bar import FindBar
 from .format_bar import FormatBar
@@ -182,6 +184,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._zoom_out_shortcut.activated.connect(lambda: self._scale_ui(0.8))
         self._ui_base_point_size = None
         self._apply_ui_scale()
+        QTimer.singleShot(2500, self._check_updates_startup)
 
         self.status = QLabel("")
         self.statusBar().addPermanentWidget(self.status)
@@ -214,6 +217,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.btn_board.setAutoRaise(True)
         self.btn_board.setIcon(map_icon(20))
         self.btn_board.setEnabled(False)
+        self._update_cloud_actions()
         self.btn_board.clicked.connect(self._open_board)
         self._board_dialog = None
         self._sync_mode_radios()
@@ -243,6 +247,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.backup_open_menu.aboutToShow.connect(self._reload_backup_menu)
         action_manage = menu_file.addAction(tr("manage_backups"))
         action_manage.triggered.connect(self._manage_backups)
+        menu_file.addSeparator()
+        self.action_update = menu_file.addAction(tr("update_menu"))
+        self.action_update.triggered.connect(self.check_update_manual)
         menu_file.addSeparator()
         action_quit = menu_file.addAction(tr("quit"))
         action_quit.triggered.connect(self.close)
@@ -308,6 +315,14 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.action_sounds.setCheckable(True)
         self.action_sounds.setChecked(sounds_enabled())
         self.action_sounds.triggered.connect(lambda checked: set_sounds_enabled(checked))
+        menu_cloud = self.menuBar().addMenu(tr("menu_cloud"))
+        self.action_cloud_config = menu_cloud.addAction(tr("cloud_config"))
+        self.action_cloud_config.triggered.connect(self.open_cloud_config)
+        menu_cloud.addSeparator()
+        self.action_cloud_push = menu_cloud.addAction(tr("cloud_push"))
+        self.action_cloud_push.triggered.connect(self.cloud_push)
+        self.action_cloud_pull = menu_cloud.addAction(tr("cloud_pull"))
+        self.action_cloud_pull.triggered.connect(self.cloud_pull)
 
     def _retranslate(self) -> None:
         """Met à jour tous les textes traduits (titre, onglets, barre de statut) et reconstruit les menus."""
@@ -542,6 +557,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project_search.clear()
         self.find_bar.close_bar()
         self.btn_board.setEnabled(True)
+        self._update_cloud_actions()
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -583,6 +599,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project_search.clear()
         self.find_bar.close_bar()
         self.btn_board.setEnabled(False)
+        self._update_cloud_actions()
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
@@ -848,6 +865,43 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             option.setTabStopDistance(px)
             edit.document().setDefaultTextOption(option)
         self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
+
+    def _check_updates_startup(self) -> None:
+        """Au démarrage (différé, non bloquant) : vérifie la dernière release si la préférence est activée."""
+        if prefs.check_updates():
+            self._do_check_update(notify_none=False)
+
+    def check_update_manual(self) -> None:
+        """Menu Fichier → Mettre à jour… : vérifie la dernière release et affiche le résultat (manuel)."""
+        self.statusBar().showMessage(tr("update_checking"), 4000)
+        self._do_check_update(notify_none=True)
+
+    def _do_check_update(self, notify_none: bool) -> None:
+        """Interroge les releases GitHub ; si une version plus récente existe, notifie (barre de statut +
+        boîte non modale avec bouton vers la page des téléchargements). Mode manuel : aucun téléchargement."""
+        try:
+            release = updater.latest_release()
+        except Exception:
+            if notify_none:
+                QMessageBox.information(self, tr("update_menu"), tr("update_error"))
+            return
+        if release is None:
+            return
+        if updater.is_newer(release["tag"], APP_VERSION):
+            text = tr("update_available").format(tag=release["tag"], current=APP_VERSION)
+            self.statusBar().showMessage(text, 15000)
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("update_menu"))
+            box.setText(text)
+            btn_open = box.addButton(tr("update_open_page"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            box.setWindowModality(Qt.WindowModality.NonModal)
+            box.show()
+            def _open() -> None:
+                QDesktopServices.openUrl(QUrl(release["url"]))
+            btn_open.clicked.connect(_open)
+        elif notify_none:
+            QMessageBox.information(self, tr("update_menu"), tr("update_none").format(current=APP_VERSION))
 
     def _apply_ui_scale(self) -> None:
         """Applique le zoom global de l'interface persisté (Ctrl++ / Ctrl+-) à la police de l'application."""
@@ -1413,6 +1467,67 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     def _open_backup_from_home(self, root: str, bid: str) -> None:
         """Ouvre un projet depuis un backup (depuis la page d'accueil)."""
         self.open_project(root, from_backup=True, backup_id=bid)
+
+    def _update_cloud_actions(self) -> None:
+        """Active/désactive les actions du menu Cloud : grisées sans projet ouvert ou sans cloud configuré."""
+        if getattr(self, "action_cloud_config", None) is None:
+            return  # menus pas encore construits (init)
+        has_project = self.project is not None
+        configured = has_project and cloud_core.get_cloud_config(self.project.data) is not None
+        self.action_cloud_config.setEnabled(has_project)
+        self.action_cloud_push.setEnabled(configured)
+        self.action_cloud_pull.setEnabled(configured)
+
+    def open_cloud_config(self) -> None:
+        """Ouvre le panneau de configuration cloud du projet (fournisseur + dossier + code optionnel)."""
+        if not self._ensure_project():
+            return
+        dialog = CloudDialog(self.project, self)
+        if dialog.exec():
+            self._update_cloud_actions()
+            self._touch()
+
+    def cloud_push(self) -> None:
+        """Push : envoie le projet vers le cloud configuré ; si aucun cloud n'est configuré, ouvre d'abord la configuration."""
+        if not self._ensure_project():
+            return
+        if cloud_core.get_cloud_config(self.project.data) is None:
+            self.open_cloud_config()
+            if cloud_core.get_cloud_config(self.project.data) is None:
+                return
+        self.save_all()
+        try:
+            result = cloud_core.push_project(self.project.root, self.project.data)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("menu_cloud"), tr("cloud_error").format(msg=exc))
+            return
+        enc = tr("cloud_enc_on") if result["encrypted"] else tr("cloud_enc_off")
+        self.statusBar().showMessage(tr("cloud_pushed").format(n=result["pushed"], enc=enc), 8000)
+
+    def cloud_pull(self) -> None:
+        """Pull : propose toujours un backup local avant, puis récupère la version cloud et rouvre le projet."""
+        if not self._ensure_project():
+            return
+        if cloud_core.get_cloud_config(self.project.data) is None:
+            self.statusBar().showMessage(tr("cloud_not_configured"), 8000)
+            return
+        choice = QMessageBox.question(
+            self, tr("menu_cloud"), tr("cloud_pull_backup_q"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if choice == QMessageBox.StandardButton.Yes:
+            self.save_all()
+            backup.create_backup(self.project.root, "avant pull cloud")
+            self._reload_backup_menu()
+        root = self.project.root
+        try:
+            result = cloud_core.pull_project(root, self.project.data)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("menu_cloud"), tr("cloud_error").format(msg=exc))
+            return
+        enc = tr("cloud_enc_on") if result["encrypted"] else tr("cloud_enc_off")
+        self.statusBar().showMessage(tr("cloud_pulled").format(n=result["pulled"], enc=enc), 8000)
+        self.open_project(root)
 
     def _manage_backups(self) -> None:
         """Ouvre le gestionnaire de backups (liste, ouvrir, écraser, supprimer, nouveau projet depuis backup)."""
