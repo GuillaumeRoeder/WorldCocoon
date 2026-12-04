@@ -41,11 +41,6 @@ def html_to_text(html_text: str) -> str:
     return text.strip()
 
 
-def count_words(text: str) -> int:
-    """Compte les mots d'un texte (séquences alphanumériques, apostrophes et tirets internes inclus)."""
-    return len(_WORD_RE.findall(text or ""))
-
-
 def count_syllables_fr(word: str) -> int:
     """Estime le nombre de syllabes d'un mot français (groupes de voyelles ; « e » final muet et « -ent » ignorés)."""
     w = re.sub(r"[^a-zàâäéèêëîïôöùûüÿœæ]", "", word.lower())

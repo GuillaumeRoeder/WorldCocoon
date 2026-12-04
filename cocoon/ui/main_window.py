@@ -116,8 +116,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
-        self.side.wiki_search.searchRequested.connect(self._on_wiki_search)
-        self.side.wiki_search.resultActivated.connect(self._open_wiki_from_search)
         self.autocompleter = WordAutocompleter(
             self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
         )
@@ -328,7 +326,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.wiki_format_bar.retranslate()
         self.find_bar.retranslate()
         self.project_search.retranslate()
-        self.side.wiki_search.retranslate()
         self._build_menus()
         self.action_focus.setChecked(self._focus_mode)
         self.action_sounds.setChecked(sounds_enabled())
@@ -536,7 +533,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.dirty = False
         self.project_search.hide()
         self.project_search.clear()
-        self.side.wiki_search.clear()
         self.find_bar.close_bar()
         self.btn_board.setEnabled(True)
         self.editor.blockSignals(True)
@@ -578,7 +574,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.dirty = False
         self.project_search.hide()
         self.project_search.clear()
-        self.side.wiki_search.clear()
         self.find_bar.close_bar()
         self.btn_board.setEnabled(False)
         self.editor.blockSignals(True)
@@ -804,8 +799,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     def _sync_editors_enabled(self) -> None:
         """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
 
-        Sans node ouvert : éditeur et notes grisés, barre de formatage (formatage + police) et slider de chaleur **masqués** ;
+        Sans node ouvert : éditeur et notes grisés, barre de formatage (formatage + police) **masquée** ;
         idem côté wiki (éditeur grisé, barre de formatage masquée). Les arbres restent toujours actifs.
+        La barre de chaleur (slider de couleur) reste **toujours visible** dès qu'un projet est ouvert.
         En mode sans distraction, les barres sont masquées même avec un node ouvert.
         """
         enabled = self._editing_enabled()
@@ -813,8 +809,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.format_bar.setEnabled(enabled)
         self.format_bar.setVisible(enabled and not self._focus_mode)
         self.doc_header.setVisible(enabled and not self._focus_mode)
-        self.warmth_slider.setEnabled(enabled)
-        self.warmth_bar.setVisible(enabled and not self._focus_mode)
+        warmth_on = self.project is not None
+        self.warmth_slider.setEnabled(warmth_on)
+        self.warmth_bar.setVisible(warmth_on and not self._focus_mode)
         self.side.notes_edit.setEnabled(enabled)
         self.side.notes_container.setVisible(enabled)
         wiki_enabled = self._wiki_editing_enabled()

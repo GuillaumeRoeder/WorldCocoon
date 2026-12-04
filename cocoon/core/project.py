@@ -482,10 +482,6 @@ class Project:
         self.data["notes"][doc_id] = html
         self.save()
 
-    def list_wiki(self) -> list:
-        """Retourne la liste des wikinodes racine."""
-        return self.data["wiki"]
-
     def new_wiki_root(self) -> dict:
         """Crée le dict du wikinode racine « Wiki » (marqué root=True), sans l'insérer."""
         return {

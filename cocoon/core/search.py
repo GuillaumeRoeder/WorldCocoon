@@ -1,9 +1,8 @@
 """Moteur de recherche/remplacement 100 % local (v1.6) : positions dans un texte brut, recherche dans les
-documents du manuscrit (nodes) et les contenus des wikinodes, remplacement dans le HTML d'un document
+documents du manuscrit (nodes), remplacement dans le HTML d'un document
 sans toucher aux balises (via QTextDocument). Testable hors UI."""
 
 import re
-from typing import Iterator
 
 from PySide6.QtGui import QTextCursor, QTextDocument
 
@@ -31,13 +30,6 @@ def excerpt_around(text: str, start: int, end: int, radius: int = EXCERPT_RADIUS
     return f"{prefix}{snippet}{suffix}"
 
 
-def _iter_wiki(nodes: list) -> Iterator[dict]:
-    """Itère sur tous les wikinodes de l'arborescence en profondeur d'abord."""
-    for node in nodes:
-        yield node
-        yield from _iter_wiki(node.get("children", []))
-
-
 def search_nodes(project, query: str, pending: dict | None = None, case_sensitive: bool = False) -> list:
     """Cherche `query` dans tous les documents du manuscrit (hors corbeille).
 
@@ -51,28 +43,6 @@ def search_nodes(project, query: str, pending: dict | None = None, case_sensitiv
         if html is None:
             html = project.load_document(node["id"])
         text = html_to_text(html)
-        positions = find_positions(text, query, case_sensitive)
-        if positions:
-            start, end = positions[0]
-            results.append(
-                {
-                    "id": node["id"],
-                    "title": node.get("title") or "",
-                    "count": len(positions),
-                    "excerpt": excerpt_around(text, start, end),
-                }
-            )
-    return results
-
-
-def search_wiki_nodes(project, query: str, case_sensitive: bool = False) -> list:
-    """Cherche `query` dans les contenus (rich text) de tous les wikinodes (hors corbeille wiki).
-
-    Retourne une liste de dicts {id, title, count, excerpt}, un par wikinode touché.
-    """
-    results = []
-    for node in _iter_wiki(project.data.get("wiki", [])):
-        text = html_to_text(node.get("content") or "")
         positions = find_positions(text, query, case_sensitive)
         if positions:
             start, end = positions[0]

@@ -1,12 +1,12 @@
-"""Mixin recherche de la fenêtre principale (v1.6) : barre Ctrl+F de l'éditeur, panneau de recherche
-projet (Ctrl+Maj+F) et recherche wiki, avec leurs méthodes de recherche/remplacement."""
+"""Mixin recherche de la fenêtre principale (v1.6) : barre Ctrl+F de l'éditeur et panneau de recherche
+projet (Ctrl+Maj+F), avec leurs méthodes de recherche/remplacement."""
 
-from ..core.search import replace_in_documents, search_nodes, search_wiki_nodes, word_at_cursor
+from ..core.search import replace_in_documents, search_nodes, word_at_cursor
 from ..core.i18n import tr
 
 
 class SearchMixin:
-    """Méthodes de recherche de MainWindow (find_bar, project_search, wiki_search)."""
+    """Méthodes de recherche de MainWindow (find_bar, project_search)."""
 
     def open_find_bar(self) -> None:
         """Ouvre la barre de recherche de l'éditeur (Ctrl+F), pré-remplie avec le mot sous le curseur."""
@@ -63,16 +63,3 @@ class SearchMixin:
         self._update_status()
         self.statusBar().showMessage(tr("replace_done").format(total, len(changed)), 8000)
 
-    def _on_wiki_search(self, query: str) -> None:
-        """Lance la recherche dans les contenus des wikinodes et affiche les résultats cliquables."""
-        if self.project is None:
-            self.side.wiki_search.set_results([])
-            return
-        self.side.wiki_search.set_results(search_wiki_nodes(self.project, query) if query else [])
-
-    def _open_wiki_from_search(self, wid: str) -> None:
-        """Ouvre dans l'éditeur wiki le wikinode cliqué dans les résultats de recherche wiki, et le sélectionne dans l'arbre."""
-        item = self.side.wiki_tree.find_item(wid)
-        if item is not None:
-            self.side.wiki_tree.setCurrentItem(item)
-            self._on_wiki_clicked(item, 0)

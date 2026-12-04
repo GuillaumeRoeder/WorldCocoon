@@ -326,10 +326,13 @@ def run() -> None:
         assert frame_p.rect().width() > w_in  # le cadre a suivi l'image en direct
         dlg._assign_item_to_frame(item_p)
         assert board_core.get_frame(win.project.data, fe_p["id"])["w"] == frame_p.rect().width()
-        # Dégrouper : l'image sort du cadre, et le cadre est banni jusqu'au prochain clic
+        # Dégrouper : seule l'image cliquée sort du cadre (les autres restent groupées),
+        # et le cadre est banni jusqu'au prochain clic
         assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        assert e_q["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         dlg._ungroup_item(item_p)
         assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
+        assert e_q["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         assert dlg._frame_at(item_p) is None  # cadre banni : pas de réassignation
         dlg._on_item_press(item_p)  # nouveau clic : bannissement levé

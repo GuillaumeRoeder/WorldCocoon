@@ -64,3 +64,15 @@ HomePage #home_panel { background-color: rgba(61,79,58,230); border-radius: 10px
 QMenuBar { background-color: #3d4f3a; color: #ecf1e6; }
 QMenuBar::item:selected { background-color: #526649; color: #ffffff; }
 QMenu::item { color: #ecf1e6; }
+
+QDialog {
+    background-color: #3d4f3a;
+    color: #ecf1e6;
+}
+QDialog QLineEdit {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1px solid #5f7a5b;
+    border-radius: 3px;
+    padding: 2px 4px;
+}

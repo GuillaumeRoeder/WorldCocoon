@@ -28,7 +28,7 @@
 <rect x="28" y="342" width="300" height="22" fill="#e8eef7" rx="6"/>
 <text x="36" y="358" font-size="12.5" font-weight="bold" fill="#222">search</text>
 <text x="36" y="385" font-size="10.5" fill="#444">find_positions()</text>
-<text x="36" y="400" font-size="10.5" fill="#444">search_nodes / search_wiki_nodes</text>
+<text x="36" y="400" font-size="10.5" fill="#444">search_nodes</text>
 <text x="36" y="415" font-size="10.5" fill="#444">replace_in_html / replace_in_documents</text>
 <rect x="28" y="429" width="300" height="75" fill="#ffffff" stroke="#555" stroke-width="1.2" rx="6"/>
 <rect x="28" y="429" width="300" height="22" fill="#e8eef7" rx="6"/>

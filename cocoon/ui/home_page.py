@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from ..core.backup import list_backups
 from ..core.i18n import tr
 from ..core.recents import load_recents
-from .icons import HOME_DECOR_PATH, HOME_DECOR_RIGHT_PATH
+from .icons import HOME_DECOR_PATH
 
 class HomePage(QWidget):
     """Écran d'accueil : création/ouverture de projet (boutons centrés) et liste des récents (gros titres + chemin, backups, suppression)."""
@@ -81,40 +81,26 @@ class HomePage(QWidget):
         self.decor_label = QLabel(self)
         self.decor_label.setObjectName("home_decor")
         self.decor_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        # illustration de DROITE (image fournie), ancrée en bas à droite, couche inférieure comme celle de gauche
-        self.decor_right_label = QLabel(self)
-        self.decor_right_label.setObjectName("home_decor_right")
-        self.decor_right_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         decor_pix = self._decor_pixmap()
         if decor_pix is not None:
             self.decor_label.setPixmap(decor_pix)
             self.decor_label.resize(decor_pix.size())
         else:
             self.decor_label.hide()
-        decor_right_pix = self._decor_right_pixmap()
-        if decor_right_pix is not None:
-            self.decor_right_label.setPixmap(decor_right_pix)
-            self.decor_right_label.resize(decor_right_pix.size())
-        else:
-            self.decor_right_label.hide()
         self._place_decor()
         self.decor_label.lower()
-        self.decor_right_label.lower()
         self.retranslate()
 
     def _place_decor(self) -> None:
-        """Ancre les illustrations en bas à gauche et en bas à droite de la page, hors layout :
-        elles ne prennent aucune place et ne décalent pas le panneau central."""
+        """Ancre l'illustration en bas à gauche de la page, hors layout :
+        elle ne prend aucune place et ne décale pas le panneau central."""
         pix = self.decor_label.pixmap()
         margin = 24
         if pix is not None and not pix.isNull():
             self.decor_label.setGeometry(margin, self.height() - pix.height() - margin, pix.width(), pix.height())
-        pix_r = self.decor_right_label.pixmap()
-        if pix_r is not None and not pix_r.isNull():
-            self.decor_right_label.setGeometry(self.width() - pix_r.width() - margin, self.height() - pix_r.height() - margin, pix_r.width(), pix_r.height())
 
     def resizeEvent(self, event) -> None:
-        """Repositionne les illustrations (bas gauche / bas droite) quand la page est redimensionnée."""
+        """Repositionne l'illustration (bas gauche) quand la page est redimensionnée."""
         super().resizeEvent(event)
         self._place_decor()
 
@@ -123,16 +109,6 @@ class HomePage(QWidget):
         if not HOME_DECOR_PATH.exists():
             return None
         base = QPixmap(str(HOME_DECOR_PATH))
-        if base.isNull():
-            return None
-        return base.scaledToHeight(320, Qt.TransformationMode.SmoothTransformation)
-
-    def _decor_right_pixmap(self) -> QPixmap | None:
-        """Retourne l'illustration de droite (PNG fourni avec transparence) redimensionnée à 320 px de haut ;
-        None si le fichier est absent."""
-        if not HOME_DECOR_RIGHT_PATH.exists():
-            return None
-        base = QPixmap(str(HOME_DECOR_RIGHT_PATH))
         if base.isNull():
             return None
         return base.scaledToHeight(320, Qt.TransformationMode.SmoothTransformation)

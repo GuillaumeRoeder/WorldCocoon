@@ -65,3 +65,15 @@ QMenuBar { background-color: #2b4a66; color: #e4eef7; }
 QMenuBar::item:selected { background-color: #3f6787; color: #e4eef7; }
 QMenu::item { color: #e4eef7; }
 QMenu::item:disabled { color: #3f6787; }
+
+QDialog {
+    background-color: #2b4a66;
+    color: #e4eef7;
+}
+QDialog QLineEdit {
+    background-color: #ffffff;
+    color: #000000;
+    border: 1px solid #557d9b;
+    border-radius: 3px;
+    padding: 2px 4px;
+}
