@@ -149,11 +149,11 @@ class BoardItem(QGraphicsPixmapItem):
             self._on_shake(self)
 
     def mouseReleaseEvent(self, event) -> None:
-        """Fin du pan ou du drag : notifie le dialog pour assigner l'image à un cadre."""
+        """Fin du pan ou du drag (bouton gauche uniquement) : notifie le dialog pour assigner l'image à un cadre."""
         if _pan_stop_if_active(self, event):
             return
         super().mouseReleaseEvent(event)
-        if self._on_released is not None:
+        if event.button() == Qt.MouseButton.LeftButton and self._on_released is not None:
             self._on_released(self)
 
 
