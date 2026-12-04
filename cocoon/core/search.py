@@ -30,6 +30,33 @@ def excerpt_around(text: str, start: int, end: int, radius: int = EXCERPT_RADIUS
     return f"{prefix}{snippet}{suffix}"
 
 
+def search_nodes(project, query: str, pending: dict | None = None, case_sensitive: bool = False) -> list:
+    """Cherche `query` dans tous les documents du manuscrit (hors corbeille).
+
+    `pending` = documents non encore écrits (mode manuel). Retourne une liste de dicts
+    {id, title, count, excerpt} (extrait autour de la première occurrence), un par node touché.
+    """
+    results = []
+    pending = pending or {}
+    for node in iter_nodes(project.data.get("tree", [])):
+        html = pending.get(node["id"])
+        if html is None:
+            html = project.load_document(node["id"])
+        text = html_to_text(html)
+        positions = find_positions(text, query, case_sensitive)
+        if positions:
+            start, end = positions[0]
+            results.append(
+                {
+                    "id": node["id"],
+                    "title": node.get("title") or "",
+                    "count": len(positions),
+                    "excerpt": excerpt_around(text, start, end),
+                }
+            )
+    return results
+
+
 def replace_in_html(html_text: str, query: str, replacement: str, case_sensitive: bool = False) -> tuple:
     """Remplace toutes les occurrences de `query` par `replacement` dans un fragment HTML.
 
