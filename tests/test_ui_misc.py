@@ -1,5 +1,6 @@
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helpers import ensure_app, fresh_window
@@ -74,6 +75,21 @@ def run() -> None:
         assert abs(prefs.ui_scale() - _s0) < 1e-6
         win._zoom_in_shortcut  # raccourcis enregistrés
         assert win._zoom_in_shortcut.key().toString() in ("Ctrl++", "Ctrl+=", "Meta++")
+        assert len(win._zoom_shortcuts) == 4  # Ctrl++ / Ctrl+= / Ctrl+- / Ctrl+0 explicites
+        win._reset_ui_scale()
+        assert abs(prefs.ui_scale() - 1.0) < 1e-6
+        # l'éditeur laisse passer Ctrl++/Ctrl+-/Ctrl+0 (zoom UI) sans insérer de texte
+        from PySide6.QtGui import QKeyEvent as _QKE
+        _before = win.editor.toPlainText()
+        for _k in (Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus, Qt.Key.Key_0):
+            win.editor.keyPressEvent(_QKE(_QKE.Type.KeyPress, _k, Qt.KeyboardModifier.ControlModifier, ""))
+        assert win.editor.toPlainText() == _before
+        # texte de l'éditeur plus grand (13 pt) sans changer la famille de police
+        assert win.editor.document().defaultFont().pointSize() == 13
+        # police des menus réduite (10 pt) dans le QSS du thème courant
+        from cocoon.ui.themes import current_theme
+        _qss = (Path(__file__).resolve().parent.parent / "cocoon" / "resources" / "styles" / f"{current_theme()}.qss").read_text(encoding="utf-8")
+        assert "QMenu {\n    font-size: 10pt;" in _qss and "QMenuBar { font-size: 10pt;" in _qss
 
         # --- onglets Notes (haut du panneau droit) : ajout via projet, elide+tooltip, suppression ---
         e_tab = win.project.add_note_tab("Un nom de note très long pour tester la troncature")

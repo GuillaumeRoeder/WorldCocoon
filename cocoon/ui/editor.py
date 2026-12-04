@@ -49,6 +49,12 @@ class Editor(QTextEdit):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Gère la frappe : popup de complétion (↑/↓/Entrée/Échap), --- → — (tiret cadratin), tab en début de paragraphe sur Entrée, son éventuel."""
+        # Ctrl++/Ctrl+-/Ctrl+0 = zoom de l'UI : on ignore la touche ici pour laisser le raccourci fenêtre agir
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier and event.key() in (
+            Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus, Qt.Key.Key_0,
+        ):
+            event.ignore()
+            return
         if self._autocompleter is not None and self._autocompleter.handle_key(event):
             return
         if event.text() == "-":

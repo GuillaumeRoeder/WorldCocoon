@@ -4,6 +4,7 @@ QToolTip {
     border: 1px solid #5f7a5b;
 }
 QMenu {
+    font-size: 10pt;
     background-color: #3d4f3a;
     color: #ecf1e6;
     border: 1px solid #5f7a5b;
@@ -61,7 +62,7 @@ HomePage QToolButton:disabled { color: #a4b59c; }
 
 HomePage #home_panel { background-color: rgba(61,79,58,230); border-radius: 10px; }
 
-QMenuBar { background-color: #3d4f3a; color: #ecf1e6; }
+QMenuBar { font-size: 10pt; background-color: #3d4f3a; color: #ecf1e6; }
 QMenuBar::item:selected { background-color: #526649; color: #ffffff; }
 QMenu::item { color: #ecf1e6; }
 

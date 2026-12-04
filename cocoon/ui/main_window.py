@@ -212,6 +212,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._zoom_in_shortcut.activated.connect(lambda: self._scale_ui(1.25))
         self._zoom_out_shortcut = QShortcut(QKeySequence.StandardKey.ZoomOut, self)
         self._zoom_out_shortcut.activated.connect(lambda: self._scale_ui(0.8))
+        # raccourcis explicites (selon les plateformes, ZoomIn/ZoomOut ne couvrent pas Ctrl+= / Ctrl+0)
+        for seq, slot in (("Ctrl++", lambda: self._scale_ui(1.25)), ("Ctrl+=", lambda: self._scale_ui(1.25)),
+                          ("Ctrl+-", lambda: self._scale_ui(0.8)), ("Ctrl+0", lambda: self._reset_ui_scale())):
+            sc = QShortcut(QKeySequence(seq), self)
+            sc.activated.connect(slot)
+            self._zoom_shortcuts = getattr(self, "_zoom_shortcuts", []) + [sc]
         self._ui_base_point_size = None
         self._apply_ui_scale()
         QTimer.singleShot(2500, self._check_updates_startup)
@@ -983,10 +989,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         prefs.set_ui_scale(scale)
         self._apply_ui_scale()
 
+    def _reset_ui_scale(self) -> None:
+        """Ctrl+0 : remet l'échelle de l'interface à 1.0."""
+        prefs.set_ui_scale(1.0)
+        self._apply_ui_scale()
+
     def _apply_default_font(self) -> None:
         """Applique la police par défaut du projet (preset manuscrit/roman) comme police par défaut des trois éditeurs riches."""
         name = self.project.get_default_font() if self.project is not None else DEFAULT_FONT
         font = QFont(name)
+        font.setPointSize(13)  # texte de l'éditeur plus grand (la famille reste celle du projet)
         for edit in (self.editor, self.side.vrac_edit):
             edit.document().setDefaultFont(font)
 
