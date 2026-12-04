@@ -18,6 +18,17 @@ class _FakeResp:
         return False
 
 
+class _FakeRespRaw:
+    def __init__(self, raw):
+        self._raw = raw
+    def read(self):
+        return self._raw
+    def __enter__(self):
+        return self
+    def __exit__(self, *a):
+        return False
+
+
 def run() -> None:
     """Tests vérification de mises à jour (backend core/updater.py + menu Fichier)."""
     from cocoon.core import updater
@@ -42,6 +53,17 @@ def run() -> None:
             assert False
         except OSError:
             pass
+
+    # fallback Atom si l'API GitHub échoue (rate limit / domaine bloqué)
+    def _fake_urlopen(req, timeout=0):
+        if "api.github.com" in req.full_url:
+            raise OSError("403 rate limit")
+        return _FakeRespRaw(b"<feed><entry><title>Cocoon v1.7.6</title></entry></feed>")
+    with patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+        rel = updater.latest_release()
+    assert rel["tag"] == "v1.7.6"
+    with patch("urllib.request.urlopen", side_effect=OSError("offline")):
+        assert updater.latest_release() is None
 
     # --- UI : menu Fichier -> Mettre à jour + notif si version plus récente ---
     ensure_app()

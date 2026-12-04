@@ -9,7 +9,9 @@ import urllib.request
 
 RELEASES_API = "https://api.github.com/repos/GuillaumeRoeder/WorldCocoon/releases/latest"
 RELEASES_PAGE = "https://github.com/GuillaumeRoeder/WorldCocoon/releases"
-_TIMEOUT = 8
+RELEASES_ATOM = "https://github.com/GuillaumeRoeder/WorldCocoon/releases.atom"  # fallback sans token, peu rate-limite
+_TIMEOUT = 10
+_TAG_RE = re.compile(r"v\d+(?:\.\d+)+")
 
 
 def parse_version(tag: str) -> tuple:
@@ -25,14 +27,36 @@ def is_newer(tag: str, current: str) -> bool:
     return parse_version(tag) > parse_version(current)
 
 
-def latest_release(timeout: int = _TIMEOUT) -> dict | None:
-    """Retourne {tag, name, url, assets:[noms]} de la dernière release GitHub, ou None si indisponible."""
-    req = urllib.request.Request(RELEASES_API, headers={"Accept": "application/vnd.github+json", "User-Agent": "Cocoon"})
+def _fetch(url: str, timeout: int) -> bytes:
+    """GET HTTPS avec User-Agent ; lève en cas d'erreur réseau/HTTP."""
+    req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json, application/atom+xml", "User-Agent": "Cocoon"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-    return {
-        "tag": str(data.get("tag_name") or ""),
-        "name": str(data.get("name") or ""),
-        "url": str(data.get("html_url") or RELEASES_PAGE),
-        "assets": [str(a.get("name") or "") for a in data.get("assets", [])],
-    }
+        return resp.read()
+
+
+def _latest_from_atom(timeout: int) -> dict | None:
+    """Fallback : lit le flux Atom public des releases (github.com, sans token) et extrait le 1er tag vX.Y.Z."""
+    try:
+        xml = _fetch(RELEASES_ATOM, timeout).decode("utf-8", "replace")
+    except Exception:
+        return None
+    m = _TAG_RE.search(xml)
+    if not m:
+        return None
+    return {"tag": m.group(0), "name": "", "url": RELEASES_PAGE, "assets": []}
+
+
+def latest_release(timeout: int = _TIMEOUT) -> dict | None:
+    """Dernière release publiée : API GitHub d'abord, puis fallback sur le flux Atom public en cas
+    d'échec (rate limit 60/h sans token sur api.github.com, ou domaine bloqué côté client).
+    Retourne {tag, name, url, assets}, ou None si tout échoue."""
+    try:
+        data = json.loads(_fetch(RELEASES_API, timeout).decode("utf-8"))
+        return {
+            "tag": str(data.get("tag_name") or ""),
+            "name": str(data.get("name") or ""),
+            "url": str(data.get("html_url") or RELEASES_PAGE),
+            "assets": [str(a.get("name") or "") for a in data.get("assets", [])],
+        }
+    except Exception:
+        return _latest_from_atom(timeout)
