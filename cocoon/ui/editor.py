@@ -137,6 +137,11 @@ class Editor(QTextEdit):
         """Applique toutes les extra-selections (commentaires + recherche) sans s'écraser mutuellement."""
         self.setExtraSelections(self._comment_selections + self._find_selections)
 
+    def focusInEvent(self, event) -> None:
+        """Au focus, réapplique le surlignage des commentaires (au cas où un setStyleSheet l'aurait effacé)."""
+        super().focusInEvent(event)
+        self.refresh_comment_selections()
+
     def eventFilter(self, obj, event):
         """Au survol d'une zone commentée, affiche le commentaire en tooltip à côté du curseur."""
         if obj is self.viewport() and event.type() == QEvent.Type.MouseMove:

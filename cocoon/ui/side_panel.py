@@ -63,7 +63,6 @@ class SidePanel(QWidget):
         header.addStretch(1)
         layout.addLayout(header)
         self.vrac_splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.vrac_splitter.setCollapsible(0, True)
         self.vrac_tree = VracTree()
         self.vrac_edit = QTextEdit()
         self.vrac_edit.setAcceptRichText(True)
@@ -76,6 +75,7 @@ class SidePanel(QWidget):
         vrac_edit_layout.addWidget(self.vrac_edit)
         self.vrac_splitter.addWidget(self.vrac_tree)
         self.vrac_splitter.addWidget(vrac_edit_container)
+        self.vrac_splitter.setCollapsible(0, True)  # après les addWidget, sinon warning « Index 0 out of range »
         self.vrac_splitter.setStretchFactor(0, 0)
         self.vrac_splitter.setStretchFactor(1, 1)
         layout.addWidget(self.vrac_splitter)

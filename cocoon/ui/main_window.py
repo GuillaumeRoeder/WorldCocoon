@@ -784,6 +784,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     def _on_text_changed(self) -> None:
         """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
         self._save_current_document()
+        self.editor.refresh_comment_selections()  # réapplique le surlignage des commentaires à chaque frappe
         self._update_status()
 
     def _autocomplete_words(self) -> list:
@@ -995,6 +996,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setStyleSheet(
             f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; border: none; }}"
         )
+        self.editor.refresh_comment_selections()  # un setStyleSheet peut vider les extra-selections : on les réapplique
 
     def _on_warmth_color_changed(self, index: int) -> None:
         """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
