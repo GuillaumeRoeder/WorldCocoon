@@ -88,3 +88,8 @@ QTabBar::tab:selected {
     background-color: #3f6787;
     color: #ffffff;
 }
+
+QTreeWidget::item:selected {
+    background-color: transparent;
+    color: #e4eef7;
+}
