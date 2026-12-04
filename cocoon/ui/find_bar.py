@@ -126,7 +126,7 @@ class FindBar(QWidget):
         """Ferme la barre : masque, efface les surlignages, rend le focus à l'éditeur."""
         self.hide()
         if self._editor is not None:
-            self._editor.setExtraSelections([])
+            self._editor.set_find_selections([])  # n'efface que les surlignages de recherche, pas les commentaires
             self._editor.setFocus()
         self.closed.emit()
 
@@ -220,7 +220,7 @@ class FindBar(QWidget):
             char_format.setBackground(COLOR_CURRENT if index == self._current else COLOR_MATCH)
             selection.format = char_format
             selections.append(selection)
-        self._editor.setExtraSelections(selections)
+        self._editor.set_find_selections(selections)
 
     def _update_label(self) -> None:
         """Met à jour le compteur « x/y » (occurrence courante / total)."""

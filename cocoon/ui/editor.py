@@ -21,6 +21,8 @@ class Editor(QTextEdit):
         self._enter_indent = True
         self._autocompleter = None
         self._comments: list = []  # commentaires du document courant [{id, start, end, text, color}]
+        self._comment_selections: list = []  # extra-selections des commentaires
+        self._find_selections: list = []  # extra-selections de la barre de recherche (fusionnées, pas écrasées)
         self.viewport().installEventFilter(self)
 
     def set_enter_indent(self, enabled: bool) -> None:
@@ -106,7 +108,7 @@ class Editor(QTextEdit):
         return None
 
     def refresh_comment_selections(self) -> None:
-        """Reconstruit les extra-selections : chaque commentaire est surligné en couleur désopacifiée (discret)."""
+        """Reconstruit les extra-selections des commentaires : bande de couleur bien visible derrière le texte."""
         selections = []
         for c in self._comments:
             start, end = int(c.get("start") or 0), int(c.get("end") or 0)
@@ -119,10 +121,21 @@ class Editor(QTextEdit):
             color = QColor(COMMENT_COLORS.get(c.get("color"), COMMENT_COLORS["yellow"]))
             color.setAlpha(150)  # bande de couleur bien visible derrière le texte commenté
             fmt.setBackground(color)
-            selections.append((cursor, fmt))
-        self.setExtraSelections([
-            QTextEdit.ExtraSelection(cursor=c, format=f) for c, f in selections
-        ])
+            sel = QTextEdit.ExtraSelection()
+            sel.cursor = cursor
+            sel.format = fmt
+            selections.append(sel)
+        self._comment_selections = selections
+        self._apply_extra_selections()
+
+    def set_find_selections(self, selections: list) -> None:
+        """Affecte les extra-selections de la barre de recherche (fusionnées avec celles des commentaires)."""
+        self._find_selections = list(selections or [])
+        self._apply_extra_selections()
+
+    def _apply_extra_selections(self) -> None:
+        """Applique toutes les extra-selections (commentaires + recherche) sans s'écraser mutuellement."""
+        self.setExtraSelections(self._comment_selections + self._find_selections)
 
     def eventFilter(self, obj, event):
         """Au survol d'une zone commentée, affiche le commentaire en tooltip à côté du curseur."""

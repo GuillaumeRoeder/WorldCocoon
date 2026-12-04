@@ -156,6 +156,12 @@ def run() -> None:
         assert len(win.editor.extraSelections()) == 2
         # surlignage bien visible : bande de couleur (alpha 150)
         assert win.editor.extraSelections()[0].format.background().color().alpha() == 150
+        # la barre de recherche ne doit pas écraser le surlignage des commentaires (et inversement)
+        win.open_find_bar()
+        win.find_bar.research()
+        assert len(win.editor.extraSelections()) >= 2
+        win.find_bar.close_bar()
+        assert len(win.editor.extraSelections()) == 2
         assert win._remove_comment_at(13) is True
         assert win._remove_comment_at(3) is True
         assert win.project.list_comments(n1["id"]) == []
