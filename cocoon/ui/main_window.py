@@ -60,6 +60,8 @@ from .sticker_dialog import StickerDialog
 from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
+EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (padding QSS) ; la barre de chaleur s'y aligne
+
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     """Fenêtre principale : page d'accueil ou éditeur (arbre de nodes + éditeur WYSIWYG + panneau latéral)."""
@@ -102,7 +104,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.editor = Editor()
-        self.editor.setStyleSheet("QTextEdit { background-color: #ffffff; color: #1a1a1a; padding: 28px; border: none; }")
+        self.editor.setStyleSheet(
+            f"QTextEdit {{ background-color: #ffffff; color: #1a1a1a; padding: {EDITOR_SHEET_PADDING}px; border: none; }}"
+        )
         self.editor.textChanged.connect(self._on_text_changed)
         self._spell_checker: SpellChecker | None = None
         self.spell_highlighter = SpellHighlighter(
@@ -139,7 +143,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         editor_layout.addWidget(self.editor)
         self.warmth_bar = QWidget()
         warmth_layout = QHBoxLayout(self.warmth_bar)
-        warmth_layout.setContentsMargins(6, 0, 6, 0)
+        warmth_layout.setContentsMargins(EDITOR_SHEET_PADDING, 0, EDITOR_SHEET_PADDING, 0)  # aligné sur la marge de la feuille
         self.warmth_label = QLabel()
         self.warmth_slider = QSlider(Qt.Orientation.Horizontal)
         self.warmth_slider.setRange(0, EDITOR_WARMTH_MAX)

@@ -87,6 +87,11 @@ class SidePanel(QWidget):
         words_widget = QWidget()
         words_layout = QVBoxLayout(words_widget)
         words_layout.setContentsMargins(4, 4, 4, 4)
+        self.words_search = QLineEdit()
+        self.words_search.setPlaceholderText(tr("glossary_search_placeholder"))
+        self.words_search.setClearButtonEnabled(True)
+        self.words_search.textChanged.connect(self._filter_words)
+        words_layout.addWidget(self.words_search)
         row = QHBoxLayout()
         self.words_edit = QLineEdit()
         self.words_edit.setPlaceholderText(tr("words_add_placeholder"))
@@ -102,6 +107,7 @@ class SidePanel(QWidget):
         words_layout.addWidget(self.words_list)
         self.tabs.addTab(words_widget, tr("tab_glossary"))
         self.project = None
+        self._all_words: list = []  # mots complets du glossaire (avant filtre de recherche)
         self._note_editors = {}  # tab_id -> QTextEdit
         self._reloading_tabs = False
 
@@ -137,9 +143,18 @@ class SidePanel(QWidget):
             self.wordRemoveRequested.emit(item.text())
 
     def refresh_glossary(self, words: list) -> None:
-        """Recrée la liste du glossaire « Mots »."""
+        """Recrée la liste du glossaire « Mots » et réapplique le filtre de recherche en cours."""
+        self._all_words = [str(w) for w in words]
         self.words_list.clear()
-        self.words_list.addItems([str(w) for w in words])
+        self.words_list.addItems(self._all_words)
+        self._filter_words(self.words_search.text())
+
+    def _filter_words(self, text: str) -> None:
+        """Filtre en direct les mots affichés selon la recherche (sous-chaîne, insensible à la casse)."""
+        needle = (text or "").strip().lower()
+        for i in range(self.words_list.count()):
+            item = self.words_list.item(i)
+            item.setHidden(bool(needle) and needle not in item.text().lower())
 
     def set_project(self, project) -> None:
         """Affecte le projet courant et reconstruit les onglets notes (une note « Note » par défaut si aucune)."""
