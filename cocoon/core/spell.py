@@ -94,7 +94,7 @@ class SpellChecker:
         return list(self._dict.suggest(word.strip()))
 
 
-def suggest_with_timeout(checker, word: str, timeout: float = 1.5, limit: int = 8) -> list:
+def suggest_with_timeout(checker, word: str, timeout: float = 4.0, limit: int = 8) -> list:
     """Suggestions Hunspell d'un mot fautif, exécutées dans un thread avec timeout borné :
     retourne [] si le calcul dépasse `timeout` secondes (spylls, 100 % Python, peut bloquer très longtemps
     sur certains mots — ex. avec apostrophe — et figer l'UI au clic droit)."""

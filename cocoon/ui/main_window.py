@@ -2,6 +2,7 @@
 
 import copy
 import shutil
+import threading
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QSettings, QSize, Qt, QTimer, QUrl
@@ -1167,9 +1168,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
         checker = self._spell_checker
         if spell_core.spell_enabled() and checker is not None and checker.active and word and not checker.check(word):
-            # spylls (Python pur) peut bloquer longtemps sur certains mots : timeout + cache par mot
+            # spylls (Python pur) peut bloquer longtemps sur certains mots : timeout borné + cache par mot,
+            # et si le timeout est atteint, recalcul en arrière-plan pour remplir le cache la prochaine fois
             if word not in self._suggest_cache:
-                self._suggest_cache[word] = suggest_with_timeout(checker, word)
+                result = suggest_with_timeout(checker, word)
+                self._suggest_cache[word] = result
+                if not result:
+                    self._refill_suggest_cache(word)
                 if len(self._suggest_cache) > 200:
                     self._suggest_cache.pop(next(iter(self._suggest_cache)))
             for suggestion in self._suggest_cache[word]:
@@ -1194,6 +1199,21 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         standard = self.editor.createStandardContextMenu()
         menu.addActions(standard.actions())
         return menu
+
+    def _refill_suggest_cache(self, word: str) -> None:
+        """Recalcule en arrière-plan (thread daemon, sans bloquer l'UI) les suggestions d'un mot pour lequel
+        le timeout a été atteint, et met à jour le cache pour le prochain clic droit sur ce mot."""
+        checker = self._spell_checker
+
+        def work() -> None:
+            try:
+                result = checker.suggest(word)[:8] if checker is not None and checker.active else []
+            except Exception:
+                result = []
+            if result:
+                self._suggest_cache[word] = result
+
+        threading.Thread(target=work, daemon=True).start()
 
     def _on_editor_context_menu(self, pos) -> None:
         """Ouvre le menu contextuel de l'éditeur (suggestions du correcteur en tête si mot fautif, puis menu standard)."""
