@@ -73,3 +73,6 @@ QTreeWidget::item:selected {
     selection-background-color: transparent;
     color: #e8e8e8;
 }
+
+QLabel#character_name { font-size: 10pt; }
+HomePage QLabel#backups_label { font-size: 9pt; }

@@ -90,6 +90,9 @@ def run() -> None:
         from cocoon.ui.themes import current_theme
         _qss = (Path(__file__).resolve().parent.parent / "cocoon" / "resources" / "styles" / f"{current_theme()}.qss").read_text(encoding="utf-8")
         assert "QMenu {\n    font-size: 10pt;" in _qss and "QMenuBar { font-size: 10pt;" in _qss
+        # tailles réduites : noms de personnages 10 pt, label Backups de l'accueil 9 pt
+        assert "QLabel#character_name { font-size: 10pt; }" in _qss
+        assert "HomePage QLabel#backups_label { font-size: 9pt; }" in _qss
 
         # --- onglets Notes (haut du panneau droit) : ajout via projet, elide+tooltip, suppression ---
         e_tab = win.project.add_note_tab("Un nom de note très long pour tester la troncature")

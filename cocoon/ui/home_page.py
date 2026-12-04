@@ -160,6 +160,7 @@ class HomePage(QWidget):
             row_layout.addStretch(1)
             entries = list_backups(recent["path"])
             backups_label = QLabel(tr("backups"))
+            backups_label.setObjectName("backups_label")
             row_layout.addWidget(backups_label)
             btn = QToolButton()
             btn.setText("▸")
