@@ -72,15 +72,15 @@ def run() -> None:
         win._zoom_in_shortcut  # raccourcis enregistrés
         assert win._zoom_in_shortcut.key().toString() in ("Ctrl++", "Ctrl+=", "Meta++")
 
-        # --- onglets commentaires (Notes) : ajout via projet, elide+tooltip, suppression ---
-        e_tab = win.project.add_note_tab("Un nom de commentaire très long pour tester la troncature")
+        # --- onglets Notes (haut du panneau droit) : ajout via projet, elide+tooltip, suppression ---
+        e_tab = win.project.add_note_tab("Un nom de note très long pour tester la troncature")
         win.side.reload_note_tabs()
-        bar = win.side.tabs.tabBar()
+        bar = win.side.notes_tabs.tabBar()
         idx = win.side._tab_index_for(e_tab["id"])
         assert idx is not None and idx < bar.count() - 1  # avant le « + »
         assert bar.tabText(idx) and bar.tabToolTip(idx) == e_tab["name"]
         assert bar.elideMode() == Qt.TextElideMode.ElideRight
-        assert bar.tabText(bar.count() - 1) == "+"
+        assert bar.tabText(bar.count() - 1) == "+"  # onglet « + » en dernier
         win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
         QApplication.processEvents()
         assert win.project.list_note_tabs()[0]["content"]
