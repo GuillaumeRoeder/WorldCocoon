@@ -161,6 +161,12 @@ class Project:
         words = [str(w) for w in self.data.get("glossary", []) if str(w).strip()]
         return sorted(set(words), key=str.lower)
 
+    def character_names(self) -> list:
+        """Noms des personnages du projet (fond) : automatiquement connus du glossaire fonctionnel
+        (autocomplétion + correcteur) sans apparaître dans la liste « Mots » ; retirés à la suppression."""
+        names = [str(c.get("name") or "").strip() for c in self.list_characters()]
+        return sorted({n for n in names if n}, key=str.lower)
+
     def add_glossary_word(self, word: str) -> bool:
         """Ajoute un mot au glossaire (persisté dans project.json) ; retourne False si vide ou déjà présent."""
         word = (word or "").strip()
