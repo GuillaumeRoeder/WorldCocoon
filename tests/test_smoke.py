@@ -20,7 +20,7 @@ from cocoon.core.exporters import export_docx, export_odt, export_pdf
 from cocoon.core.i18n import tr
 from cocoon.core.manuscript import build_manuscript, iter_nodes
 from cocoon.core.project import Project
-from cocoon.ui.main_window import MainWindow
+from cocoon.ui.main_window import EDITOR_SHEET_PADDING, MainWindow
 from cocoon.ui.tree_widget import ROLE_ID, ROLE_TYPE
 
 EM_DASH = "\u2014"
@@ -590,6 +590,8 @@ def run() -> None:
         assert tr("project_total") in win.status.text()
 
         assert win.warmth_slider.maximum() == 40
+        margins = win.warmth_bar.layout().contentsMargins()
+        assert margins.left() == EDITOR_SHEET_PADDING and margins.right() == EDITOR_SHEET_PADDING
         win.warmth_slider.setValue(65)
         assert win.warmth_slider.value() == 40
         assert win.project.get_editor_warmth() == 40

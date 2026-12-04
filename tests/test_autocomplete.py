@@ -106,6 +106,23 @@ def run() -> None:
         assert Project.open(root).get_glossary() == []
         assert win.side.words_list.count() == 0
 
+        # glossaire trié par ordre alphabétique, doublons ignorés silencieusement (insensibles à la casse)
+        win._on_word_add("Zephyr")
+        win._on_word_add("Aeliana")
+        win._on_word_add("aeliana")
+        assert Project.open(root).get_glossary() == ["Aeliana", "Zephyr"]
+        assert win.side.words_list.count() == 2
+        # barre de recherche du glossaire toujours visible : filtre en direct, puis tout réaffiché
+        assert not win.side.words_search.isHidden()
+        win.side.words_search.setText("ael")
+        visible = [win.side.words_list.item(i).text() for i in range(2) if not win.side.words_list.item(i).isHidden()]
+        assert visible == ["Aeliana"]
+        win.side.words_search.setText("")
+        assert all(not win.side.words_list.item(i).isHidden() for i in range(2))
+        win._on_word_remove("Zephyr")
+        win._on_word_remove("Aeliana")
+        assert win.side.words_list.count() == 0
+
         # les mots du glossaire sont ignorés par le correcteur (pas soulignés)
         chk = win._spell_checker
         if chk is not None and chk.active:
