@@ -2,8 +2,8 @@
 et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
 from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor, QToolTip
-from PySide6.QtWidgets import QTextEdit
+from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import QTextEdit, QToolTip
 
 from ..core.project import COMMENT_COLORS
 from ..core.sound import typewriter

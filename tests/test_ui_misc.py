@@ -143,6 +143,8 @@ def run() -> None:
         assert _shift([{"start": 5, "end": 10}], 2, 0, 3) == [{"start": 8, "end": 13}]
         assert _shift([{"start": 5, "end": 10}], 7, 2, 0) == [{"start": 5, "end": 8}]
         assert _shift([{"start": 5, "end": 6}], 5, 1, 0) == []
+        # action « nettoyer » du menu contextuel : titre FR explicite
+        assert tr("editor_clean") == "Nettoyer le texte (tabulations, lignes vides)\u2026"
 
     print("test_ui_misc OK")
 
