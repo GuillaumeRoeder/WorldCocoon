@@ -327,9 +327,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     def _retranslate(self) -> None:
         """Met à jour tous les textes traduits (titre, onglets, barre de statut) et reconstruit les menus."""
         if self.project is None:
-            self.setWindowTitle(tr("app_title"))
+            self.setWindowTitle(f"{tr('app_title')} — v{APP_VERSION}")
         else:
-            self.setWindowTitle(f"{tr('app_title')} — {self.project.data.get('name', '')}")
+            self.setWindowTitle(f"{tr('app_title')} — {self.project.data.get('name', '')} — v{APP_VERSION}")
         self.home.retranslate()
         self.characters_panel.retranslate()
         self.side.tabs.setTabText(0, tr("tab_wiki"))
@@ -499,7 +499,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._apply_tab_stops()
         self._apply_default_font()
         self.stack.setCurrentWidget(self.editor_page)
-        self.setWindowTitle(f"{tr('app_title')} — {name.strip()}")
+        self.setWindowTitle(f"{tr('app_title')} — {name.strip()} — v{APP_VERSION}")
         self._update_status()
 
     def open_project_dialog(self) -> None:
@@ -577,7 +577,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._apply_tab_stops()
         self._apply_default_font()
         self.stack.setCurrentWidget(self.editor_page)
-        self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')}")
+        self.setWindowTitle(f"{tr('app_title')} — {project.data.get('name', '')} — v{APP_VERSION}")
         self._update_status()
         return True
 
@@ -613,7 +613,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._apply_tab_stops()
         self._apply_default_font()
         self.stack.setCurrentWidget(self.home)
-        self.setWindowTitle(tr("app_title"))
+        self.setWindowTitle(f"{tr('app_title')} — v{APP_VERSION}")
         self._update_status()
 
     def _go_home(self) -> None:
@@ -1065,7 +1065,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if dialog.exec():
             name = self.project.data.get("name", "")
             add_recent(self.project.root, name)
-            self.setWindowTitle(f"{tr('app_title')} — {name}")
+            self.setWindowTitle(f"{tr('app_title')} — {name} — v{APP_VERSION}")
             self._apply_tab_stops()
             self._apply_default_font()
             self.home.refresh()
