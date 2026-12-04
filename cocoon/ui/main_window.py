@@ -1414,14 +1414,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                         self._reload_tree()
                 return
         menu = QMenu(self)
-        action_add = action_child = action_sibling = action_wrap = None
+        action_add = action_child = action_wrap = None
         action_above = action_below = None
         action_rename = action_delete = None
         if item is None:
             action_add = menu.addAction(tr("add_node"))
         else:
             action_child = menu.addAction(tr("add_child_node"))
-            action_sibling = menu.addAction(tr("add_sibling_node"))
             action_above = menu.addAction(tr("add_node_above"))
             action_below = menu.addAction(tr("add_node_below"))
             if len(self.tree.selectedItems()) > 1:
@@ -1449,8 +1448,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self._ask_add_node(None)
         elif chosen == action_child:
             self._ask_add_node(item.data(0, ROLE_ID))
-        elif chosen == action_sibling:
-            self._ask_add_node(item.data(0, ROLE_PARENT))
         elif chosen == action_above:
             self._ask_add_node(item.data(0, ROLE_PARENT), before_id=item.data(0, ROLE_ID))
         elif chosen == action_below:
