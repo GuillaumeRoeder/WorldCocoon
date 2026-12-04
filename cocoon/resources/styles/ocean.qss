@@ -77,3 +77,14 @@ QDialog QLineEdit {
     border-radius: 3px;
     padding: 2px 4px;
 }
+
+QTabBar::tab {
+    background-color: #2b4a66;
+    color: #e4eef7;
+    padding: 4px 10px;
+    border: none;
+}
+QTabBar::tab:selected {
+    background-color: #3f6787;
+    color: #ffffff;
+}
