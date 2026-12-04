@@ -28,3 +28,20 @@ def set_ac_min_chars(n: int) -> None:
     except (TypeError, ValueError):
         return
     QSettings("WorldCocoon", "Cocoon").setValue("autocomplete_min_chars", n)
+
+
+def ui_scale() -> float:
+    """Retourne le facteur de zoom global de l'interface (1.0 par défaut, borné 0.5–2.0)."""
+    try:
+        return max(0.5, min(2.0, float(QSettings("WorldCocoon", "Cocoon").value("ui_scale", 1.0))))
+    except (TypeError, ValueError):
+        return 1.0
+
+
+def set_ui_scale(scale: float) -> None:
+    """Persiste le facteur de zoom global de l'interface (borné 0.5–2.0)."""
+    try:
+        scale = max(0.5, min(2.0, float(scale)))
+    except (TypeError, ValueError):
+        return
+    QSettings("WorldCocoon", "Cocoon").setValue("ui_scale", scale)

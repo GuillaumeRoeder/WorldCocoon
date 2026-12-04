@@ -57,6 +57,20 @@ def run() -> None:
         assert win.find_bar.x() + win.find_bar.width() <= win.editor_container.width()
         win.find_bar.close_bar()
 
+        # --- feuille de l'éditeur : texte noir + marge (padding) même en thème sombre ---
+        _ss = win.editor.styleSheet()
+        assert "color: #1a1a1a" in _ss and "padding: 28px" in _ss
+
+        # --- zoom UI Ctrl++ / Ctrl+- : facteur persisté et appliqué ---
+        from cocoon.core import prefs
+        _s0 = prefs.ui_scale()
+        win._scale_ui(1.25)
+        assert prefs.ui_scale() > _s0
+        win._scale_ui(0.8)
+        assert abs(prefs.ui_scale() - _s0) < 1e-6
+        win._zoom_in_shortcut  # raccourcis enregistrés
+        assert win._zoom_in_shortcut.key().toString() in ("Ctrl++", "Ctrl+=", "Meta++")
+
     print("test_ui_misc OK")
 
 
