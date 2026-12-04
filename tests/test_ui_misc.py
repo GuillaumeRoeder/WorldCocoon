@@ -156,6 +156,14 @@ def run() -> None:
         assert len(win.editor.extraSelections()) == 2
         # surlignage bien visible : bande de couleur (alpha 150)
         assert win.editor.extraSelections()[0].format.background().color().alpha() == 150
+        # au survol d'une zone commentée : tooltip plus grand (grosse police) sur fond de la couleur du commentaire
+        from PySide6.QtCore import QEvent as _QEv, QPointF as _QPF
+        from PySide6.QtGui import QMouseEvent as _QME
+        from PySide6.QtWidgets import QToolTip as _QTT
+        ev = _QME(_QEv.Type.MouseMove, _QPF(5, 5), _QPF(50, 50), Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+        win.editor.eventFilter(win.editor.viewport(), ev)
+        assert _QTT.font().pointSize() == 12
+        assert "background-color" in _QTT.styleSheet()
         # la barre de recherche ne doit pas écraser le surlignage des commentaires (et inversement)
         win.open_find_bar()
         win.find_bar.research()
