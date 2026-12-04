@@ -565,7 +565,7 @@ class BoardDialog(QDialog):
         for entry in self.project.list_board_frames():
             self.scene.addItem(BoardFrame(entry, on_geom=self._on_frame_geom, on_group_move=self._move_group, on_style=self._on_frame_style))
         for entry in self.project.list_board_images():
-            pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
+            pixmap = QPixmap(str(self.project.effective_root() / "board" / entry["file"]))
             if pixmap.isNull():
                 continue
             item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake, on_press=self._on_item_press)
@@ -873,7 +873,7 @@ class BoardDialog(QDialog):
         entries = []
         for path in paths:
             entry = self.project.add_board_image(path)
-            pixmap = QPixmap(str(Path(self.project.root) / "board" / entry["file"]))
+            pixmap = QPixmap(str(self.project.effective_root() / "board" / entry["file"]))
             if not pixmap.isNull():
                 item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake, on_press=self._on_item_press)
                 if pos is not None:

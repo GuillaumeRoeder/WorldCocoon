@@ -147,7 +147,7 @@ class StatsDialog(QDialog):
         self._fill(self.node_layout, self.node_labels, node_values)
         self._fill(self.project_layout, self.project_labels, project_values)
         self._fill_stickers()
-        history = stats_core.load_history(self.project.root)
+        history = stats_core.load_history(self.project.effective_root())
         self.history_table.setRowCount(len(history))
         for row, entry in enumerate(history):
             self.history_table.setItem(row, 0, QTableWidgetItem(str(entry.get("date", ""))))

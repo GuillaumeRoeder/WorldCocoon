@@ -272,9 +272,15 @@ class Project:
             self.data["spell_lang"] = lang
             self.save()
 
+    def effective_root(self) -> Path:
+        """Racine effective de lecture : le dossier du backup si un backup est ouvert en mémoire (view_dir), sinon la racine du cocon."""
+        if self.view_dir is not None:
+            return Path(self.view_dir)
+        return Path(self.root)
+
     def user_dic_path(self) -> Path:
-        """Retourne le chemin du dictionnaire perso du projet (`user.dic` à la racine du cocon)."""
-        return Path(self.root) / "user.dic"
+        """Chemin du dictionnaire perso (`user.dic`) — lu dans le backup si un backup est ouvert en mémoire."""
+        return self.effective_root() / "user.dic"
 
     def load_user_words(self) -> list:
         """Charge les mots perso du projet (user.dic, un mot par ligne)."""
@@ -292,7 +298,8 @@ class Project:
         if word.lower() not in {w.lower() for w in words}:
             words.append(word)
             words.sort(key=str.lower)
-            self.user_dic_path().write_text("\n".join(words) + "\n", encoding="utf-8")
+            if self.view_dir is None:  # un backup gelé n'est jamais modifié
+                self.user_dic_path().write_text("\n".join(words) + "\n", encoding="utf-8")
 
     def get_default_font(self) -> str:
         """Retourne la police par défaut du projet (preset manuscrit/roman ; Times New Roman par défaut)."""

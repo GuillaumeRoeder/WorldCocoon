@@ -392,6 +392,9 @@ def run() -> None:
 
         from PySide6.QtGui import QCloseEvent
 
+        (_Path(root) / "user.dic").write_text("motbackup\n", encoding="utf-8")
+        (_Path(root) / "board").mkdir(exist_ok=True)
+        (_Path(root) / "board" / "b1.png").write_bytes(b"PNG")
         e3 = backup_mod.create_backup(root, "freeze1")
         p_ren = Project.open(root)
         p_ren.rename(n1["id"], "Renommé après freeze")
@@ -401,6 +404,14 @@ def run() -> None:
         winB.show()
         assert winB.open_project(root, from_backup=True, backup_id=e3["id"]) is True
         assert winB.project.find(n1["id"])["title"] == "Chapitre 1"
+        # le backup rechargé lit ses propres données (user.dic, board/) via effective_root
+        assert winB.project.effective_root() == backup_mod.backup_dir_path(root, e3["id"])
+        assert winB.project.user_dic_path().exists()
+        assert "motbackup" in winB.project.load_user_words()
+        assert (winB.project.effective_root() / "board" / "b1.png").exists()
+        (_Path(root) / "user.dic").unlink(missing_ok=True)
+        (_Path(root) / "board" / "b1.png").unlink(missing_ok=True)
+        (_Path(root) / "board").rmdir()
         assert Project.open(root).find(n1["id"])["title"] == "Renommé après freeze"
         with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
             winB.closeEvent(QCloseEvent())
