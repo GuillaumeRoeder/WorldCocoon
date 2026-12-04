@@ -41,12 +41,13 @@ def _write_index(root: str | Path, entries: list) -> None:
 
 
 def _copy_project_into(root: str | Path, dest: Path) -> None:
-    """Copie project.json + documents/ du cocon vers le dossier dest (freeze)."""
+    """Copie tout le cocon vers le dossier dest (freeze) : project.json, documents/, board/ (canvas),
+    user.dic, stats/… — tout sauf le dossier backups/ lui-même (et les __pycache__)."""
     dest.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(Path(root) / "project.json", dest / "project.json")
-    documents = Path(root) / "documents"
-    if documents.exists():
-        shutil.copytree(documents, dest / "documents")
+    shutil.copytree(
+        Path(root), dest, dirs_exist_ok=True,
+        ignore=shutil.ignore_patterns("backups", "__pycache__"),
+    )
 
 
 def create_backup(root: str | Path, label: str = "") -> dict:
@@ -67,10 +68,7 @@ def create_backup(root: str | Path, label: str = "") -> dict:
 def override_backup(root: str | Path, bid: str, label: str = "") -> None:
     """Écrase le contenu d'un backup existant par l'état actuel du projet (éventuellement renommé)."""
     dest = backups_dir(root) / bid
-    if (dest / "documents").exists():
-        shutil.rmtree(dest / "documents")
-    if (dest / "project.json").exists():
-        (dest / "project.json").unlink()
+    shutil.rmtree(dest, ignore_errors=True)  # on repart d'un dossier vierge (pas de fichiers fantômes)
     _copy_project_into(root, dest)
     entries = list_backups(root)
     for entry in entries:

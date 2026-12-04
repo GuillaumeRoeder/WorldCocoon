@@ -96,6 +96,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._status_timer = QTimer(self)
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(self._refresh_debounced_status)
+        self._save_timer = QTimer(self)  # debounce de la sauvegarde auto (évite une écriture disque à chaque frappe)
+        self._save_timer.setSingleShot(True)
+        self._save_timer.timeout.connect(self._save_current_document)
+        self._doc_words = 0  # nombre de mots du document courant, mis en cache (debounce)
         self._suggest_cache: dict = {}  # suggestions orthographiques par mot (évite de relancer spylls au chaque clic droit)
         self._build_ui()
         apply_theme(current_theme())
@@ -424,7 +428,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if not self._confirm_first_save():
             return
         self._flush_pending_docs()
-        self.project.save()
+        self.project.force_save()
         stats.record_snapshot(self.project.root, self.project.total_stats())
         self.dirty = False
         self._update_status()
@@ -437,6 +441,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
 
     def _save_current_document(self) -> None:
         """Sauvegarde le document courant : disque en mode auto, mémoire (pending_docs) en mode manuel."""
+        self._save_timer.stop()
         if self.project is None or self.current_doc_id is None:
             return
         if not self._confirm_first_save():
@@ -615,7 +620,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             return
         self._total_words = self.project.total_stats(self.pending_docs)["words"]
         if self._comments_dirty:
-            self.project.save()
+            self.project.force_save()
             self._comments_dirty = False
         self._total_stale = False
         self._update_status()
@@ -627,7 +632,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.save_all()
         elif self.project is not None:
             self._save_current_document()
-            self.project.save()
+            self.project.force_save()
         self.project = None
         self.characters_panel.set_project(None)
         self.side.set_project(None)
@@ -807,7 +812,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
 
     def _on_text_changed(self) -> None:
         """À chaque frappe dans l'éditeur : sauvegarde le document courant et met à jour la barre de statut."""
-        self._save_current_document()
+        if self._save_mode() == "auto":
+            self._save_timer.start(800)  # sauvegarde différée (debounce) : pas d'écriture disque à chaque frappe
+        else:
+            self._save_current_document()
         self.editor.refresh_comment_selections()  # réapplique le surlignage des commentaires à chaque frappe
         self._total_stale = True
         self._update_status()
@@ -1568,7 +1576,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         vrac, vrac_trash_extra = self.project.sanitize_tree(vrac)
         self.project.data["wiki"] = vrac
         self.project.data["wiki_trash"] = vrac_trash + vrac_trash_extra
-        self.project.save()
+        self.project.force_save()
         self._touch()
 
     def _on_tree_order_changed(self) -> None:
@@ -1579,7 +1587,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         nodes, trash_extra = self.project.sanitize_tree(nodes)
         self.project.data["tree"] = nodes
         self.project.data["trash"] = trash + trash_extra
-        self.project.save()
+        self.project.force_save()
         self._touch()
 
     def export_manuscript(self, kind: str) -> None:
@@ -1741,5 +1749,5 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         else:
             self._save_current_document()
             if self.project is not None:
-                self.project.save()
+                self.project.force_save()
         super().closeEvent(event)

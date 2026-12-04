@@ -57,7 +57,7 @@ class SearchMixin:
             self.editor.setHtml(html)
             self.editor.blockSignals(False)
         total = sum(count for _html, count in changed.values())
-        self.project.save()
+        self.project.force_save()
         self._touch()
         self._on_project_search(query)
         self._update_status()

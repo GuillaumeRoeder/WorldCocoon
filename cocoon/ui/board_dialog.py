@@ -698,7 +698,7 @@ class BoardDialog(QDialog):
 
     def _save(self) -> None:
         """Ctrl+S dans le canvas : sauvegarde le projet (cocon)."""
-        self.project.save()
+        self.project.force_save()
 
     def _on_item_press(self, item: BoardItem) -> None:
         """Nouveau clic sur une image : lève le bannissement des cadres (on peut se réassigner)."""

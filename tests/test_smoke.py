@@ -358,6 +358,38 @@ def run() -> None:
         backup_mod.delete_backup(root, entry["id"])
         assert len(backup_mod.list_backups(root)) == n_backups
 
+        # le backup contient TOUT le cocon : project.json, documents/, board/ (canvas), user.dic, stats/…
+        from pathlib import Path as _Path
+        (_Path(root) / "board").mkdir(exist_ok=True)
+        (_Path(root) / "board" / "img1.png").write_bytes(b"PNG")
+        (_Path(root) / "user.dic").write_text("motperso\n", encoding="utf-8")
+        e_full = backup_mod.create_backup(root, "complet")
+        bdir = backup_mod.backups_dir(root) / e_full["id"]
+        assert (bdir / "project.json").exists() and (bdir / "documents").exists()
+        assert (bdir / "board" / "img1.png").exists()
+        assert (bdir / "user.dic").read_text(encoding="utf-8") == "motperso\n"
+        assert not (bdir / "backups").exists()  # pas de backups imbriqués
+        backup_mod.delete_backup(root, e_full["id"])
+        (_Path(root) / "board" / "img1.png").unlink()
+        (_Path(root) / "board").rmdir()
+        (_Path(root) / "user.dic").unlink()
+
+        # mode manuel : la sauvegarde explicite (save_all) persiste project.json, nouveaux nodes compris
+        win._set_save_mode("manual")
+        node_manual = win.project.add_node(title="Node manuel")
+        assert node_manual is not None
+        win.save_all()
+        assert Project.open(root).find(node_manual["id"]) is not None
+        win.close_project()
+        assert Project.open(root).find(node_manual["id"]) is not None
+        p_clean = Project.open(root)
+        p_clean.move_to_trash(node_manual["id"])
+        p_clean.empty_trash()
+        p_clean.force_save()
+        assert Project.open(root).find(node_manual["id"]) is None
+        win.open_project(root)
+        win._set_save_mode("auto")
+
         from PySide6.QtGui import QCloseEvent
 
         e3 = backup_mod.create_backup(root, "freeze1")

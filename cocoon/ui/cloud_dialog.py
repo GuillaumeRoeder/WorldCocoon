@@ -75,5 +75,5 @@ class CloudDialog(QDialog):
             path,
             self.code_edit.text(),
         )
-        self.project.save()
+        self.project.force_save()
         self.accept()
