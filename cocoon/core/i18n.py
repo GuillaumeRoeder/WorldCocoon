@@ -322,6 +322,7 @@ STRINGS = {
         "update_open_page": "Open the downloads page",
         "update_error": "Update check unavailable.",
         "update_check_pref": "Check for updates at startup",
+        "editor_clean": "Clean formatting (editor settings)",
         "menu_cloud": "&Cloud",
         "cloud_config": "Cloud settings\u2026",
         "cloud_push": "Push (send to cloud)",

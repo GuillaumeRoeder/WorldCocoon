@@ -28,6 +28,19 @@ class Editor(QTextEdit):
         """Attache un WordAutocompleter (popup de suggestions de mots) à l'éditeur."""
         self._autocompleter = completer
 
+    def insertFromMimeData(self, source) -> None:
+        """Colle en nettoyant le texte brut selon les réglages (retrait tab, lignes vides collapsées)."""
+        if source.hasText():
+            from ..core.manuscript import clean_text_for_editor
+            self.insertPlainText(clean_text_for_editor(source.text(), self._enter_indent))
+            return
+        super().insertFromMimeData(source)
+
+    def clean_document(self) -> None:
+        """Nettoie tout le document selon les réglages de l'éditeur (tabulation de retrait, lignes vides)."""
+        from ..core.manuscript import clean_text_for_editor
+        self.setPlainText(clean_text_for_editor(self.toPlainText(), self._enter_indent))
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Gère la frappe : popup de complétion (↑/↓/Entrée/Échap), --- → — (tiret cadratin), tab en début de paragraphe sur Entrée, son éventuel."""
         if self._autocompleter is not None and self._autocompleter.handle_key(event):

@@ -1125,6 +1125,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             action_add = menu.addAction(tr("spell_add_dict"))
             action_add.triggered.connect(lambda checked=False, w=word: self._add_spell_word(w))
             menu.addSeparator()
+        menu.addSeparator()
+        action_clean = menu.addAction(tr("editor_clean"))
+        action_clean.triggered.connect(self._clean_editor_document)
         standard = self.editor.createStandardContextMenu()
         menu.addActions(standard.actions())
         return menu
@@ -1133,6 +1136,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Ouvre le menu contextuel de l'éditeur (suggestions du correcteur en tête si mot fautif, puis menu standard)."""
         menu = self._build_editor_context_menu(pos)
         menu.exec(self.editor.viewport().mapToGlobal(pos))
+
+    def _clean_editor_document(self) -> None:
+        """Menu contextuel éditeur → Nettoyer : reformate tout le document selon les réglages (tab, lignes vides)."""
+        self.editor.clean_document()
+        self._on_text_changed()
 
     def _replace_word(self, cursor: QTextCursor, text: str) -> None:
         """Remplace le mot sélectionné par la suggestion choisie."""
