@@ -661,6 +661,20 @@ class Project:
         self.save()
         return True
 
+    def reorder_characters(self, ids: list) -> None:
+        """Réordonne les personnages selon la liste d'ids donnée (persisté) ; ids inconnus ignorés, manquants ajoutés à la fin."""
+        chars = self.list_characters()
+        by_id = {c["id"]: c for c in chars}
+        seen = set()
+        ordered = []
+        for i in ids:
+            if i in by_id and i not in seen:
+                ordered.append(by_id[i])
+                seen.add(i)
+        ordered += [c for c in chars if c["id"] not in seen]
+        self.data["characters"] = ordered
+        self.save()
+
     def remove_character(self, cid: str) -> bool:
         """Supprime une fiche personnage ; retourne True si elle existait."""
         characters = self.list_characters()

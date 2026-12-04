@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedWidget,
     QToolButton,
+    QAbstractItemView,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -57,7 +58,7 @@ from .spell_highlighter import SpellHighlighter
 from .stats_dialog import StatsDialog
 from .sticker_dialog import StickerDialog
 from .themes import THEMES, apply_theme, current_theme, set_theme
-from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
+from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
@@ -569,6 +570,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._reload_wiki()
         self.tree.expandAll()
         self.side.wiki_tree.expandAll()
+        self._pin_trash_bottom(self.tree)
+        self._pin_trash_bottom(self.side.wiki_tree)
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
@@ -680,6 +683,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                     parent.setExpanded(True)
                     parent = parent.parent()
                 item.setExpanded(True)
+
+    def _pin_trash_bottom(self, tree) -> None:
+        """Corbeille toujours REPLIÉE par défaut et épinglée tout en bas de la fenêtre de l'arbre."""
+        root = tree.invisibleRootItem()
+        for i in range(root.childCount()):
+            item = root.child(i)
+            if item.data(0, ROLE_ID) == TRASH_ID:
+                tree.collapseItem(item)
+                tree.scrollToItem(item, QAbstractItemView.ScrollHint.PositionAtBottom)
+                return
 
     def _reload_tree(self, reveal_id: str | None = None) -> None:
         """Reconstruit l'arbre des nodes (avec corbeille), en préservant l'état déplié et en révélant reveal_id."""

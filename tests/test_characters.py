@@ -50,6 +50,13 @@ def run() -> None:
         assert p_ch.remove_character(c1["id"]) is True
         assert p_ch.character_names() == []
         assert "Aeliana V." not in winCh._autocomplete_words()
+        # réorganisation par glisser-déposer : ordre persisté
+        assert panel.list.dragDropMode() == _QAIV.DragDropMode.InternalMove
+        p_ch.add_character("Bruno", "40", "Mage")
+        p_ch.add_character("Zoe", "22", "Voleuse")
+        ids = [c["id"] for c in p_ch.list_characters()]
+        p_ch.reorder_characters([ids[2], ids[0], ids[1]])
+        assert [c["name"] for c in Project.open(root).list_characters()] == ["Zoe", "Aeliana V.", "Bruno"]
 
         def fill_kael(dlg):
             dlg.name_edit.setText("Kael")

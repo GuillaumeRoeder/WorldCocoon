@@ -48,6 +48,9 @@ class CharacterPanel(QWidget):
         self.list = QListWidget()
         self.list.setObjectName("character_list")
         self.list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
+        self.list.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)  # réorganiser par glisser-déposer
+        self.list.setDefaultDropAction(Qt.DropAction.MoveAction)
+        self.list.model().rowsMoved.connect(self._on_rows_moved)
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._on_context_menu)
         layout.addWidget(self.list)
@@ -69,6 +72,13 @@ class CharacterPanel(QWidget):
         if self.project is None:
             return {}
         return {s["id"]: s["color"] for s in self.project.list_stickers()}
+
+    def _on_rows_moved(self, *args) -> None:
+        """Après un drag&drop interne : persiste le nouvel ordre des personnages."""
+        if self.project is None:
+            return
+        ids = [self.list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.list.count())]
+        self.project.reorder_characters(ids)
 
     def refresh(self) -> None:
         """Reconstruit la liste : une ligne par fiche (pastille du sticker + nom + âge, id en UserRole), ▸ et ✕ à droite."""
