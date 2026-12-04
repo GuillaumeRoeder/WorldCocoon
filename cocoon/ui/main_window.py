@@ -799,8 +799,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     def _sync_editors_enabled(self) -> None:
         """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
 
-        Sans node ouvert : éditeur et notes grisés, barre de formatage (formatage + police) et slider de chaleur **masqués** ;
+        Sans node ouvert : éditeur et notes grisés, barre de formatage (formatage + police) **masquée** ;
         idem côté wiki (éditeur grisé, barre de formatage masquée). Les arbres restent toujours actifs.
+        La barre de chaleur (slider de couleur) reste **toujours visible** dès qu'un projet est ouvert.
         En mode sans distraction, les barres sont masquées même avec un node ouvert.
         """
         enabled = self._editing_enabled()
@@ -808,8 +809,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.format_bar.setEnabled(enabled)
         self.format_bar.setVisible(enabled and not self._focus_mode)
         self.doc_header.setVisible(enabled and not self._focus_mode)
-        self.warmth_slider.setEnabled(enabled)
-        self.warmth_bar.setVisible(enabled and not self._focus_mode)
+        warmth_on = self.project is not None
+        self.warmth_slider.setEnabled(warmth_on)
+        self.warmth_bar.setVisible(warmth_on and not self._focus_mode)
         self.side.notes_edit.setEnabled(enabled)
         self.side.notes_container.setVisible(enabled)
         wiki_enabled = self._wiki_editing_enabled()
