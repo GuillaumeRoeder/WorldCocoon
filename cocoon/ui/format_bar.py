@@ -6,6 +6,8 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QActionGroup, QColor, QFont, QFontDatabase, QTextBlockFormat, QTextCursor, QTextCharFormat
+
+from ..core.fonts import MANUSCRIPT_FONTS
 from PySide6.QtWidgets import QComboBox, QColorDialog, QCompleter, QFontComboBox, QMenu, QTextEdit, QToolBar, QToolButton
 
 from ..core.i18n import tr
@@ -53,7 +55,13 @@ class FormatBar(QToolBar):
         self.font_box.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.font_box.setMinimumWidth(150)
         self.font_box.setMaximumWidth(180)
-        font_completer = QCompleter(sorted(QFontDatabase().families()), self.font_box)
+        # les presets manuscrit (ex. Times New Roman) sont toujours proposés, même si la police
+        # n'est pas installée sur le système (Linux) — la combo reste éditable
+        existing = {self.font_box.itemText(i) for i in range(self.font_box.count())}
+        for name in MANUSCRIPT_FONTS:
+            if name not in existing:
+                self.font_box.addItem(name)
+        font_completer = QCompleter(sorted(QFontDatabase().families()) + [f for f in MANUSCRIPT_FONTS], self.font_box)
         font_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         font_completer.setFilterMode(Qt.MatchFlag.MatchContains)
         self.font_box.setCompleter(font_completer)
