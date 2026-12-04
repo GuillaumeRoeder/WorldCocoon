@@ -66,3 +66,24 @@ def block_runs(block) -> list:
         else:
             merged.append((chunk, char_format))
     return merged
+
+
+def clean_text_for_editor(text: str, enter_indent: bool = True) -> str:
+    """Nettoie un texte collé pour correspondre aux réglages de l'éditeur :
+    fins de ligne normalisées, espaces de fin de ligne retirés, 3+ sauts de ligne ramenés à un
+    paragraphe vide, et tabulation de retrait en début de chaque paragraphe si `enter_indent`."""
+    text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
+    lines = [line.rstrip() for line in text.split("\n")]
+    out = []
+    blank_run = 0
+    for line in lines:
+        if line == "":
+            blank_run += 1
+            if blank_run <= 1:
+                out.append("")
+        else:
+            blank_run = 0
+            if enter_indent and not line.startswith("\t") and out and out[-1] == "":
+                line = "\t" + line
+            out.append(line)
+    return "\n".join(out)
