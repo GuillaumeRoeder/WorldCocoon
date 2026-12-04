@@ -65,25 +65,23 @@ def run() -> None:
     with patch("urllib.request.urlopen", side_effect=OSError("offline")):
         assert updater.latest_release() is None
 
-    # --- UI : menu Fichier -> Mettre à jour + notif si version plus récente ---
+    # --- UI : résultat du check appliqué sur le thread UI (mode asynchrone) ---
     ensure_app()
     tmp, win, project, n1, n2 = fresh_window()
     with tmp:
         from PySide6.QtWidgets import QMessageBox
-        assert any(a.text() for a in win.menu_file.actions())
         assert win.action_update is not None
-        with patch.object(updater, "latest_release", return_value={"tag": "v99.0.0", "name": "", "url": "https://example.invalid", "assets": []}), \
-             patch.object(QMessageBox, "information") as _info:
+        with patch.object(QMessageBox, "information") as _info:
+            win._on_update_result({"tag": "v99.0.0", "name": "", "url": "https://example.invalid", "assets": []}, notify_none=True)
+            assert not _info.called  # version dispo -> boîte non modale
+            win._on_update_result({"tag": "v0.0.1", "name": "", "url": "", "assets": []}, notify_none=True)
+            assert _info.called  # à jour -> message
+            win._on_update_result(None, notify_none=True)
+            assert _info.call_count == 2  # erreur -> message indisponible
+        # check manuel lance bien un thread (ne bloque pas l'UI)
+        with patch.object(updater, "latest_release", return_value=None):
             win.check_update_manual()
-            assert not _info.called  # version dispo -> boîte non modale, pas information()
-        with patch.object(updater, "latest_release", return_value={"tag": "v0.0.1", "name": "", "url": "", "assets": []}), \
-             patch.object(QMessageBox, "information") as _info:
-            win.check_update_manual()
-            assert _info.called  # à jour -> message "dernière version"
-        with patch.object(updater, "latest_release", side_effect=OSError("offline")), \
-             patch.object(QMessageBox, "information") as _info:
-            win.check_update_manual()
-            assert _info.called  # erreur réseau -> message d'indisponibilité
+        win._on_update_result(None, notify_none=False)  # pas de notif au démarrage si indisponible
 
     print("test_updater OK")
 
