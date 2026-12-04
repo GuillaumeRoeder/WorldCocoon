@@ -1095,6 +1095,12 @@ def run() -> None:
         winX.close_project()
 
         
+        # --- nettoyage du texte collé selon les réglages éditeur ---
+        from cocoon.core.manuscript import clean_text_for_editor
+        raw = "Para un.  \n\n\n\nPara deux.  \n"
+        assert clean_text_for_editor(raw, enter_indent=True) == "Para un.\n\n\tPara deux.\n"
+        assert clean_text_for_editor(raw, enter_indent=False) == "Para un.\n\nPara deux.\n"
+
     print("smoke OK")
 
 
