@@ -20,7 +20,7 @@ __all__ = [
     "TRASH_ID",
     "BaseTree",
     "ProjectTree",
-    "WikiTree",
+    "VracTree",
     "color_icon",
 ]
 
@@ -29,7 +29,7 @@ class ProjectTree(BaseTree):
     """Arborescence des nodes du manuscrit (sticker pris en charge par BaseTree)."""
 
 
-class WikiTree(BaseTree):
+class VracTree(BaseTree):
     """Arborescence des wikinodes : le contenu (rich text HTML) est porté par ROLE_CONTENT, jamais de sticker."""
 
     def node_from_item(self, item) -> dict:

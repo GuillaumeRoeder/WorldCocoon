@@ -40,7 +40,7 @@ def run() -> None:
 
         # --- corbeille TOUJOURS en bas des arborescences (dernier item racine) ---
         from cocoon.ui.base_tree import TRASH_ID
-        for tree in (win.tree, win.side.wiki_tree):
+        for tree in (win.tree, win.side.vrac_tree):
             root = tree.invisibleRootItem()
             last = root.child(root.childCount() - 1)
             assert last.data(0, 1) == TRASH_ID or "Corbeille" in last.text(0) or "\U0001f5d1" in last.text(0)
