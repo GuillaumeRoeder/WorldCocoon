@@ -68,6 +68,37 @@ def run() -> None:
         project.empty_trash()
         project.force_save()
 
+        # ajout d'un node au-dessus / en-dessous : position persistée parmi les enfants
+        root_id = win.project.ensure_root()["id"]
+        n_above = win.project.add_node(root_id, "Avant", before_id=n2["id"])
+        n_below = win.project.add_node(root_id, "Après", after_id=n2["id"])
+        titles = [c["title"] for c in Project.open(root).find(root_id)["children"]]
+        assert titles.index("Avant") < titles.index("Chapitre 2") < titles.index("Après"), titles
+        win.project.move_to_trash(n_above["id"])
+        win.project.move_to_trash(n_below["id"])
+        win.project.empty_trash()
+        win.project.force_save()
+
+        # renommage inline (double-clic sur le node) : persisté, titre vide annulé
+        item_n1 = win._find_item(n1["id"])
+        win._on_tree_double_clicked(item_n1, 0)
+        assert win._inline_edit_id == n1["id"]
+        item_n1.setText(0, "Chapitre 1 renommé")
+        assert Project.open(root).find(n1["id"])["title"] == "Chapitre 1 renommé"
+        win._inline_edit_id = n1["id"]
+        win._inline_edit_old = "Chapitre 1 renommé"
+        item_n1.setText(0, "   ")
+        assert item_n1.text(0) == "Chapitre 1 renommé"  # vide -> restauré
+        assert Project.open(root).find(n1["id"])["title"] == "Chapitre 1 renommé"
+        win.project.rename(n1["id"], "Chapitre 1")
+        win.project.force_save()
+
+        # Ctrl+S (save_all) sauvegarde immédiatement le document courant, même avec le debounce auto en cours
+        win._on_tree_clicked(win._find_item(n2["id"]), 0)
+        QTest.keyClicks(win.editor, "TEXTE_NON_SAUVE")
+        win.save_all()
+        assert "TEXTE_NON_SAUVE" in Project.open(root).load_document(n2["id"])
+
         from PySide6.QtGui import QTextCursor as _QTC2
         win.editor.setPlainText(f"{EM_DASH} Bonjour.")
         _cur = win.editor.textCursor()

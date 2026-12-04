@@ -125,6 +125,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
+        self.tree.itemDoubleClicked.connect(self._on_tree_double_clicked)
+        self.tree.itemChanged.connect(self._on_tree_item_changed)
+        self._inline_edit_id: str | None = None
+        self._inline_edit_old = ""
         self.editor = Editor()
         self.editor.setStyleSheet("QTextEdit { background-color: #ffffff; color: #1a1a1a; border: none; }")
         # marge de la feuille via les marges du viewport (et PAS via le padding QSS, qui inset aussi la
@@ -428,11 +432,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.radio_manual.blockSignals(False)
 
     def save_all(self) -> None:
-        """Sauvegarde tout (documents en attente + project.json) et enregistre un snapshot de statistiques."""
+        """Sauvegarde TOUT (document courant + documents en attente + project.json) et enregistre un snapshot de statistiques."""
         if self.project is None:
             return
         if not self._confirm_first_save():
             return
+        self._save_current_document()  # document courant d'abord (stoppe aussi le debounce de sauvegarde auto)
         self._flush_pending_docs()
         self.project.force_save()
         stats.record_snapshot(self.project.root, self.project.total_stats())
@@ -1330,12 +1335,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         dialog = StatsDialog(self.project, self.current_doc_id, self.pending_docs, self)
         dialog.exec()
 
-    def _ask_add_node(self, parent_id: str | None) -> None:
-        """Demande un nom puis ajoute un node (racine si parent_id=None) et le révèle dans l'arbre."""
+    def _ask_add_node(self, parent_id: str | None, before_id: str | None = None, after_id: str | None = None) -> None:
+        """Demande un nom puis ajoute un node (racine si parent_id=None, positionné avant/après si before_id/after_id) et le révèle dans l'arbre."""
         title, ok = QInputDialog.getText(self, tr("add_node"), tr("node_name"))
         if not ok or not title.strip():
             return
-        node = self.project.add_node(parent_id, title.strip())
+        node = self.project.add_node(parent_id, title.strip(), before_id=before_id, after_id=after_id)
         self._touch()
         if node is not None:
             self._reload_tree(reveal_id=node["id"])
@@ -1353,8 +1358,33 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if parent is not None:
             self._reload_tree(reveal_id=parent["id"])
 
+    def _on_tree_double_clicked(self, item, column: int) -> None:
+        """Double-clic sur un node (hors corbeille) : passe son titre en édition inline, façon Scrivener."""
+        if self.project is None or item is None or self.tree.is_in_trash(item):
+            return
+        self._inline_edit_id = item.data(0, ROLE_ID)
+        self._inline_edit_old = item.text(0)
+        self.tree.editItem(item, 0)
+
+    def _on_tree_item_changed(self, item, column: int) -> None:
+        """Validation de l'édition inline du titre d'un node : persiste le renommage (titre vide = annulé)."""
+        if getattr(self, "_reloading_tree", False) or self.project is None:
+            return
+        if self._inline_edit_id is None or item.data(0, ROLE_ID) != self._inline_edit_id:
+            return
+        node_id = self._inline_edit_id
+        old_title = self._inline_edit_old
+        self._inline_edit_id = None
+        title = item.text(0).strip()
+        if not title:
+            item.setText(0, old_title)  # titre vide -> on restaure l'ancien
+            return
+        if title != old_title:
+            self.project.rename(node_id, title)
+            self._touch()
+
     def _on_tree_context_menu(self, pos) -> None:
-        """Menu contextuel de l'arbre : ajouter/envelopper/renommer/supprimer, stickers, vider la corbeille."""
+        """Menu contextuel de l'arbre : ajouter (dessous/dessus/enfant)/envelopper/renommer/supprimer, stickers, vider la corbeille."""
         if not self._ensure_project():
             return
         item = self.tree.itemAt(pos)
@@ -1385,12 +1415,15 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 return
         menu = QMenu(self)
         action_add = action_child = action_sibling = action_wrap = None
+        action_above = action_below = None
         action_rename = action_delete = None
         if item is None:
             action_add = menu.addAction(tr("add_node"))
         else:
             action_child = menu.addAction(tr("add_child_node"))
             action_sibling = menu.addAction(tr("add_sibling_node"))
+            action_above = menu.addAction(tr("add_node_above"))
+            action_below = menu.addAction(tr("add_node_below"))
             if len(self.tree.selectedItems()) > 1:
                 action_wrap = menu.addAction(tr("wrap_selection"))
             sticker_menu = menu.addMenu(tr("sticker_menu"))
@@ -1418,6 +1451,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self._ask_add_node(item.data(0, ROLE_ID))
         elif chosen == action_sibling:
             self._ask_add_node(item.data(0, ROLE_PARENT))
+        elif chosen == action_above:
+            self._ask_add_node(item.data(0, ROLE_PARENT), before_id=item.data(0, ROLE_ID))
+        elif chosen == action_below:
+            self._ask_add_node(item.data(0, ROLE_PARENT), after_id=item.data(0, ROLE_ID))
         elif chosen == action_wrap:
             self._ask_wrap_selection()
         elif chosen == action_manage_stickers:

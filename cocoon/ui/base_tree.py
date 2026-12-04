@@ -46,6 +46,7 @@ class BaseTree(QTreeWidget):
             parent_item = self.invisibleRootItem()
         for node in nodes:
             item = QTreeWidgetItem(parent_item)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsEditable)  # double-clic = renommage inline
             item.setText(0, node.get("title") or "")
             item.setData(0, ROLE_ID, node["id"])
             item.setData(0, ROLE_TYPE, node.get("type"))

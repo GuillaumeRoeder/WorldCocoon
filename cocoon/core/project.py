@@ -406,25 +406,38 @@ class Project:
         root["children"] = root.get("children", []) + others
         return [root], trash_extra
 
-    def add_node(self, parent_id: str | None = None, title: str = "") -> dict | None:
-        """Ajoute un node (fichier HTML vide créé) sous le parent donné, ou sous la racine « Livre » si parent_id=None ; retourne le node ou None si le titre est vide."""
+    def add_node(self, parent_id: str | None = None, title: str = "", before_id: str | None = None, after_id: str | None = None) -> dict | None:
+        """Ajoute un node (fichier HTML vide créé) sous le parent donné (racine « Livre » si None), éventuellement
+        avant before_id / après after_id parmi les enfants du parent ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
         node = {"id": new_id(), "type": "node", "title": title, "sticker": None, "children": []}
         storage.write_document(self.root, node["id"], "")
-        self._insert(parent_id or self.ensure_root()["id"], node)
+        self._insert(parent_id or self.ensure_root()["id"], node, before_id=before_id, after_id=after_id)
         self.save()
         return node
 
-    def _insert(self, parent_id: str | None, node: dict) -> None:
-        """Insère un node à la racine ou sous le parent donné."""
+    def _insert(self, parent_id: str | None, node: dict, before_id: str | None = None, after_id: str | None = None) -> None:
+        """Insère un node à la racine ou sous le parent donné ; before_id/after_id = position exacte parmi les enfants."""
         if parent_id is None:
             self.data["tree"].append(node)
             return
         parent = self.find(parent_id)
-        if parent is not None:
-            parent["children"].append(node)
+        if parent is None:
+            return
+        children = parent["children"]
+        if before_id:
+            index = next((i for i, c in enumerate(children) if c["id"] == before_id), None)
+            if index is not None:
+                children.insert(index, node)
+                return
+        if after_id:
+            index = next((i for i, c in enumerate(children) if c["id"] == after_id), None)
+            if index is not None:
+                children.insert(index + 1, node)
+                return
+        children.append(node)
 
     def wrap_in_parent(self, node_ids: list, title: str = "") -> dict | None:
         """Regroupe les nodes donnés sous un nouveau node parent placé sous la racine « Livre » ; refuse si la racine elle-même est dans la sélection. Retourne le parent ou None."""
