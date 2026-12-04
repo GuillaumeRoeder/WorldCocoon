@@ -99,6 +99,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.editor = Editor()
+        self.editor.setStyleSheet("QTextEdit { background-color: #ffffff; color: #1a1a1a; padding: 28px; border: none; }")
         self.editor.textChanged.connect(self._on_text_changed)
         self._spell_checker: SpellChecker | None = None
         self.spell_highlighter = SpellHighlighter(
@@ -175,6 +176,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.stack.setCurrentWidget(self.home)
         self._esc_shortcut = QShortcut(QKeySequence("Esc"), self)
         self._esc_shortcut.activated.connect(self._exit_focus_if_active)
+        self._zoom_in_shortcut = QShortcut(QKeySequence.StandardKey.ZoomIn, self)
+        self._zoom_in_shortcut.activated.connect(lambda: self._scale_ui(1.25))
+        self._zoom_out_shortcut = QShortcut(QKeySequence.StandardKey.ZoomOut, self)
+        self._zoom_out_shortcut.activated.connect(lambda: self._scale_ui(0.8))
+        self._ui_base_point_size = None
+        self._apply_ui_scale()
 
         self.status = QLabel("")
         self.statusBar().addPermanentWidget(self.status)
@@ -842,6 +849,23 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             edit.document().setDefaultTextOption(option)
         self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
 
+    def _apply_ui_scale(self) -> None:
+        """Applique le zoom global de l'interface persisté (Ctrl++ / Ctrl+-) à la police de l'application."""
+        app = QApplication.instance()
+        if app is None:
+            return
+        if self._ui_base_point_size is None:
+            self._ui_base_point_size = app.font().pointSize() or 10
+        font = app.font()
+        font.setPointSize(max(6, round(self._ui_base_point_size * prefs.ui_scale())))
+        app.setFont(font)
+
+    def _scale_ui(self, factor: float) -> None:
+        """Zoom/dézoom de l'interface (Ctrl++ / Ctrl+-) : multiplie le facteur global persisté (borné 0.5–2.0)."""
+        scale = max(0.5, min(2.0, round(prefs.ui_scale() * factor, 3)))
+        prefs.set_ui_scale(scale)
+        self._apply_ui_scale()
+
     def _apply_default_font(self) -> None:
         """Applique la police par défaut du projet (preset manuscrit/roman) comme police par défaut des trois éditeurs riches."""
         name = self.project.get_default_font() if self.project is not None else DEFAULT_FONT
@@ -887,7 +911,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             int(255 + (target[1] - 255) * ratio),
             int(255 + (target[2] - 255) * ratio),
         )
-        self.editor.setStyleSheet(f"QTextEdit {{ background-color: {color.name()}; }}")
+        self.editor.setStyleSheet(
+            f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; padding: 28px; border: none; }}"
+        )
 
     def _on_warmth_color_changed(self, index: int) -> None:
         """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
