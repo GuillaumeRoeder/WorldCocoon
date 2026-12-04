@@ -187,6 +187,36 @@ class Project:
         self.data["glossary"] = glossary
         self.save()
 
+    def list_note_tabs(self) -> list:
+        """Onglets « commentaires » du panneau Notes : liste de {id, name, content} persistée."""
+        return self.data.setdefault("note_tabs", [])
+
+    def add_note_tab(self, name: str) -> dict:
+        """Crée un onglet commentaire nommé (persisté) et retourne l'entrée."""
+        entry = {"id": new_id(), "name": (name or "").strip(), "content": ""}
+        self.list_note_tabs().append(entry)
+        self.save()
+        return entry
+
+    def remove_note_tab(self, tab_id: str) -> bool:
+        """Supprime un onglet commentaire (persisté) ; retourne True s'il existait."""
+        tabs = self.list_note_tabs()
+        remaining = [t for t in tabs if t["id"] != tab_id]
+        if len(remaining) == len(tabs):
+            return False
+        self.data["note_tabs"] = remaining
+        self.save()
+        return True
+
+    def set_note_tab_content(self, tab_id: str, content: str) -> bool:
+        """Persiste le contenu (rich text) d'un onglet commentaire ; retourne True si trouvé."""
+        for tab in self.list_note_tabs():
+            if tab["id"] == tab_id:
+                tab["content"] = content or ""
+                self.save()
+                return True
+        return False
+
     def get_spell_lang(self) -> str:
         """Retourne la langue du correcteur du projet (« fr » par défaut, « en » si disponible)."""
         lang = self.data.get("spell_lang", "fr")

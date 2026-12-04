@@ -544,6 +544,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             project.view_dir = str(backup.backup_dir_path(folder, backup_id))
         self.project = project
         self.characters_panel.set_project(project)
+        self.side.set_project(project)
         self.from_backup = from_backup or backup_id is not None
         self.backup_save_warned = False
         self.backup_save_refused = False
@@ -591,6 +592,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.project.save()
         self.project = None
         self.characters_panel.set_project(None)
+        self.side.set_project(None)
         self.current_doc_id = None
         self.current_wiki = None
         self.pending_docs.clear()

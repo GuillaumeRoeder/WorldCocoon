@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helpers import ensure_app, fresh_window
 from unittest.mock import patch
 from PySide6.QtCore import QPoint as _QPoint
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import QMessageBox
 from cocoon.core.i18n import tr
@@ -70,6 +71,23 @@ def run() -> None:
         assert abs(prefs.ui_scale() - _s0) < 1e-6
         win._zoom_in_shortcut  # raccourcis enregistrés
         assert win._zoom_in_shortcut.key().toString() in ("Ctrl++", "Ctrl+=", "Meta++")
+
+        # --- onglets commentaires (Notes) : ajout via projet, elide+tooltip, suppression ---
+        e_tab = win.project.add_note_tab("Un nom de commentaire très long pour tester la troncature")
+        win.side.reload_note_tabs()
+        bar = win.side.tabs.tabBar()
+        idx = win.side._tab_index_for(e_tab["id"])
+        assert idx is not None and idx < bar.count() - 1  # avant le « + »
+        assert bar.tabText(idx) and bar.tabToolTip(idx) == e_tab["name"]
+        assert bar.elideMode() == Qt.TextElideMode.ElideRight
+        assert bar.tabText(bar.count() - 1) == "+"
+        win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
+        QApplication.processEvents()
+        assert win.project.list_note_tabs()[0]["content"]
+        assert win.side._tab_index_for(e_tab["id"]) is not None
+        assert win.project.remove_note_tab(e_tab["id"]) is True
+        win.side.reload_note_tabs()
+        assert win.side._tab_index_for(e_tab["id"]) is None
 
     print("test_ui_misc OK")
 

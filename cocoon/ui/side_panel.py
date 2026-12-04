@@ -3,6 +3,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -96,6 +97,15 @@ class SidePanel(QWidget):
         self.words_list.customContextMenuRequested.connect(self._on_words_context_menu)
         words_layout.addWidget(self.words_list)
         self.tabs.addTab(words_widget, tr("tab_glossary"))
+        # onglets « commentaires » dynamiques + onglet « + » toujours en dernier
+        self.project = None
+        self._note_editors = {}  # tab_id -> QTextEdit
+        self.tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)  # noms tronqués, tooltip = nom complet
+        self.tabs.tabBar().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tabs.tabBar().customContextMenuRequested.connect(self._on_tabbar_context_menu)
+        self.tabs.currentChanged.connect(self._on_tab_changed)
+        self._add_tab = self.tabs.addTab(QWidget(), tr("note_tab_add"))
+        self.tabs.tabBar().setTabToolTip(self._add_tab, tr("note_tab_add"))
 
     def set_notes_node(self, title: str | None, color: str | None = None) -> None:
         """Met à jour l'en-tête du bloc Notes : « Notes · <titre du node ouvert> » quand un node est ouvert, « Notes » sinon ; `color` = couleur du sticker du node (bordure gauche colorée), None pour l'effacer."""
@@ -143,3 +153,84 @@ class SidePanel(QWidget):
         """Recrée la liste du glossaire « Mots »."""
         self.words_list.clear()
         self.words_list.addItems([str(w) for w in words])
+
+    def set_project(self, project) -> None:
+        """Affecte le projet courant et reconstruit les onglets commentaires persistés."""
+        self.project = project
+        self.reload_note_tabs()
+
+    def reload_note_tabs(self) -> None:
+        """Reconstruit les onglets commentaires depuis `note_tabs` du projet (l'onglet « + » reste dernier)."""
+        for tab_id, edit in list(self._note_editors.items()):
+            idx = self._tab_index_for(tab_id)
+            if idx is not None:
+                self.tabs.removeTab(idx)
+        self._note_editors.clear()
+        if self.project is None:
+            return
+        for entry in self.project.list_note_tabs():
+            self._insert_note_tab(entry)
+        self._move_add_tab_last()
+
+    def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
+        """Crée l'éditeur rich text d'un onglet commentaire, pré-rempli et persisté à chaque modification."""
+        edit = QTextEdit()
+        edit.setAcceptRichText(True)
+        edit.setHtml(entry.get("content") or "")
+        edit.textChanged.connect(lambda e=edit, tid=entry["id"]: self._on_note_tab_edited(tid, e))
+        return edit
+
+    def _insert_note_tab(self, entry: dict) -> None:
+        """Insère l'onglet commentaire avant l'onglet « + », avec nom tronqué (elide) + tooltip complet."""
+        edit = self._make_note_tab_widget(entry)
+        self._note_editors[entry["id"]] = edit
+        idx = self.tabs.insertTab(self._add_tab, edit, entry["name"])
+        self.tabs.tabBar().setTabToolTip(idx, entry["name"])
+        self.tabs.tabBar().setTabData(idx, entry["id"])
+
+    def _tab_index_for(self, tab_id: str) -> int | None:
+        """Index de l'onglet portant ce tab_id, ou None."""
+        bar = self.tabs.tabBar()
+        for i in range(bar.count()):
+            if bar.tabData(i) == tab_id:
+                return i
+        return None
+
+    def _move_add_tab_last(self) -> None:
+        """Replace l'onglet « + » en dernière position."""
+        bar = self.tabs.tabBar()
+        if self._add_tab != bar.count() - 1:
+            self.tabs.tabBar().moveTab(self._add_tab, bar.count() - 1)
+            self._add_tab = bar.count() - 1
+
+    def _on_tab_changed(self, index: int) -> None:
+        """Clic sur l'onglet « + » : demande un nom et crée le commentaire."""
+        if index != self._add_tab or self.project is None:
+            return
+        name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
+        self.tabs.setCurrentIndex(0)  # revient sur l'onglet Notes
+        if not ok or not name.strip():
+            return
+        entry = self.project.add_note_tab(name.strip())
+        self._insert_note_tab(entry)
+        self._move_add_tab_last()
+        self.tabs.setCurrentIndex(self._tab_index_for(entry["id"]) or 0)
+
+    def _on_note_tab_edited(self, tab_id: str, edit: QTextEdit) -> None:
+        """Persiste le contenu d'un onglet commentaire modifié."""
+        if self.project is not None:
+            self.project.set_note_tab_content(tab_id, edit.toHtml())
+
+    def _on_tabbar_context_menu(self, pos) -> None:
+        """Clic droit sur une tab : « Supprimer ce commentaire » (seulement sur les onglets commentaires)."""
+        index = self.tabs.tabBar().tabAt(pos)
+        if index < 0:
+            return
+        tab_id = self.tabs.tabBar().tabData(index)
+        if not tab_id or self.project is None:
+            return
+        menu = QMenu(self)
+        action_delete = menu.addAction(tr("note_tab_delete"))
+        if menu.exec(self.tabs.tabBar().mapToGlobal(pos)) == action_delete:
+            self.project.remove_note_tab(tab_id)
+            self.reload_note_tabs()
