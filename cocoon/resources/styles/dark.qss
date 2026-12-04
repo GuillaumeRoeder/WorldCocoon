@@ -76,3 +76,5 @@ QTreeWidget::item:selected {
 
 QLabel#character_name { font-size: 10pt; }
 HomePage QLabel#backups_label { font-size: 9pt; }
+
+QDialog#character_dialog { font-size: 10pt; }

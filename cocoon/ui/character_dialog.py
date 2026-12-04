@@ -58,6 +58,7 @@ class CharacterDialog(QDialog):
         """Construit le dialogue pré-rempli avec la fiche personnage (dict id/name/age/description/sticker/fields) et la liste des stickers du projet."""
         super().__init__(parent)
         self.setWindowTitle(tr("character_sheet"))
+        self.setObjectName("character_dialog")  # police réduite (10 pt) via QSS
         self._field_rows: list = []  # [{fid, title, size, text_edit, row_widget}]
         layout = QVBoxLayout(self)
         scroll = QScrollArea()

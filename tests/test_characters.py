@@ -165,6 +165,7 @@ def run() -> None:
         from cocoon.ui.character_dialog import CharacterFieldDialog
         dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
         assert len(dlg._field_rows) == 1
+        assert dlg.objectName() == "character_dialog"  # police réduite (10 pt) via QSS
         from PySide6.QtWidgets import QScrollArea as _QSA
         assert any(isinstance(w, _QSA) and w.widgetResizable() for w in dlg.findChildren(_QSA))  # fiche scrollable
 
