@@ -108,8 +108,19 @@ def run() -> None:
         assert bar.elideMode() == Qt.TextElideMode.ElideRight
         assert bar.tabText(bar.count() - 1) == "+"  # onglet « + » en dernier
         _ne = win.side._note_editors[e_tab["id"]]
-        assert _ne.document().defaultFont().pointSize() == 13  # texte des notes à 13 pt (police par défaut du document)
+        assert _ne.document().defaultFont().pointSize() == 13  # défaut 13 pt (police par défaut du document)
         assert _ne.fontPointSize() == 13
+        # réglage de taille des notes persisté et appliqué à tous les onglets
+        win.side.note_size_box.setValue(16)
+        assert _ne.document().defaultFont().pointSize() == 16
+        from cocoon.core.project import Project as _Proj
+        assert _Proj.open(tmp.name).get_note_font_size() == 16
+        e_tab2 = win.project.add_note_tab("Taille test")
+        win.side.reload_note_tabs()
+        assert win.side._note_editors[e_tab2["id"]].document().defaultFont().pointSize() == 16
+        win.side.note_size_box.setValue(13)
+        win.project.remove_note_tab(e_tab2["id"])
+        win.side.reload_note_tabs()
         win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
         QApplication.processEvents()
         assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["content"]
