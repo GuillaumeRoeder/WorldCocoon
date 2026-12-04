@@ -103,7 +103,7 @@ def run() -> None:
         assert bar.tabText(idx) and bar.tabToolTip(idx) == e_tab["name"]
         assert bar.elideMode() == Qt.TextElideMode.ElideRight
         assert bar.tabText(bar.count() - 1) == "+"  # onglet « + » en dernier
-        assert win.side._note_editors[e_tab["id"]].fontPointSize() == 12  # police des notes à 12 pt
+        assert win.side._note_editors[e_tab["id"]].fontPointSize() == 13  # police des notes à 13 pt (comme l'éditeur)
         win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
         QApplication.processEvents()
         assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["content"]

@@ -203,10 +203,10 @@ class SidePanel(QWidget):
             self.notes_tabs.blockSignals(False)
 
     def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
-        """Crée l'éditeur rich text d'un onglet note (police 12 pt), pré-rempli et persisté à chaque modification."""
+        """Crée l'éditeur rich text d'un onglet note (police 13 pt, comme l'éditeur), pré-rempli et persisté à chaque modification."""
         edit = QTextEdit()
         edit.setAcceptRichText(True)
-        edit.setFontPointSize(12)
+        edit.setFontPointSize(13)
         edit.setHtml(entry.get("content") or "")
         edit.textChanged.connect(lambda e=edit, tid=entry["id"]: self._on_note_tab_edited(tid, e))
         return edit
