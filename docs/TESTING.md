@@ -139,3 +139,11 @@ Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, co
 - [ ] `pip install -r requirements.txt -r requirements-build.txt` puis `pyinstaller cocoon.spec --clean --noconfirm` → `dist/Cocoon(.exe)` existe et démarre sans erreur
 - [ ] Dans le binaire gelé, logo + thèmes QSS + dictionnaires du correcteur sont trouvés (chemins `Path(__file__)` → `sys._MEIPASS`) : ouvrir un projet, changer de thème, activer le correcteur FR → fautes soulignées en rouge
 - [ ] Tag `v*` poussé → workflow `release.yml` build les 2 binaires et crée la Release GitHub (nécessite « Allow all actions » dans Settings → Actions → General)
+
+## Synchro cloud (v2)
+
+- [ ] Menu **Cloud** présent ; **Push/Pull grisés** sans projet ouvert ou sans cloud configuré, actifs après configuration
+- [ ] **Configuration cloud** : fournisseur + dossier + code optionnel persistés dans `project.json` (`cloud` + `cloud_id` unique) ; le code n'apparaît pas dans les options du projet
+- [ ] **Push** chiffré (code renseigné) : le dossier cloud ne contient que des `.enc` + `manifest.json.enc` ; **Push en clair** si pas de code
+- [ ] **Pull** : propose un backup avant récupération (créé si Oui), puis rouvre le projet depuis la version cloud
+- [ ] Mauvais code au pull → erreur « code erroné », projet local intact
