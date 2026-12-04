@@ -37,7 +37,14 @@ def new_id() -> str:
 
 CHARACTER_FIELD_SIZES = ("small", "medium", "large")  # tailles possibles d'un champ libre de fiche personnage
 
-COMMENT_COLORS = {"yellow": "#ffeb3b", "green": "#a5d6a7", "blue": "#90caf9", "pink": "#f48fb1"}  # couleurs de commentaire éditeur
+COMMENT_COLORS = {  # couleurs prédéfinies des commentaires éditeur (ordre d'affichage dans la popup)
+    "yellow": "#ffeb3b",
+    "blue": "#90caf9",
+    "green": "#a5d6a7",
+    "red": "#ef9a9a",
+    "magenta": "#ea80fc",
+    "pink": "#f48fb1",
+}
 
 
 def shift_comment_offsets(comments: list, pos: int, removed: int, added: int) -> list:

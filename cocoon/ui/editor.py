@@ -117,7 +117,7 @@ class Editor(QTextEdit):
             cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
             fmt = QTextCharFormat()
             color = QColor(COMMENT_COLORS.get(c.get("color"), COMMENT_COLORS["yellow"]))
-            color.setAlpha(80)  # surlignage désopacifié
+            color.setAlpha(150)  # bande de couleur bien visible derrière le texte commenté
             fmt.setBackground(color)
             selections.append((cursor, fmt))
         self.setExtraSelections([

@@ -137,9 +137,29 @@ def run() -> None:
         win.editor.setTextCursor(cur)
         menu_c = win._build_editor_context_menu(_QPoint(5, 5))
         assert any(a.text() == tr("editor_remove_comment") for a in menu_c.actions())
+        # ajout via la popup : grande zone de texte + couleur choisie dans la liste prédéfinie
+        from cocoon.ui.comment_dialog import CommentDialog
+        cur = win.editor.textCursor()
+        cur.setPosition(0)
+        cur.setPosition(7, _QTC.MoveMode.KeepAnchor)
+        win.editor.setTextCursor(cur)
+
+        def fill_comment(d):
+            d.text_edit.setPlainText("note popup")
+            d.color_combo.setCurrentIndex(d.color_combo.findData("red"))
+            return 1
+
+        with patch.object(CommentDialog, "exec", fill_comment):
+            win._ask_add_comment()
+        c2 = win.project.list_comments(n1["id"])[-1]
+        assert c2["text"] == "note popup" and c2["color"] == "red" and c2["start"] == 0 and c2["end"] == 7
+        assert len(win.editor.extraSelections()) == 2
+        # surlignage bien visible : bande de couleur (alpha 150)
+        assert win.editor.extraSelections()[0].format.background().color().alpha() == 150
         assert win._remove_comment_at(13) is True
+        assert win._remove_comment_at(3) is True
         assert win.project.list_comments(n1["id"]) == []
-        assert win._remove_comment_at(13) is False
+        assert win._remove_comment_at(3) is False
         assert _shift([{"start": 5, "end": 10}], 2, 0, 3) == [{"start": 8, "end": 13}]
         assert _shift([{"start": 5, "end": 10}], 7, 2, 0) == [{"start": 5, "end": 8}]
         assert _shift([{"start": 5, "end": 6}], 5, 1, 0) == []

@@ -35,7 +35,6 @@ from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
 from ..core.project import (
-    COMMENT_COLORS,
     DEFAULT_TAB_STOP_CM,
     EDITOR_WARMTH_MAX,
     WARMTH_COLORS,
@@ -52,6 +51,7 @@ from .autocomplete import WordAutocompleter
 from .backup_dialog import BackupDialog
 from .character_panel import CharacterPanel
 from .cloud_dialog import CloudDialog
+from .comment_dialog import CommentDialog
 from .editor import Editor
 from .find_bar import FindBar
 from .format_bar import FormatBar
@@ -1154,12 +1154,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if self.editor.textCursor().hasSelection():
             action_comment = menu.addAction(tr("editor_add_comment"))
             action_comment.triggered.connect(self._ask_add_comment)
-            color_menu = menu.addMenu(tr("editor_comment_color"))
-            for name in COMMENT_COLORS:
-                action = color_menu.addAction(tr("comment_color_" + name))
-                action.setCheckable(True)
-                action.setChecked(name == self._comment_color)
-                action.triggered.connect(lambda checked=False, n=name: self._set_comment_color(n))
         else:
             cursor_pos = self.editor.cursorForPosition(pos).position()
             if self.editor.comment_at(cursor_pos) is not None:
@@ -1178,11 +1172,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Menu contextuel éditeur → Nettoyer : reformate tout le document selon les réglages (tab, lignes vides)."""
         self.editor.clean_document()
         self._on_text_changed()
-
-    def _set_comment_color(self, name: str) -> None:
-        """Choisit la couleur du prochain commentaire (menu contextuel éditeur)."""
-        if name in COMMENT_COLORS:
-            self._comment_color = name
 
     def _on_editor_contents_change(self, pos: int, removed: int, added: int) -> None:
         """À chaque édition du document : décale les offsets des commentaires (persisté) et rafraîchit le surlignage."""
@@ -1208,10 +1197,14 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         return comment
 
     def _ask_add_comment(self) -> None:
-        """Menu contextuel éditeur → « Ajouter un commentaire… » : demande le texte puis commente la sélection."""
-        text, ok = QInputDialog.getText(self, tr("editor_add_comment"), tr("editor_comment_text"))
-        if ok and text.strip():
-            self._add_comment_at_selection(text.strip())
+        """Menu contextuel éditeur → « Ajouter un commentaire… » : popup avec grande zone de texte + couleur prédéfinie,
+        puis commente la sélection courante."""
+        dialog = CommentDialog(self)
+        if dialog.exec():
+            text, color = dialog.values()
+            if text:
+                self._comment_color = color
+                self._add_comment_at_selection(text, color)
 
     def _remove_comment_at(self, pos: int) -> bool:
         """Supprime le commentaire couvrant la position pos dans l'éditeur ; retourne True si un commentaire a été supprimé."""
