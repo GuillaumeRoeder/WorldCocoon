@@ -760,10 +760,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._update_status()
 
     def _autocomplete_words(self) -> list:
-        """Mots proposés à la complétion : UNIQUEMENT le glossaire « Mots » du projet (tri alpha insensible à la casse) ; un mot retiré du glossaire n'est plus proposé."""
+        """Mots proposés à la complétion : glossaire « Mots » + noms des personnages (en fond, non affichés
+        dans l'onglet Mots) ; tri alpha insensible à la casse."""
         if self.project is None:
             return []
-        return sorted(self.project.get_glossary(), key=str.lower)
+        words = self.project.get_glossary() + self.project.character_names()
+        return sorted(set(words), key=str.lower)
 
     def _refresh_glossary(self) -> None:
         """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)."""
@@ -1069,7 +1071,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Recrée le SpellChecker (langue du projet + mots perso user.dic + glossaire) et relance le soulignement de l'éditeur."""
         lang = self.project.get_spell_lang() if self.project is not None else spell_core.DEFAULT_LANG
         if self.project is not None:
-            user_words = self.project.load_user_words() + self.project.get_glossary()
+            user_words = (
+                self.project.load_user_words()
+                + self.project.get_glossary()
+                + self.project.character_names()
+                + [w for name in self.project.character_names() for w in name.split()]
+            )
         else:
             user_words = []
         self._spell_checker = SpellChecker(lang, user_words)

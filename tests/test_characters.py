@@ -40,6 +40,16 @@ def run() -> None:
         assert p_ch.update_character("inconnu", "x", "", "") is False
         panel.set_project(p_ch)
         assert panel.list.count() == 1
+        # noms de personnages connus en fond (autocomplétion + correcteur) mais PAS dans la liste Mots
+        assert p_ch.character_names() == ["Aeliana V."]
+        assert "Aeliana V." not in p_ch.get_glossary()
+        assert "Aeliana V." in winCh._autocomplete_words()
+        winCh._refresh_spell_checker()
+        assert winCh._spell_checker is not None and "aeliana" in winCh._spell_checker.user_words
+        # suppression du personnage -> nom retiré du fond
+        assert p_ch.remove_character(c1["id"]) is True
+        assert p_ch.character_names() == []
+        assert "Aeliana V." not in winCh._autocomplete_words()
 
         def fill_kael(dlg):
             dlg.name_edit.setText("Kael")
