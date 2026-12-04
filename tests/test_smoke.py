@@ -590,8 +590,9 @@ def run() -> None:
         assert tr("project_total") in win.status.text()
 
         assert win.warmth_slider.maximum() == 40
-        box_margins = win.editor_box.layout().contentsMargins()
-        assert box_margins.right() == EDITOR_SHEET_PADDING and box_margins.left() == 0
+        # scrollbar de l'éditeur collée au bord droit (éditeur directement dans le conteneur, pas de marge droite)
+        assert win.editor.parentWidget() is win.editor_container
+        assert "padding: 28px" in win.editor.styleSheet() or f"padding: {EDITOR_SHEET_PADDING}px" in win.editor.styleSheet()
         w_margins = win.warmth_bar.layout().contentsMargins()
         assert w_margins.left() == 6 and w_margins.right() == 6
         win.warmth_slider.setValue(65)

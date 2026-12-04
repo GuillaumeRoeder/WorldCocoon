@@ -107,14 +107,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setStyleSheet(
             f"QTextEdit {{ background-color: #ffffff; color: #1a1a1a; padding: {EDITOR_SHEET_PADDING}px; border: none; }}"
         )
-        # conteneur de l'éditeur avec une marge droite = marge de la feuille : la scrollbar verticale
-        # de l'éditeur s'aligne ainsi sur la marge droite du texte (28 px), pas sur le bord de la fenêtre
-        self.editor_box = QWidget()
-        self.editor_box.setObjectName("editor_box")
-        self.editor_box.setStyleSheet("#editor_box { background-color: #ffffff; border: none; }")
-        editor_box_layout = QVBoxLayout(self.editor_box)
-        editor_box_layout.setContentsMargins(0, 0, EDITOR_SHEET_PADDING, 0)
-        editor_box_layout.addWidget(self.editor)
+        # la scrollbar verticale de l'éditeur reste collée au bord droit de la fenêtre (position par défaut) ;
+        # seule la marge intérieure de la feuille (padding 28 px) décale le texte
+
         self.editor.textChanged.connect(self._on_text_changed)
         self._spell_checker: SpellChecker | None = None
         self.spell_highlighter = SpellHighlighter(
@@ -148,7 +143,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.format_bar = FormatBar()
         self.format_bar.set_editor(self.editor)
         editor_layout.addWidget(self.format_bar)
-        editor_layout.addWidget(self.editor_box)
+        editor_layout.addWidget(self.editor)
         self.warmth_bar = QWidget()
         warmth_layout = QHBoxLayout(self.warmth_bar)
         warmth_layout.setContentsMargins(6, 0, 6, 0)
@@ -985,7 +980,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setStyleSheet(
             f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; padding: {EDITOR_SHEET_PADDING}px; border: none; }}"
         )
-        self.editor_box.setStyleSheet(f"#editor_box {{ background-color: {color.name()}; border: none; }}")
 
     def _on_warmth_color_changed(self, index: int) -> None:
         """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
