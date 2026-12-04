@@ -1050,6 +1050,7 @@ def run() -> None:
 
         fb = winE.format_bar.font_box
         assert fb.isEditable()
+        assert "QAbstractItemView { font-size: 9pt; }" in fb.styleSheet()  # aperçus de polices réduits dans la liste
         comp = fb.completer()
         assert comp is not None
         assert comp.filterMode() == Qt.MatchFlag.MatchContains

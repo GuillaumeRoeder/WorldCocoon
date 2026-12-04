@@ -66,6 +66,10 @@ class FormatBar(QToolBar):
         font_completer.setFilterMode(Qt.MatchFlag.MatchContains)
         self.font_box.setCompleter(font_completer)
         self.font_box.currentFontChanged.connect(self._apply_font)
+        # aperçus des polices trop gros dans la liste déroulante : on réduit la police de la popup
+        self.font_box.setStyleSheet(
+            "QFontComboBox { font-size: 10pt; } QFontComboBox QAbstractItemView { font-size: 9pt; }"
+        )
         self.addWidget(self.font_box)
 
         self.size_box = QComboBox()
