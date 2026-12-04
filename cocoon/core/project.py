@@ -37,6 +37,28 @@ def new_id() -> str:
 
 CHARACTER_FIELD_SIZES = ("small", "medium", "large")  # tailles possibles d'un champ libre de fiche personnage
 
+COMMENT_COLORS = {"yellow": "#ffeb3b", "green": "#a5d6a7", "blue": "#90caf9", "pink": "#f48fb1"}  # couleurs de commentaire éditeur
+
+
+def shift_comment_offsets(comments: list, pos: int, removed: int, added: int) -> list:
+    """Décale les offsets (start/end en caractères du texte brut) des commentaires après une édition du document
+    à la position pos (charsRemoved supprimés, charsAdded ajoutés) ; retourne la nouvelle liste (commentaires vidés retirés)."""
+    delta = added - removed
+    shifted = []
+    for c in comments or []:
+        start = int(c.get("start") or 0)
+        end = int(c.get("end") or 0)
+        if pos < start:
+            start += delta
+            end += delta
+        elif pos < end:
+            end += delta
+        start = max(0, start)
+        end = max(start, end)
+        if end > start:
+            shifted.append({**c, "start": start, "end": end})
+    return shifted
+
 
 def _normalize(data: dict) -> dict:
     """Normalise le dict du projet à l'ouverture : corbeilles par défaut et migration de l'ancien wiki catégories/notes en wikinodes."""
@@ -739,6 +761,38 @@ class Project:
         if len(remaining) == len(characters):
             return False
         self.data["characters"] = remaining
+        self.save()
+        return True
+
+    def list_comments(self, doc_id: str) -> list:
+        """Retourne les commentaires du node (liste de {id, start, end, text, color}, offsets en caractères du texte brut)."""
+        return [dict(c) for c in self.data.setdefault("comments", {}).get(doc_id, [])]
+
+    def set_comments(self, doc_id: str, comments: list) -> None:
+        """Remplace tous les commentaires d'un node (persisté dans `comments` de project.json)."""
+        self.data.setdefault("comments", {})[doc_id] = [dict(c) for c in comments or []]
+        self.save()
+
+    def add_comment(self, doc_id: str, start: int, end: int, text: str, color: str = "yellow") -> dict:
+        """Ajoute un commentaire sur une plage [start, end[ du node (persisté) et le retourne."""
+        comment = {
+            "id": new_id(),
+            "start": max(0, int(start)),
+            "end": max(int(start), int(end)),
+            "text": text or "",
+            "color": color if color in COMMENT_COLORS else "yellow",
+        }
+        self.data.setdefault("comments", {}).setdefault(doc_id, []).append(comment)
+        self.save()
+        return comment
+
+    def remove_comment(self, doc_id: str, comment_id: str) -> bool:
+        """Supprime un commentaire d'un node ; retourne True s'il existait."""
+        comments = self.data.setdefault("comments", {}).get(doc_id, [])
+        remaining = [c for c in comments if c.get("id") != comment_id]
+        if len(remaining) == len(comments):
+            return False
+        self.data["comments"][doc_id] = remaining
         self.save()
         return True
 

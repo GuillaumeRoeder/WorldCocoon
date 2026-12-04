@@ -34,7 +34,15 @@ from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import build_manuscript
-from ..core.project import DEFAULT_TAB_STOP_CM, EDITOR_WARMTH_MAX, WARMTH_COLORS, WARMTH_TARGETS, Project
+from ..core.project import (
+    COMMENT_COLORS,
+    DEFAULT_TAB_STOP_CM,
+    EDITOR_WARMTH_MAX,
+    WARMTH_COLORS,
+    WARMTH_TARGETS,
+    Project,
+    shift_comment_offsets,
+)
 from ..core.grammar import grammar_suggestions, neighbors_at
 from ..core.recents import add_recent, load_recents, remove_recent
 from ..core.sound import set_sounds_enabled, sounds_enabled
@@ -79,6 +87,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.backup_save_refused = False
         self._focus_mode = False
         self._focus_sizes: list | None = None
+        self._loading_doc = False  # True pendant le setHtml d'un node (évite de décaler les commentaires au chargement)
+        self._comment_color = "yellow"  # couleur utilisée pour le prochain commentaire ajouté
         self._build_ui()
         apply_theme(current_theme())
         self.setWindowIcon(logo_icon(32))
@@ -111,6 +121,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setViewportMargins(EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING)
 
         self.editor.textChanged.connect(self._on_text_changed)
+        self.editor.document().contentsChange.connect(self._on_editor_contents_change)
         self._spell_checker: SpellChecker | None = None
         self.spell_highlighter = SpellHighlighter(
             self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
@@ -611,6 +622,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
+        self.editor.set_comments([])
         self._reload_tree()
         self._reload_vrac()
         self.home.refresh()
@@ -761,8 +773,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         else:
             html = self.project.load_document(doc_id)
         self.editor.blockSignals(True)
+        self._loading_doc = True
         self.editor.setHtml(html)
+        self._loading_doc = False
         self.editor.blockSignals(False)
+        self.editor.set_comments(self.project.list_comments(doc_id))
         self._update_doc_header()
         self._update_status()
 
@@ -1135,6 +1150,21 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         menu.addSeparator()
         action_clean = menu.addAction(tr("editor_clean"))
         action_clean.triggered.connect(self._clean_editor_document)
+        menu.addSeparator()
+        if self.editor.textCursor().hasSelection():
+            action_comment = menu.addAction(tr("editor_add_comment"))
+            action_comment.triggered.connect(self._ask_add_comment)
+            color_menu = menu.addMenu(tr("editor_comment_color"))
+            for name in COMMENT_COLORS:
+                action = color_menu.addAction(tr("comment_color_" + name))
+                action.setCheckable(True)
+                action.setChecked(name == self._comment_color)
+                action.triggered.connect(lambda checked=False, n=name: self._set_comment_color(n))
+        else:
+            cursor_pos = self.editor.cursorForPosition(pos).position()
+            if self.editor.comment_at(cursor_pos) is not None:
+                action_del = menu.addAction(tr("editor_remove_comment"))
+                action_del.triggered.connect(lambda checked=False, p=cursor_pos: self._remove_comment_at(p))
         standard = self.editor.createStandardContextMenu()
         menu.addActions(standard.actions())
         return menu
@@ -1148,6 +1178,51 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Menu contextuel éditeur → Nettoyer : reformate tout le document selon les réglages (tab, lignes vides)."""
         self.editor.clean_document()
         self._on_text_changed()
+
+    def _set_comment_color(self, name: str) -> None:
+        """Choisit la couleur du prochain commentaire (menu contextuel éditeur)."""
+        if name in COMMENT_COLORS:
+            self._comment_color = name
+
+    def _on_editor_contents_change(self, pos: int, removed: int, added: int) -> None:
+        """À chaque édition du document : décale les offsets des commentaires (persisté) et rafraîchit le surlignage."""
+        if self.project is None or self.current_doc_id is None or self._loading_doc:
+            return
+        comments = self.project.list_comments(self.current_doc_id)
+        shifted = shift_comment_offsets(comments, pos, removed, added)
+        if shifted != comments:
+            self.project.set_comments(self.current_doc_id, shifted)
+            self.editor.set_comments(shifted)
+
+    def _add_comment_at_selection(self, text: str, color: str | None = None) -> dict | None:
+        """Ajoute un commentaire sur la sélection courante de l'éditeur (persisté par node) ; retourne le commentaire."""
+        if self.project is None or self.current_doc_id is None:
+            return None
+        cursor = self.editor.textCursor()
+        if not cursor.hasSelection():
+            return None
+        comment = self.project.add_comment(
+            self.current_doc_id, cursor.selectionStart(), cursor.selectionEnd(), text, color or self._comment_color
+        )
+        self.editor.set_comments(self.project.list_comments(self.current_doc_id))
+        return comment
+
+    def _ask_add_comment(self) -> None:
+        """Menu contextuel éditeur → « Ajouter un commentaire… » : demande le texte puis commente la sélection."""
+        text, ok = QInputDialog.getText(self, tr("editor_add_comment"), tr("editor_comment_text"))
+        if ok and text.strip():
+            self._add_comment_at_selection(text.strip())
+
+    def _remove_comment_at(self, pos: int) -> bool:
+        """Supprime le commentaire couvrant la position pos dans l'éditeur ; retourne True si un commentaire a été supprimé."""
+        if self.project is None or self.current_doc_id is None:
+            return False
+        comment = self.editor.comment_at(pos)
+        if comment is None:
+            return False
+        self.project.remove_comment(self.current_doc_id, comment["id"])
+        self.editor.set_comments(self.project.list_comments(self.current_doc_id))
+        return True
 
     def _replace_word(self, cursor: QTextCursor, text: str) -> None:
         """Remplace le mot sélectionné par la suggestion choisie."""

@@ -1,10 +1,11 @@
 """Éditeur WYSIWYG central (QTextEdit) : conversion live --- → — (tiret cadratin), sons de machine à écrire, compteurs,
 et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeyEvent, QTextCursor
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor, QToolTip
 from PySide6.QtWidgets import QTextEdit
 
+from ..core.project import COMMENT_COLORS
 from ..core.sound import typewriter
 
 EM_DASH = "—"
@@ -19,6 +20,8 @@ class Editor(QTextEdit):
         self.setAcceptRichText(True)
         self._enter_indent = True
         self._autocompleter = None
+        self._comments: list = []  # commentaires du document courant [{id, start, end, text, color}]
+        self.viewport().installEventFilter(self)
 
     def set_enter_indent(self, enabled: bool) -> None:
         """Active/désactive l'insertion d'une tabulation en début de nouveau paragraphe à chaque Entrée."""
@@ -89,6 +92,50 @@ class Editor(QTextEdit):
         else:
             kind = "key"
         typewriter().play(kind)
+
+    def set_comments(self, comments: list) -> None:
+        """Affecte les commentaires du document courant et rafraîchit leur surlignage."""
+        self._comments = [dict(c) for c in comments or []]
+        self.refresh_comment_selections()
+
+    def comment_at(self, pos: int) -> dict | None:
+        """Retourne le commentaire couvrant la position pos (caractères du texte brut), ou None."""
+        for c in self._comments:
+            if int(c.get("start") or 0) <= pos < int(c.get("end") or 0):
+                return c
+        return None
+
+    def refresh_comment_selections(self) -> None:
+        """Reconstruit les extra-selections : chaque commentaire est surligné en couleur désopacifiée (discret)."""
+        selections = []
+        for c in self._comments:
+            start, end = int(c.get("start") or 0), int(c.get("end") or 0)
+            if end <= start:
+                continue
+            cursor = QTextCursor(self.document())
+            cursor.setPosition(start)
+            cursor.setPosition(end, QTextCursor.MoveMode.KeepAnchor)
+            fmt = QTextCharFormat()
+            color = QColor(COMMENT_COLORS.get(c.get("color"), COMMENT_COLORS["yellow"]))
+            color.setAlpha(80)  # surlignage désopacifié
+            fmt.setBackground(color)
+            selections.append((cursor, fmt))
+        self.setExtraSelections([
+            QTextEdit.ExtraSelection(cursor=c, format=f) for c, f in selections
+        ])
+
+    def eventFilter(self, obj, event):
+        """Au survol d'une zone commentée, affiche le commentaire en tooltip à côté du curseur."""
+        if obj is self.viewport() and event.type() == QEvent.Type.MouseMove:
+            pos = self.cursorForPosition(event.position().toPoint()).position()
+            comment = self.comment_at(pos)
+            if comment is not None and comment.get("text"):
+                QToolTip.showText(event.globalPosition().toPoint(), str(comment["text"]), self)
+            else:
+                QToolTip.hideText()
+        elif obj is self.viewport() and event.type() == QEvent.Type.Leave:
+            QToolTip.hideText()
+        return super().eventFilter(obj, event)
 
     def word_count(self) -> int:
         """Nombre de mots du document courant."""

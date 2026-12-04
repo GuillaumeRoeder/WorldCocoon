@@ -102,6 +102,48 @@ def run() -> None:
         assert bar2.tabText(bar2.count() - 1) == "+"
         assert win.side._first_note_index() is not None
 
+        # --- commentaires sur sélection dans l'éditeur ---
+        from PySide6.QtGui import QTextCursor as _QTC
+        from PySide6.QtTest import QTest as _QTest
+        from cocoon.core.project import Project as _Project, shift_comment_offsets as _shift
+        top = win.tree.topLevelItem(0).child(0)
+        win._on_tree_clicked(top, 0)
+        assert win.current_doc_id == n1["id"]
+        win.editor.setPlainText("Bonjour le monde")
+        cur = win.editor.textCursor()
+        cur.setPosition(10)
+        cur.setPosition(15, _QTC.MoveMode.KeepAnchor)
+        win.editor.setTextCursor(cur)
+        c = win._add_comment_at_selection("la fin", "yellow")
+        assert c is not None and c["start"] == 10 and c["end"] == 15
+        assert win.project.list_comments(n1["id"])[0]["text"] == "la fin"
+        assert _Project.open(tmp.name).list_comments(n1["id"])[0]["color"] == "yellow"
+        assert win.editor.comment_at(12)["id"] == c["id"] and win.editor.comment_at(3) is None
+        assert len(win.editor.extraSelections()) == 1
+        cur = win.editor.textCursor()
+        cur.setPosition(0)
+        win.editor.setTextCursor(cur)
+        _QTest.keyClicks(win.editor, "XX")
+        comments = win.project.list_comments(n1["id"])
+        assert comments[0]["start"] == 12 and comments[0]["end"] == 17, comments
+        cur = win.editor.textCursor()
+        cur.setPosition(12)
+        cur.setPosition(14, _QTC.MoveMode.KeepAnchor)
+        win.editor.setTextCursor(cur)
+        menu_sel = win._build_editor_context_menu(_QPoint(5, 5))
+        assert any(a.text() == tr("editor_add_comment") for a in menu_sel.actions())
+        cur = win.editor.textCursor()
+        cur.setPosition(13)
+        win.editor.setTextCursor(cur)
+        menu_c = win._build_editor_context_menu(_QPoint(5, 5))
+        assert any(a.text() == tr("editor_remove_comment") for a in menu_c.actions())
+        assert win._remove_comment_at(13) is True
+        assert win.project.list_comments(n1["id"]) == []
+        assert win._remove_comment_at(13) is False
+        assert _shift([{"start": 5, "end": 10}], 2, 0, 3) == [{"start": 8, "end": 13}]
+        assert _shift([{"start": 5, "end": 10}], 7, 2, 0) == [{"start": 5, "end": 8}]
+        assert _shift([{"start": 5, "end": 6}], 5, 1, 0) == []
+
     print("test_ui_misc OK")
 
 
