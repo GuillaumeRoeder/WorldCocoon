@@ -58,9 +58,12 @@ def run() -> None:
         assert win.find_bar.x() + win.find_bar.width() <= win.editor_container.width()
         win.find_bar.close_bar()
 
-        # --- feuille de l'éditeur : texte noir + marge (padding) même en thème sombre ---
+        # --- feuille de l'éditeur : texte noir + marge 28 px (viewport margins, pas de padding QSS
+        # qui insettrait la scrollbar) même en thème sombre ---
         _ss = win.editor.styleSheet()
-        assert "color: #1a1a1a" in _ss and "padding: 28px" in _ss
+        assert "color: #1a1a1a" in _ss and "padding" not in _ss
+        _m = win.editor.viewportMargins()
+        assert _m.left() == 28 and _m.right() == 28 and _m.top() == 28
 
         # --- zoom UI Ctrl++ / Ctrl+- : facteur persisté et appliqué ---
         from cocoon.core import prefs

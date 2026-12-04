@@ -60,7 +60,7 @@ from .sticker_dialog import StickerDialog
 from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
-EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (padding QSS) ; la barre de chaleur s'y aligne
+EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (viewport margins) ; la scrollbar reste au bord droit de cette marge
 
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
@@ -104,11 +104,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.tree.customContextMenuRequested.connect(self._on_tree_context_menu)
         self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.editor = Editor()
-        self.editor.setStyleSheet(
-            f"QTextEdit {{ background-color: #ffffff; color: #1a1a1a; padding: {EDITOR_SHEET_PADDING}px; border: none; }}"
-        )
-        # la scrollbar verticale de l'éditeur reste collée au bord droit de la fenêtre (position par défaut) ;
-        # seule la marge intérieure de la feuille (padding 28 px) décale le texte
+        self.editor.setStyleSheet("QTextEdit { background-color: #ffffff; color: #1a1a1a; border: none; }")
+        # marge de la feuille via les marges du viewport (et PAS via le padding QSS, qui inset aussi la
+        # scrollbar) : le texte est décalé de 28 px, la scrollbar verticale reste collée au bord droit
+        # de la feuille, à droite de la marge d'une distance égale à la marge
+        self.editor.setViewportMargins(EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING)
 
         self.editor.textChanged.connect(self._on_text_changed)
         self._spell_checker: SpellChecker | None = None
@@ -978,7 +978,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             int(255 + (target[2] - 255) * ratio),
         )
         self.editor.setStyleSheet(
-            f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; padding: {EDITOR_SHEET_PADDING}px; border: none; }}"
+            f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; border: none; }}"
         )
 
     def _on_warmth_color_changed(self, index: int) -> None:

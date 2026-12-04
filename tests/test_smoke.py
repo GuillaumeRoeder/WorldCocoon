@@ -590,9 +590,12 @@ def run() -> None:
         assert tr("project_total") in win.status.text()
 
         assert win.warmth_slider.maximum() == 40
-        # scrollbar de l'éditeur collée au bord droit (éditeur directement dans le conteneur, pas de marge droite)
+        # feuille : marge 28 px via viewport margins (le padding QSS insettrait la scrollbar) ;
+        # la scrollbar verticale reste donc au bord droit de la feuille, à droite de la marge
         assert win.editor.parentWidget() is win.editor_container
-        assert "padding: 28px" in win.editor.styleSheet() or f"padding: {EDITOR_SHEET_PADDING}px" in win.editor.styleSheet()
+        assert "padding" not in win.editor.styleSheet()
+        v_margins = win.editor.viewportMargins()
+        assert v_margins.left() == EDITOR_SHEET_PADDING and v_margins.right() == EDITOR_SHEET_PADDING
         w_margins = win.warmth_bar.layout().contentsMargins()
         assert w_margins.left() == 6 and w_margins.right() == 6
         win.warmth_slider.setValue(65)
