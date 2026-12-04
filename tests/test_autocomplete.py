@@ -36,6 +36,14 @@ def run() -> None:
         assert ed.toPlainText() == "maison"
         QTest.keyClicks(ed, "zz")
         assert not ed._autocompleter.popup.isVisible()
+        # le popup ne s'ouvre qu'en cours de frappe : Échap ferme et une flèche ne le rouvre pas
+        QTest.keyClicks(ed, "ma")
+        assert ed._autocompleter.popup.isVisible()
+        QTest.keyClick(ed, Qt.Key.Key_Escape)
+        assert not ed._autocompleter.popup.isVisible()
+        QTest.keyClick(ed, Qt.Key.Key_Right)
+        assert not ed._autocompleter.popup.isVisible()
+        ed.setPlainText("")
         QTest.keyClick(ed, Qt.Key.Key_Escape)
         prefs.set_ac_min_chars(3)
         ed.setPlainText("")

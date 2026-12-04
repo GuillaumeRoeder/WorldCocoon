@@ -70,7 +70,11 @@ class Editor(QTextEdit):
             elif self._enter_indent:
                 cursor.insertText("\t")
         if self._autocompleter is not None:
-            self._autocompleter.update()
+            # popup uniquement en cours de frappe (texte tapé) ; sinon (flèches, Échap…) on le masque
+            if event.text():
+                self._autocompleter.update()
+            else:
+                self._autocompleter.hide()
         self._play_key(event)
 
     def _play_key(self, event: QKeyEvent) -> None:
