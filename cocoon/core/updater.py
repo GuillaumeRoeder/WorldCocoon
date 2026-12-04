@@ -5,7 +5,14 @@ Backend pur (urllib), testable hors UI en mockant urlopen."""
 
 import json
 import re
+import ssl
 import urllib.request
+
+try:
+    import certifi  # certificats CA embarqués (utile en binaire PyInstaller / Linux minimal)
+    _CAFILE = certifi.where()
+except ImportError:
+    _CAFILE = None
 
 RELEASES_API = "https://api.github.com/repos/GuillaumeRoeder/WorldCocoon/releases/latest"
 RELEASES_PAGE = "https://github.com/GuillaumeRoeder/WorldCocoon/releases"
@@ -28,9 +35,10 @@ def is_newer(tag: str, current: str) -> bool:
 
 
 def _fetch(url: str, timeout: int) -> bytes:
-    """GET HTTPS avec User-Agent ; lève en cas d'erreur réseau/HTTP."""
+    """GET HTTPS avec User-Agent et contexte SSL (certifi si dispo, sinon certificats système)."""
     req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json, application/atom+xml", "User-Agent": "Cocoon"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    ctx = ssl.create_default_context(cafile=_CAFILE) if _CAFILE else ssl.create_default_context()
+    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
         return resp.read()
 
 

@@ -859,25 +859,33 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.set_enter_indent(self.project.get_enter_indent() if self.project is not None else True)
 
     def _check_updates_startup(self) -> None:
-        """Au démarrage (différé, non bloquant) : vérifie la dernière release si la préférence est activée."""
+        """Au démarrage : lance le check de mises à jour en arrière-plan (ne bloque pas l'UI)."""
         if prefs.check_updates():
-            self._do_check_update(notify_none=False)
+            self._start_update_check(notify_none=False)
 
     def check_update_manual(self) -> None:
-        """Menu Fichier → Mettre à jour… : vérifie la dernière release et affiche le résultat (manuel)."""
-        self.statusBar().showMessage(tr("update_checking"), 4000)
-        self._do_check_update(notify_none=True)
+        """Menu Fichier → Mettre à jour… : check en arrière-plan puis affiche le résultat."""
+        self.statusBar().showMessage(tr("update_checking"), 0)
+        self._start_update_check(notify_none=True)
 
-    def _do_check_update(self, notify_none: bool) -> None:
-        """Interroge les releases GitHub ; si une version plus récente existe, notifie (barre de statut +
-        boîte non modale avec bouton vers la page des téléchargements). Mode manuel : aucun téléchargement."""
-        try:
-            release = updater.latest_release()
-        except Exception:
+    def _start_update_check(self, notify_none: bool) -> None:
+        """Lance latest_release() dans un thread daemon ; le résultat revient sur le thread UI via QTimer."""
+        import threading
+
+        def work() -> None:
+            try:
+                release = updater.latest_release()
+            except Exception:
+                release = None
+            QTimer.singleShot(0, lambda: self._on_update_result(release, notify_none))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_update_result(self, release, notify_none: bool) -> None:
+        """Applique le résultat du check (thread UI) : notif si version plus récente, message sinon."""
+        if release is None:
             if notify_none:
                 QMessageBox.information(self, tr("update_menu"), tr("update_error"))
-            return
-        if release is None:
             return
         if updater.is_newer(release["tag"], APP_VERSION):
             text = tr("update_available").format(tag=release["tag"], current=APP_VERSION)
@@ -889,11 +897,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             box.addButton(QMessageBox.StandardButton.Close)
             box.setWindowModality(Qt.WindowModality.NonModal)
             box.show()
-            def _open() -> None:
-                QDesktopServices.openUrl(QUrl(release["url"]))
-            btn_open.clicked.connect(_open)
+            btn_open.clicked.connect(lambda: self._open_release_page(release["url"]))
         elif notify_none:
             QMessageBox.information(self, tr("update_menu"), tr("update_none").format(current=APP_VERSION))
+
+    def _open_release_page(self, url: str) -> None:
+        """Ouvre la page des releases dans le navigateur ; sinon copie l'URL dans le presse-papiers."""
+        ok = QDesktopServices.openUrl(QUrl(url))
+        if not ok:
+            QApplication.clipboard().setText(url)
+            self.statusBar().showMessage(url, 10000)
 
     def _apply_ui_scale(self) -> None:
         """Applique le zoom global de l'interface persisté (Ctrl++ / Ctrl+-) à la police de l'application."""
