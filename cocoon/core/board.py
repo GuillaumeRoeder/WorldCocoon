@@ -164,14 +164,6 @@ def set_frame_images(data: dict, frame_id: str, image_ids: list) -> bool:
     return True
 
 
-def frame_of_image(data: dict, image_id: str) -> dict | None:
-    """Retourne l'encadrement qui groupe l'image donnée, ou None."""
-    for frame in list_frames(data):
-        if image_id in frame.get("images", []):
-            return frame
-    return None
-
-
 # --- Textes du board : {id, text, x, y, color, size} dans project.json (`board_texts`) ---
 
 TEXTS_KEY = "board_texts"
