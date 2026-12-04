@@ -66,7 +66,9 @@ QMenuBar::item:selected { background-color: #3c3f41; color: #e8e8e8; }
 QMenu::item { color: #e8e8e8; }
 QMenu::item:disabled { color: #3c3f41; }
 
+QTreeWidget { selection-background-color: transparent; }
 QTreeWidget::item:selected {
     background-color: transparent;
+    selection-background-color: transparent;
     color: #e8e8e8;
 }

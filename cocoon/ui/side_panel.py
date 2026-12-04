@@ -113,6 +113,7 @@ class SidePanel(QWidget):
         self.tabs.addTab(words_widget, tr("tab_glossary"))
         self.project = None
         self._note_editors = {}  # tab_id -> QTextEdit
+        self._reloading_tabs = False
 
     def set_notes_node(self, title: str | None, color: str | None = None) -> None:
         """Met à jour l'en-tête du bloc Notes : « Notes · <titre du node ouvert> » quand un node est ouvert, « Notes » sinon ; `color` = couleur du sticker du node (bordure gauche colorée), None pour l'effacer."""
@@ -175,6 +176,8 @@ class SidePanel(QWidget):
 
     def reload_note_tabs(self) -> None:
         """Reconstruit les onglets de notes depuis `note_tabs` du projet (l'onglet « + » reste dernier)."""
+        self._reloading_tabs = True
+        self.notes_tabs.blockSignals(True)
         bar = self.notes_tabs.tabBar()
         for i in range(bar.count() - 1, -1, -1):
             if bar.tabData(i) not in (None, "__add__"):
@@ -185,6 +188,9 @@ class SidePanel(QWidget):
         for entry in self.project.list_note_tabs():
             self._insert_note_tab(entry)
         self._move_add_tab_last()
+        self.notes_tabs.blockSignals(False)
+        self._reloading_tabs = False
+        self.notes_tabs.setCurrentIndex(0)
 
     def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
         """Crée l'éditeur rich text d'un onglet note, pré-rempli et persisté à chaque modification."""
@@ -219,7 +225,7 @@ class SidePanel(QWidget):
 
     def _on_tab_changed(self, index: int) -> None:
         """Clic sur l'onglet « + » : demande un nom et crée la note."""
-        if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None:
+        if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None or getattr(self, "_reloading_tabs", False):
             return
         name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
         self.notes_tabs.setCurrentIndex(0)  # revient sur l'onglet Notes du node
