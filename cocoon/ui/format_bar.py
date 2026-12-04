@@ -68,7 +68,8 @@ class FormatBar(QToolBar):
         self.font_box.currentFontChanged.connect(self._apply_font)
         # aperçus des polices trop gros dans la liste déroulante : on réduit la police de la popup
         self.font_box.setStyleSheet(
-            "QFontComboBox { font-size: 10pt; } QFontComboBox QAbstractItemView { font-size: 9pt; }"
+            "QFontComboBox { font-size: 10pt; } QFontComboBox QLineEdit { font-size: 9pt; } "
+            "QFontComboBox QAbstractItemView { font-size: 9pt; }"
         )
         self.addWidget(self.font_box)
 
@@ -200,6 +201,18 @@ class FormatBar(QToolBar):
         if self._editor is not None:
             self._editor.mergeCurrentCharFormat(char_format)
 
+    def _merge_font(self, char_format: QTextCharFormat) -> None:
+        """Applique un format de police (famille/taille) : à la sélection si elle existe, sinon au document ENTIER
+        (comme ça la police choisie est écrite dans le HTML du node et conservée à la sauvegarde/rechargement)."""
+        if self._editor is None:
+            return
+        cursor = self._editor.textCursor()
+        if not cursor.hasSelection():
+            doc_cursor = QTextCursor(self._editor.document())
+            doc_cursor.select(QTextCursor.SelectionType.Document)
+            doc_cursor.mergeCharFormat(char_format)
+        self._editor.mergeCurrentCharFormat(char_format)
+
     def _map_blocks(self, func) -> None:
         """Applique `func(QTextBlockFormat)` à chaque bloc de la sélection, ou au bloc courant s'il n'y a pas de sélection."""
         if self._editor is None:
@@ -275,7 +288,7 @@ class FormatBar(QToolBar):
             return
         fmt = QTextCharFormat()
         fmt.setFontFamily(family)
-        self._merge(fmt)
+        self._merge_font(fmt)  # sans sélection : tout le document (conservé dans le HTML du node)
 
     def _apply_size(self, text: str) -> None:
         """Applique la taille de police saisie (en points) à la sélection."""
@@ -289,7 +302,7 @@ class FormatBar(QToolBar):
             return
         fmt = QTextCharFormat()
         fmt.setFontPointSize(size)
-        self._merge(fmt)
+        self._merge_font(fmt)  # sans sélection : tout le document (conservé dans le HTML du node)
 
     def _pick_color(self) -> None:
         """Ouvre le sélecteur de couleur et applique la couleur de texte choisie (QTextCharFormat foreground)."""

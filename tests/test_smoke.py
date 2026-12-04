@@ -1056,6 +1056,17 @@ def run() -> None:
         assert comp.filterMode() == Qt.MatchFlag.MatchContains
         assert comp.caseSensitivity() == Qt.CaseSensitivity.CaseInsensitive
         assert "Times New Roman" in comp.model().stringList() or len(comp.model().stringList()) > 0
+        assert "QLineEdit { font-size: 9pt; }" in fb.styleSheet()  # nom de police dans le champ de recherche réduit
+
+        # police choisie SANS sélection -> appliquée au document entier et conservée au rechargement
+        from PySide6.QtGui import QFont as _QFont
+        winE._on_tree_clicked(winE._find_item(n2["id"]), 0)
+        winE.editor.setPlainText("texte en police choisie")
+        winE.editor.textCursor().setPosition(0)  # pas de sélection
+        winE.format_bar._apply_font(_QFont("Garamond"))
+        assert "Garamond" in winE.editor.toHtml()
+        winE._save_current_document()
+        assert "Garamond" in Project.open(root).load_document(n2["id"])
 
         sp = winE.side
         assert not sp.vrac_tree.isHidden() and sp.vrac_toggle.text() == "◂"
