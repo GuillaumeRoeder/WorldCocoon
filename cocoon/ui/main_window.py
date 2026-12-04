@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QStackedWidget,
     QToolButton,
+    QAbstractItemView,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -57,7 +58,7 @@ from .spell_highlighter import SpellHighlighter
 from .stats_dialog import StatsDialog
 from .sticker_dialog import StickerDialog
 from .themes import THEMES, apply_theme, current_theme, set_theme
-from .tree_widget import ROLE_ID, ROLE_PARENT, ProjectTree, color_icon
+from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
@@ -68,7 +69,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         super().__init__()
         self.project: Project | None = None
         self.current_doc_id: str | None = None
-        self.current_wiki: str | None = None
+        self.current_vrac: str | None = None
         self.pending_docs: dict = {}
         self.dirty = False
         self.from_backup = False
@@ -110,13 +111,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
-        self.side.wiki_tree.itemClicked.connect(self._on_wiki_clicked)
-        self.side.wiki_tree.itemSelectionChanged.connect(self._on_wiki_selection_changed)
-        self.side.wiki_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.side.wiki_tree.customContextMenuRequested.connect(self._on_wiki_context_menu)
-        self.side.wiki_tree.orderChanged.connect(self._on_wiki_order_changed)
-        self.side.notes_edit.textChanged.connect(self._on_notes_changed)
-        self.side.wiki_edit.textChanged.connect(self._on_wiki_note_changed)
+        self.side.vrac_tree.itemClicked.connect(self._on_vrac_clicked)
+        self.side.vrac_tree.itemSelectionChanged.connect(self._on_vrac_selection_changed)
+        self.side.vrac_tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.side.vrac_tree.customContextMenuRequested.connect(self._on_vrac_context_menu)
+        self.side.vrac_tree.orderChanged.connect(self._on_vrac_order_changed)
+        self.side.vrac_edit.textChanged.connect(self._on_vrac_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
         self.autocompleter = WordAutocompleter(
@@ -345,7 +345,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         for index, color in enumerate(WARMTH_COLORS):
             self.warmth_color_combo.setItemText(index, tr("warmth_" + color))
         self.format_bar.retranslate()
-        self.side.wiki_format_bar.retranslate()
+        self.side.vrac_format_bar.retranslate()
         self.find_bar.retranslate()
         self.project_search.retranslate()
         self._build_menus()
@@ -481,7 +481,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project.autosave = default_mode == "auto"
         self._sync_mode_radios()
         self.current_doc_id = None
-        self.current_wiki = None
+        self.current_vrac = None
         self.pending_docs.clear()
         self.dirty = False
         self.from_backup = False
@@ -493,7 +493,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._refresh_spell_checker()
         self._refresh_glossary()
         self._reload_tree(reveal_id=default_node["id"] if default_node else None)
-        self._reload_wiki()
+        self._reload_vrac()
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
@@ -544,13 +544,14 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             project.view_dir = str(backup.backup_dir_path(folder, backup_id))
         self.project = project
         self.characters_panel.set_project(project)
+        self.side.set_project(project)
         self.from_backup = from_backup or backup_id is not None
         self.backup_save_warned = False
         self.backup_save_refused = False
         self.project.autosave = project.get_save_mode() == "auto" and not self.from_backup
         self._sync_mode_radios()
         self.current_doc_id = None
-        self.current_wiki = None
+        self.current_vrac = None
         self.pending_docs.clear()
         self.dirty = False
         self.project_search.hide()
@@ -561,17 +562,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.blockSignals(True)
         self.editor.clear()
         self.editor.blockSignals(False)
-        self.side.notes_edit.blockSignals(True)
-        self.side.notes_edit.clear()
-        self.side.notes_edit.blockSignals(False)
         add_recent(folder, project.data.get("name", ""))
         self._exit_focus()
         self._refresh_spell_checker()
         self._refresh_glossary()
         self._reload_tree()
-        self._reload_wiki()
+        self._reload_vrac()
         self.tree.expandAll()
-        self.side.wiki_tree.expandAll()
+        self.side.vrac_tree.expandAll()
+        self._pin_trash_bottom(self.tree)
+        self._pin_trash_bottom(self.side.vrac_tree)
         self._reload_backup_menu()
         self._load_warmth()
         self._apply_tab_stops()
@@ -591,8 +591,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.project.save()
         self.project = None
         self.characters_panel.set_project(None)
+        self.side.set_project(None)
         self.current_doc_id = None
-        self.current_wiki = None
+        self.current_vrac = None
         self.pending_docs.clear()
         self.dirty = False
         self.project_search.hide()
@@ -604,7 +605,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.clear()
         self.editor.blockSignals(False)
         self._reload_tree()
-        self._reload_wiki()
+        self._reload_vrac()
         self.home.refresh()
         self._refresh_spell_checker()
         self._refresh_glossary()
@@ -683,6 +684,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                     parent = parent.parent()
                 item.setExpanded(True)
 
+    def _pin_trash_bottom(self, tree) -> None:
+        """Corbeille toujours REPLIÉE par défaut et épinglée tout en bas de la fenêtre de l'arbre."""
+        root = tree.invisibleRootItem()
+        for i in range(root.childCount()):
+            item = root.child(i)
+            if item.data(0, ROLE_ID) == TRASH_ID:
+                tree.collapseItem(item)
+                tree.scrollToItem(item, QAbstractItemView.ScrollHint.PositionAtBottom)
+                return
+
     def _reload_tree(self, reveal_id: str | None = None) -> None:
         """Reconstruit l'arbre des nodes (avec corbeille), en préservant l'état déplié et en révélant reveal_id."""
         if self.project is None:
@@ -691,12 +702,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         stickers = {s["id"]: s["color"] for s in self.project.data.get("stickers", [])}
         self._reload_tree_widget(self.tree, self.project.data["tree"], self.project.data.get("trash", []), reveal_id, stickers, "_reloading_tree")
 
-    def _reload_wiki(self, reveal_id: str | None = None) -> None:
+    def _reload_vrac(self, reveal_id: str | None = None) -> None:
         """Reconstruit l'arbre des wikinodes (avec corbeille wiki) et révèle reveal_id si fourni."""
         if self.project is None:
-            self._reload_tree_widget(self.side.wiki_tree, [], [], reveal_id, reloading_flag="_reloading_wiki")
+            self._reload_tree_widget(self.side.vrac_tree, [], [], reveal_id, reloading_flag="_reloading_wiki")
             return
-        self._reload_tree_widget(self.side.wiki_tree, self.project.data["wiki"], self.project.data.get("wiki_trash", []), reveal_id, reloading_flag="_reloading_wiki")
+        self._reload_tree_widget(self.side.vrac_tree, self.project.data["wiki"], self.project.data.get("wiki_trash", []), reveal_id, reloading_flag="_reloading_wiki")
 
     def _on_tree_selection_changed(self) -> None:
         """Clic dans la zone vide de l'arbre (désélection) : ferme le document courant → barre de formatage masquée.
@@ -714,22 +725,19 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.editor.blockSignals(True)
             self.editor.clear()
             self.editor.blockSignals(False)
-            self.side.notes_edit.blockSignals(True)
-            self.side.notes_edit.clear()
-            self.side.notes_edit.blockSignals(False)
             self._update_status()
 
-    def _on_wiki_selection_changed(self) -> None:
+    def _on_vrac_selection_changed(self) -> None:
         """Clic dans la zone vide de l'arbre wiki (désélection) : ferme le wikinode courant → barre wiki masquée."""
         if getattr(self, "_reloading_wiki", False) or self.project is None:
             return
-        if self.side.wiki_tree.selectedItems():
+        if self.side.vrac_tree.selectedItems():
             return
-        if self.current_wiki is not None:
-            self.current_wiki = None
-            self.side.wiki_edit.blockSignals(True)
-            self.side.wiki_edit.clear()
-            self.side.wiki_edit.blockSignals(False)
+        if self.current_vrac is not None:
+            self.current_vrac = None
+            self.side.vrac_edit.blockSignals(True)
+            self.side.vrac_edit.clear()
+            self.side.vrac_edit.blockSignals(False)
             self._sync_editors_enabled()
 
     def _on_tree_clicked(self, item: QTreeWidgetItem, column: int) -> None:
@@ -748,9 +756,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.blockSignals(True)
         self.editor.setHtml(html)
         self.editor.blockSignals(False)
-        self.side.notes_edit.blockSignals(True)
-        self.side.notes_edit.setHtml(self.project.get_notes(doc_id))
-        self.side.notes_edit.blockSignals(False)
         self._update_doc_header()
         self._update_status()
 
@@ -784,12 +789,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self._refresh_glossary()
             self._refresh_spell_checker()
 
-    def _on_notes_changed(self) -> None:
-        """Enregistre la note (HTML) du node courant à chaque modification."""
-        if self.project is not None and self.current_doc_id is not None:
-            self.project.set_notes(self.current_doc_id, self.side.notes_edit.toHtml())
-            self._touch()
-
     def _editing_enabled(self) -> bool:
         """True si un node du projet est actuellement ouvert (sélectionné et hors corbeille) : seul cas où l'on peut écrire."""
         return (
@@ -798,29 +797,21 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             and self.project.find(self.current_doc_id) is not None
         )
 
-    def _wiki_editing_enabled(self) -> bool:
+    def _vrac_editing_enabled(self) -> bool:
         """True si un wikinode est actuellement ouvert (sélectionné et hors corbeille wiki)."""
         return (
             self.project is not None
-            and self.current_wiki is not None
-            and self.project.get_wikinode(self.current_wiki) is not None
+            and self.current_vrac is not None
+            and self.project.get_vracnode(self.current_vrac) is not None
         )
 
     def _update_doc_header(self) -> None:
         """Met à jour l'en-tête au-dessus de l'éditeur (fil d'Ariane « racine › … › node ») et l'en-tête du bloc Notes (« Notes · <node> » + couleur de son sticker) ; vide les deux sans node ouvert."""
         if self.project is None or self.current_doc_id is None:
             self.doc_header.setText("")
-            self.side.set_notes_node(None)
             return
         path = self.project.node_path(self.current_doc_id)
         self.doc_header.setText(" › ".join(path))
-        color = None
-        node = self.project.find(self.current_doc_id)
-        if node is not None and node.get("sticker"):
-            sticker = next((s for s in self.project.list_stickers() if s.get("id") == node["sticker"]), None)
-            if sticker is not None:
-                color = sticker.get("color")
-        self.side.set_notes_node(path[-1] if path else None, color)
 
     def _sync_editors_enabled(self) -> None:
         """Active/désactive et affiche/masque les outils d'écriture selon qu'un node / un wikinode est ouvert.
@@ -838,12 +829,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         warmth_on = self.project is not None
         self.warmth_slider.setEnabled(warmth_on)
         self.warmth_bar.setVisible(warmth_on and not self._focus_mode)
-        self.side.notes_edit.setEnabled(enabled)
-        self.side.notes_container.setVisible(enabled)
-        wiki_enabled = self._wiki_editing_enabled()
-        self.side.wiki_edit.setEnabled(wiki_enabled)
-        self.side.wiki_format_bar.setEnabled(wiki_enabled)
-        self.side.wiki_format_bar.setVisible(wiki_enabled and not self._focus_mode)
+        self.side.notes_container.setVisible(self.project is not None and not self._focus_mode)
+        vrac_enabled = self._vrac_editing_enabled()
+        self.side.vrac_edit.setEnabled(vrac_enabled)
+        self.side.vrac_format_bar.setEnabled(vrac_enabled)
+        self.side.vrac_format_bar.setVisible(vrac_enabled and not self._focus_mode)
         self._update_doc_header()
 
     def _sync_statusbar(self) -> None:
@@ -862,7 +852,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         screen = QApplication.primaryScreen()
         dpi = screen.logicalDotsPerInch() if screen is not None else 96.0
         px = cm * dpi / 2.54
-        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+        for edit in (self.editor, self.side.vrac_edit):
             option = edit.document().defaultTextOption()
             option.setTabStopDistance(px)
             edit.document().setDefaultTextOption(option)
@@ -926,7 +916,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Applique la police par défaut du projet (preset manuscrit/roman) comme police par défaut des trois éditeurs riches."""
         name = self.project.get_default_font() if self.project is not None else DEFAULT_FONT
         font = QFont(name)
-        for edit in (self.editor, self.side.notes_edit, self.side.wiki_edit):
+        for edit in (self.editor, self.side.vrac_edit):
             edit.document().setDefaultFont(font)
 
     def _update_status(self) -> None:
@@ -1290,45 +1280,45 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             return False
         return True
 
-    def _ask_add_wikinode(self, parent_id: str | None) -> None:
+    def _ask_add_vracnode(self, parent_id: str | None) -> None:
         """Demande un nom puis ajoute un wikinode (racine si parent_id=None)."""
         title, ok = QInputDialog.getText(self, tr("new_wikinode"), tr("node_name"))
         if not ok or not title.strip():
             return
-        node = self.project.add_wikinode(parent_id, title.strip())
+        node = self.project.add_vracnode(parent_id, title.strip())
         self._touch()
         if node is not None:
-            self._reload_wiki(reveal_id=node["id"])
+            self._reload_vrac(reveal_id=node["id"])
 
-    def _on_wiki_context_menu(self, pos) -> None:
+    def _on_vrac_context_menu(self, pos) -> None:
         """Menu contextuel de l'arbre wiki : ajouter/renommer/supprimer, vider la corbeille wiki."""
         if self.project is None:
             return
-        item = self.side.wiki_tree.itemAt(pos)
-        if item is not None and self.side.wiki_tree.is_in_trash(item):
+        item = self.side.vrac_tree.itemAt(pos)
+        if item is not None and self.side.vrac_tree.is_in_trash(item):
             menu = QMenu(self)
             action_empty = menu.addAction(tr("empty_trash"))
-            chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+            chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
             if chosen == action_empty:
-                self.project.empty_wiki_trash()
+                self.project.empty_vrac_trash()
                 self._touch()
-                self._reload_wiki()
+                self._reload_vrac()
             return
         if item is not None:
-            wnode = self.project.get_wikinode(item.data(0, ROLE_ID))
+            wnode = self.project.get_vracnode(item.data(0, ROLE_ID))
             if wnode is not None and wnode.get("root"):
                 menu = QMenu(self)
                 action_child = menu.addAction(tr("wikinode_child"))
                 action_rename = menu.addAction(tr("rename"))
-                chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+                chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
                 if chosen == action_child:
-                    self._ask_add_wikinode(item.data(0, ROLE_ID))
+                    self._ask_add_vracnode(item.data(0, ROLE_ID))
                 elif chosen == action_rename:
                     title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
                     if ok and title.strip():
-                        self.project.rename_wikinode(item.data(0, ROLE_ID), title.strip())
+                        self.project.rename_vracnode(item.data(0, ROLE_ID), title.strip())
                         self._touch()
-                        self._reload_wiki()
+                        self._reload_vrac()
                 return
         menu = QMenu(self)
         action_add = action_child = action_sibling = None
@@ -1341,63 +1331,63 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
-        chosen = menu.exec(self.side.wiki_tree.viewport().mapToGlobal(pos))
+        chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
         if chosen is None:
             return
         if chosen == action_add:
-            self._ask_add_wikinode(None)
+            self._ask_add_vracnode(None)
         elif chosen == action_child:
-            self._ask_add_wikinode(item.data(0, ROLE_ID))
+            self._ask_add_vracnode(item.data(0, ROLE_ID))
         elif chosen == action_sibling:
-            self._ask_add_wikinode(item.data(0, ROLE_PARENT))
+            self._ask_add_vracnode(item.data(0, ROLE_PARENT))
         elif chosen == action_rename and item is not None:
             title, ok = QInputDialog.getText(self, tr("rename"), tr("item_title"), text=item.text(0))
             if ok and title.strip():
-                self.project.rename_wikinode(item.data(0, ROLE_ID), title.strip())
+                self.project.rename_vracnode(item.data(0, ROLE_ID), title.strip())
                 self._touch()
-                self._reload_wiki()
+                self._reload_vrac()
         elif chosen == action_delete and item is not None:
             wid = item.data(0, ROLE_ID)
-            self.project.move_wikinode_to_trash(wid)
+            self.project.move_vracnode_to_trash(wid)
             self._touch()
-            if self.current_wiki == wid:
-                self.current_wiki = None
-                self.side.wiki_edit.blockSignals(True)
-                self.side.wiki_edit.clear()
-                self.side.wiki_edit.blockSignals(False)
-            self._reload_wiki()
+            if self.current_vrac == wid:
+                self.current_vrac = None
+                self.side.vrac_edit.blockSignals(True)
+                self.side.vrac_edit.clear()
+                self.side.vrac_edit.blockSignals(False)
+            self._reload_vrac()
             self._sync_editors_enabled()
 
-    def _on_wiki_clicked(self, item: QTreeWidgetItem, column: int) -> None:
+    def _on_vrac_clicked(self, item: QTreeWidgetItem, column: int) -> None:
         """Ouvre le wikinode cliqué dans l'éditeur wiki (rich text HTML) ; corbeille ignorée."""
         if self.project is None or item is None:
             return
-        if self.side.wiki_tree.is_in_trash(item):
+        if self.side.vrac_tree.is_in_trash(item):
             return
         wid = item.data(0, ROLE_ID)
-        self.current_wiki = wid
-        node = self.project.get_wikinode(wid)
-        self.side.wiki_edit.blockSignals(True)
-        self.side.wiki_edit.setHtml(node["content"] if node else "")
-        self.side.wiki_edit.blockSignals(False)
+        self.current_vrac = wid
+        node = self.project.get_vracnode(wid)
+        self.side.vrac_edit.blockSignals(True)
+        self.side.vrac_edit.setHtml(node["content"] if node else "")
+        self.side.vrac_edit.blockSignals(False)
         self._sync_editors_enabled()
 
-    def _on_wiki_note_changed(self) -> None:
+    def _on_vrac_note_changed(self) -> None:
         """Enregistre le contenu rich text (HTML) du wikinode courant à chaque modification."""
-        if self.project is not None and self.current_wiki is not None:
-            self.project.set_wikinode_content(self.current_wiki, self.side.wiki_edit.toHtml())
+        if self.project is not None and self.current_vrac is not None:
+            self.project.set_vracnode_content(self.current_vrac, self.side.vrac_edit.toHtml())
             self._touch()
 
-    def _on_wiki_order_changed(self) -> None:
+    def _on_vrac_order_changed(self) -> None:
         """Persiste le nouvel ordre de l'arbre wiki après un drag&drop (contenus resynchronisés d'abord)."""
         if self.project is None:
             return
-        self.side.wiki_tree.sync_contents(self.project.data["wiki"])
-        self.side.wiki_tree.sync_contents(self.project.data.get("wiki_trash", []))
-        wiki, wiki_trash = self.side.wiki_tree.collect_with_trash()
-        wiki, wiki_trash_extra = self.project.sanitize_tree(wiki)
-        self.project.data["wiki"] = wiki
-        self.project.data["wiki_trash"] = wiki_trash + wiki_trash_extra
+        self.side.vrac_tree.sync_contents(self.project.data["wiki"])
+        self.side.vrac_tree.sync_contents(self.project.data.get("wiki_trash", []))
+        vrac, vrac_trash = self.side.vrac_tree.collect_with_trash()
+        vrac, vrac_trash_extra = self.project.sanitize_tree(vrac)
+        self.project.data["wiki"] = vrac
+        self.project.data["wiki_trash"] = vrac_trash + vrac_trash_extra
         self.project.save()
         self._touch()
 

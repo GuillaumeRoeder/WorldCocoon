@@ -5,6 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from helpers import ensure_app, fresh_window
 from unittest.mock import patch
 from PySide6.QtCore import QPoint as _QPoint
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 from PySide6.QtWidgets import QMessageBox
 from cocoon.core.i18n import tr
@@ -39,7 +40,7 @@ def run() -> None:
 
         # --- corbeille TOUJOURS en bas des arborescences (dernier item racine) ---
         from cocoon.ui.base_tree import TRASH_ID
-        for tree in (win.tree, win.side.wiki_tree):
+        for tree in (win.tree, win.side.vrac_tree):
             root = tree.invisibleRootItem()
             last = root.child(root.childCount() - 1)
             assert last.data(0, 1) == TRASH_ID or "Corbeille" in last.text(0) or "\U0001f5d1" in last.text(0)
@@ -70,6 +71,33 @@ def run() -> None:
         assert abs(prefs.ui_scale() - _s0) < 1e-6
         win._zoom_in_shortcut  # raccourcis enregistrés
         assert win._zoom_in_shortcut.key().toString() in ("Ctrl++", "Ctrl+=", "Meta++")
+
+        # --- onglets Notes (haut du panneau droit) : ajout via projet, elide+tooltip, suppression ---
+        e_tab = win.project.add_note_tab("Un nom de note très long pour tester la troncature")
+        win.side.reload_note_tabs()
+        bar = win.side.notes_tabs.tabBar()
+        idx = win.side._tab_index_for(e_tab["id"])
+        assert idx is not None and idx < bar.count() - 1  # avant le « + »
+        assert bar.tabText(idx) and bar.tabToolTip(idx) == e_tab["name"]
+        assert bar.elideMode() == Qt.TextElideMode.ElideRight
+        assert bar.tabText(bar.count() - 1) == "+"  # onglet « + » en dernier
+        win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
+        QApplication.processEvents()
+        assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["content"]
+        # note par défaut « Note » créée à l'ouverture du projet
+        assert any(t["name"] == "Note" for t in win.project.list_note_tabs())
+        # renommage
+        assert win.project.rename_note_tab(e_tab["id"], "Ma note renommée")
+        assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["name"] == "Ma note renommée"
+        assert win.side._tab_index_for(e_tab["id"]) is not None
+        assert win.project.remove_note_tab(e_tab["id"]) is True
+        win.side.reload_note_tabs()
+        assert win.side._tab_index_for(e_tab["id"]) is None
+        # il reste une seule note -> suppression interdite (grisée), le « + » reste dispo
+        assert len(win.project.list_note_tabs()) == 1
+        bar2 = win.side.notes_tabs.tabBar()
+        assert bar2.tabText(bar2.count() - 1) == "+"
+        assert win.side._first_note_index() is not None
 
     print("test_ui_misc OK")
 

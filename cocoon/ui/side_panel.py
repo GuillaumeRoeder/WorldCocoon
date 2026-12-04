@@ -3,7 +3,8 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
-    QLabel,
+    QInputDialog,
+
     QLineEdit,
     QListWidget,
     QMenu,
@@ -18,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import tr
 from .format_bar import FormatBar
-from .tree_widget import WikiTree
+from .tree_widget import VracTree
 
 
 class SidePanel(QWidget):
@@ -35,49 +36,53 @@ class SidePanel(QWidget):
         self.notes_container = QWidget()
         notes_layout = QVBoxLayout(self.notes_container)
         notes_layout.setContentsMargins(4, 4, 4, 0)
-        self.notes_header = QLabel(tr("tab_notes"))
-        self.notes_header.setObjectName("notes_header")
-        notes_layout.addWidget(self.notes_header)
-        self.notes_edit = QTextEdit()
-        self.notes_edit.setAcceptRichText(True)
-        notes_layout.addWidget(self.notes_edit)
+        # bloc Notes en onglets : toutes les notes sont du même genre (libres), « + » en dernier
+        self.notes_tabs = QTabWidget()
+        self.notes_tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)  # nom tronqué, tooltip = nom complet
+        self.notes_tabs.tabBar().setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.notes_tabs.tabBar().customContextMenuRequested.connect(self._on_tabbar_context_menu)
+        self.notes_tabs.currentChanged.connect(self._on_tab_changed)
+        self._add_tab = self.notes_tabs.addTab(QWidget(), tr("note_tab_add"))
+        self.notes_tabs.tabBar().setTabData(self._add_tab, "__add__")
+        self.notes_tabs.tabBar().setTabToolTip(self._add_tab, tr("note_tab_add"))
+        notes_layout.addWidget(self.notes_tabs)
         main_layout.addWidget(self.notes_container)
         self.tabs = QTabWidget()
         main_layout.addWidget(self.tabs)
 
-        wiki_widget = QWidget()
-        layout = QVBoxLayout(wiki_widget)
+        vrac_widget = QWidget()
+        layout = QVBoxLayout(vrac_widget)
         layout.setContentsMargins(0, 0, 0, 0)
         header = QHBoxLayout()
         header.setContentsMargins(2, 2, 2, 0)
-        self.wiki_toggle = QToolButton()
-        self.wiki_toggle.setAutoRaise(True)
-        self.wiki_toggle.setToolTip(tr("wiki_toggle"))
-        self.wiki_toggle.clicked.connect(self.toggle_wiki_tree)
-        header.addWidget(self.wiki_toggle)
+        self.vrac_toggle = QToolButton()
+        self.vrac_toggle.setAutoRaise(True)
+        self.vrac_toggle.setToolTip(tr("wiki_toggle"))
+        self.vrac_toggle.clicked.connect(self.toggle_vrac_tree)
+        header.addWidget(self.vrac_toggle)
         header.addStretch(1)
         layout.addLayout(header)
-        self.wiki_splitter = QSplitter(Qt.Orientation.Horizontal)
-        self.wiki_splitter.setCollapsible(0, True)
-        self.wiki_tree = WikiTree()
-        self.wiki_edit = QTextEdit()
-        self.wiki_edit.setAcceptRichText(True)
-        self.wiki_format_bar = FormatBar(with_paragraph=False)
-        self.wiki_format_bar.set_editor(self.wiki_edit)
-        wiki_edit_container = QWidget()
-        wiki_edit_layout = QVBoxLayout(wiki_edit_container)
-        wiki_edit_layout.setContentsMargins(0, 0, 0, 0)
-        wiki_edit_layout.addWidget(self.wiki_format_bar)
-        wiki_edit_layout.addWidget(self.wiki_edit)
-        self.wiki_splitter.addWidget(self.wiki_tree)
-        self.wiki_splitter.addWidget(wiki_edit_container)
-        self.wiki_splitter.setStretchFactor(0, 0)
-        self.wiki_splitter.setStretchFactor(1, 1)
-        layout.addWidget(self.wiki_splitter)
-        self.tabs.addTab(wiki_widget, tr("tab_wiki"))
-        self._wiki_tree_visible = True
-        self._wiki_sizes = None
-        self.wiki_toggle.setText("◂")
+        self.vrac_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.vrac_splitter.setCollapsible(0, True)
+        self.vrac_tree = VracTree()
+        self.vrac_edit = QTextEdit()
+        self.vrac_edit.setAcceptRichText(True)
+        self.vrac_format_bar = FormatBar(with_paragraph=False)
+        self.vrac_format_bar.set_editor(self.vrac_edit)
+        vrac_edit_container = QWidget()
+        vrac_edit_layout = QVBoxLayout(vrac_edit_container)
+        vrac_edit_layout.setContentsMargins(0, 0, 0, 0)
+        vrac_edit_layout.addWidget(self.vrac_format_bar)
+        vrac_edit_layout.addWidget(self.vrac_edit)
+        self.vrac_splitter.addWidget(self.vrac_tree)
+        self.vrac_splitter.addWidget(vrac_edit_container)
+        self.vrac_splitter.setStretchFactor(0, 0)
+        self.vrac_splitter.setStretchFactor(1, 1)
+        layout.addWidget(self.vrac_splitter)
+        self.tabs.addTab(vrac_widget, tr("tab_wiki"))
+        self._vrac_tree_visible = True
+        self._vrac_sizes = None
+        self.vrac_toggle.setText("◂")
 
         words_widget = QWidget()
         words_layout = QVBoxLayout(words_widget)
@@ -96,31 +101,23 @@ class SidePanel(QWidget):
         self.words_list.customContextMenuRequested.connect(self._on_words_context_menu)
         words_layout.addWidget(self.words_list)
         self.tabs.addTab(words_widget, tr("tab_glossary"))
+        self.project = None
+        self._note_editors = {}  # tab_id -> QTextEdit
+        self._reloading_tabs = False
 
-    def set_notes_node(self, title: str | None, color: str | None = None) -> None:
-        """Met à jour l'en-tête du bloc Notes : « Notes · <titre du node ouvert> » quand un node est ouvert, « Notes » sinon ; `color` = couleur du sticker du node (bordure gauche colorée), None pour l'effacer."""
-        if title:
-            self.notes_header.setText(f"{tr('tab_notes')} · {title}")
-        else:
-            self.notes_header.setText(tr("tab_notes"))
-        if color:
-            self.notes_header.setStyleSheet(f"border-left: 4px solid {color}; padding-left: 6px;")
-        else:
-            self.notes_header.setStyleSheet("")
-
-    def toggle_wiki_tree(self) -> None:
+    def toggle_vrac_tree(self) -> None:
         """Bascule l'affichage de l'arbre wiki : replié sur le côté, la page wiki ouverte prend toute la largeur."""
-        self.set_wiki_tree_visible(not self._wiki_tree_visible)
+        self.set_vrac_tree_visible(not self._vrac_tree_visible)
 
-    def set_wiki_tree_visible(self, visible: bool) -> None:
+    def set_vrac_tree_visible(self, visible: bool) -> None:
         """Affiche ou masque l'arbre wiki (et met à jour la flèche ◂/▸) ; restaure les tailles du splitter à la réouverture."""
-        self._wiki_tree_visible = bool(visible)
-        if not self._wiki_tree_visible:
-            self._wiki_sizes = self.wiki_splitter.sizes()
-        self.wiki_tree.setVisible(self._wiki_tree_visible)
-        self.wiki_toggle.setText("◂" if self._wiki_tree_visible else "▸")
-        if self._wiki_tree_visible and self._wiki_sizes:
-            self.wiki_splitter.setSizes(self._wiki_sizes)
+        self._vrac_tree_visible = bool(visible)
+        if not self._vrac_tree_visible:
+            self._vrac_sizes = self.vrac_splitter.sizes()
+        self.vrac_tree.setVisible(self._vrac_tree_visible)
+        self.vrac_toggle.setText("◂" if self._vrac_tree_visible else "▸")
+        if self._vrac_tree_visible and self._vrac_sizes:
+            self.vrac_splitter.setSizes(self._vrac_sizes)
 
     def _emit_add(self) -> None:
         """Émet wordAddRequested avec le mot saisi (et vide le champ)."""
@@ -143,3 +140,128 @@ class SidePanel(QWidget):
         """Recrée la liste du glossaire « Mots »."""
         self.words_list.clear()
         self.words_list.addItems([str(w) for w in words])
+
+    def set_project(self, project) -> None:
+        """Affecte le projet courant et reconstruit les onglets notes (une note « Note » par défaut si aucune)."""
+        self.project = project
+        if project is not None and not project.list_note_tabs():
+            project.add_note_tab(tr("tab_notes"))
+        self.reload_note_tabs()
+
+    def _first_note_index(self) -> int | None:
+        """Index de la première tab de note (pas le « + »), ou None s'il n'y en a aucune."""
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count()):
+            data = bar.tabData(i)
+            if data and data != "__add__":
+                return i
+        return None
+
+    def _add_tab_index(self) -> int:
+        """Index actuel de l'onglet « + » (repéré par tabData, jamais par un index fixe)."""
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count()):
+            if bar.tabData(i) == "__add__":
+                return i
+        return bar.count() - 1
+
+    def reload_note_tabs(self) -> None:
+        """Reconstruit les onglets de notes depuis `note_tabs` du projet (l'onglet « + » reste dernier)."""
+        self._reloading_tabs = True
+        self.notes_tabs.blockSignals(True)
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count() - 1, -1, -1):
+            if bar.tabData(i) not in (None, "__add__"):
+                self.notes_tabs.removeTab(i)
+        self._note_editors.clear()
+        if self.project is None:
+            return
+        for entry in self.project.list_note_tabs():
+            self._insert_note_tab(entry)
+        self._move_add_tab_last()
+        self.notes_tabs.blockSignals(False)
+        self._reloading_tabs = False
+        first = self._first_note_index()
+        if first is not None:
+            self.notes_tabs.blockSignals(True)
+            self.notes_tabs.setCurrentIndex(first)
+            self.notes_tabs.blockSignals(False)
+
+    def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
+        """Crée l'éditeur rich text d'un onglet note, pré-rempli et persisté à chaque modification."""
+        edit = QTextEdit()
+        edit.setAcceptRichText(True)
+        edit.setHtml(entry.get("content") or "")
+        edit.textChanged.connect(lambda e=edit, tid=entry["id"]: self._on_note_tab_edited(tid, e))
+        return edit
+
+    def _insert_note_tab(self, entry: dict) -> None:
+        """Insère l'onglet note juste avant l'onglet « + », avec nom tronqué (elide) + tooltip complet."""
+        edit = self._make_note_tab_widget(entry)
+        self._note_editors[entry["id"]] = edit
+        idx = self.notes_tabs.insertTab(self._add_tab_index(), edit, entry["name"])
+        self.notes_tabs.tabBar().setTabToolTip(idx, entry["name"])
+        self.notes_tabs.tabBar().setTabData(idx, entry["id"])
+
+    def _tab_index_for(self, tab_id: str) -> int | None:
+        """Index de l'onglet portant ce tab_id, ou None."""
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count()):
+            if bar.tabData(i) == tab_id:
+                return i
+        return None
+
+    def _move_add_tab_last(self) -> None:
+        """Replace l'onglet « + » en dernière position."""
+        bar = self.notes_tabs.tabBar()
+        idx = self._add_tab_index()
+        if idx != bar.count() - 1:
+            bar.moveTab(idx, bar.count() - 1)
+
+    def _on_tab_changed(self, index: int) -> None:
+        """Clic sur l'onglet « + » : demande un nom et crée la note."""
+        if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None or getattr(self, "_reloading_tabs", False):
+            return
+        name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
+        first = self._first_note_index()
+        if first is not None:
+            self.notes_tabs.blockSignals(True)
+            self.notes_tabs.setCurrentIndex(first)
+            self.notes_tabs.blockSignals(False)
+        if not ok or not name.strip():
+            return
+        entry = self.project.add_note_tab(name.strip())
+        self._insert_note_tab(entry)
+        self._move_add_tab_last()
+        idx = self._tab_index_for(entry["id"])
+        if idx is not None:
+            self.notes_tabs.setCurrentIndex(idx)
+
+    def _on_note_tab_edited(self, tab_id: str, edit: QTextEdit) -> None:
+        """Persiste le contenu d'un onglet commentaire modifié."""
+        if self.project is not None:
+            self.project.set_note_tab_content(tab_id, edit.toHtml())
+
+    def _on_tabbar_context_menu(self, pos) -> None:
+        """Clic droit sur une tab de note : « Renommer… » / « Supprimer » (toutes les notes, y compris la 1re)."""
+        bar = self.notes_tabs.tabBar()
+        index = bar.tabAt(pos)
+        if index < 0:
+            return
+        tab_id = bar.tabData(index)
+        if not tab_id or tab_id == "__add__" or self.project is None:
+            return
+        menu = QMenu(self)
+        action_rename = menu.addAction(tr("note_tab_rename"))
+        action_delete = menu.addAction(tr("note_tab_delete"))
+        action_delete.setEnabled(len(self.project.list_note_tabs()) > 1)  # la dernière note ne se supprime pas
+        chosen = menu.exec(bar.mapToGlobal(pos))
+        if chosen == action_rename:
+            old_name = bar.tabText(index)
+            name, ok = QInputDialog.getText(self, tr("note_tab_rename"), tr("note_tab_name"), text=old_name)
+            if ok and name.strip() and self.project.rename_note_tab(tab_id, name.strip()):
+                bar.setTabText(index, name.strip())
+                bar.setTabToolTip(index, name.strip())
+        elif chosen == action_delete:
+            self.project.remove_note_tab(tab_id)
+            self.reload_note_tabs()

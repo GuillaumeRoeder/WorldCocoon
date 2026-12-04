@@ -25,9 +25,9 @@ def root_title(language: str = "fr") -> str:
     return {"fr": "Livre"}.get(language, "Book")
 
 
-def wiki_root_title(language: str = "fr") -> str:
-    """Titre du wikinode racine du wiki (« Wiki »)."""
-    return "Wiki"
+def vrac_root_title(language: str = "fr") -> str:
+    """Titre du node racine du vrac (« Vrac »)."""
+    return "Vrac"
 
 
 def new_id() -> str:
@@ -40,7 +40,7 @@ def _normalize(data: dict) -> dict:
     data.setdefault("trash", [])
     data.setdefault("wiki_trash", [])
     data.setdefault("characters", [])
-    wiki = []
+    vrac = []
     for entry in data.setdefault("wiki", []):
         if "notes" in entry:
             children = [
@@ -53,7 +53,7 @@ def _normalize(data: dict) -> dict:
                 }
                 for note in entry.pop("notes")
             ]
-            wiki.append({
+            vrac.append({
                 "id": entry.get("id") or new_id(),
                 "type": "wiki",
                 "title": entry.get("title", ""),
@@ -64,8 +64,8 @@ def _normalize(data: dict) -> dict:
             entry.setdefault("type", "wiki")
             entry.setdefault("content", "")
             entry.setdefault("children", [])
-            wiki.append(entry)
-    data["wiki"] = wiki
+            vrac.append(entry)
+    data["wiki"] = vrac
     return data
 
 
@@ -77,7 +77,7 @@ class Project:
         self.root = root
         self.data = _normalize(data)
         self.ensure_root()
-        self.ensure_wiki_root()
+        self.ensure_vrac_root()
         self.autosave = True
         self.view_dir = None
 
@@ -186,6 +186,48 @@ class Project:
         glossary = [w for w in self.get_glossary() if w.lower() != (word or "").lower()]
         self.data["glossary"] = glossary
         self.save()
+
+    def list_note_tabs(self) -> list:
+        """Onglets « commentaires » du panneau Notes : liste de {id, name, content} persistée."""
+        return self.data.setdefault("note_tabs", [])
+
+    def add_note_tab(self, name: str) -> dict:
+        """Crée un onglet commentaire nommé (persisté) et retourne l'entrée."""
+        entry = {"id": new_id(), "name": (name or "").strip(), "content": ""}
+        self.list_note_tabs().append(entry)
+        self.save()
+        return entry
+
+    def rename_note_tab(self, tab_id: str, name: str) -> bool:
+        """Renomme un onglet note (persisté) ; retourne True si trouvé."""
+        name = (name or "").strip()
+        if not name:
+            return False
+        for tab in self.list_note_tabs():
+            if tab["id"] == tab_id:
+                tab["name"] = name
+                self.save()
+                return True
+        return False
+
+    def remove_note_tab(self, tab_id: str) -> bool:
+        """Supprime un onglet commentaire (persisté) ; retourne True s'il existait."""
+        tabs = self.list_note_tabs()
+        remaining = [t for t in tabs if t["id"] != tab_id]
+        if len(remaining) == len(tabs):
+            return False
+        self.data["note_tabs"] = remaining
+        self.save()
+        return True
+
+    def set_note_tab_content(self, tab_id: str, content: str) -> bool:
+        """Persiste le contenu (rich text) d'un onglet commentaire ; retourne True si trouvé."""
+        for tab in self.list_note_tabs():
+            if tab["id"] == tab_id:
+                tab["content"] = content or ""
+                self.save()
+                return True
+        return False
 
     def get_spell_lang(self) -> str:
         """Retourne la langue du correcteur du projet (« fr » par défaut, « en » si disponible)."""
@@ -488,85 +530,85 @@ class Project:
         self.data["notes"][doc_id] = html
         self.save()
 
-    def new_wiki_root(self) -> dict:
+    def new_vrac_root(self) -> dict:
         """Crée le dict du wikinode racine « Wiki » (marqué root=True), sans l'insérer."""
         return {
             "id": new_id(),
             "type": "wiki",
-            "title": wiki_root_title(self.data.get("language", "fr")),
+            "title": vrac_root_title(self.data.get("language", "fr")),
             "content": "",
             "root": True,
             "children": [],
         }
 
-    def ensure_wiki_root(self) -> dict:
+    def ensure_vrac_root(self) -> dict:
         """Garantit l'existence du wikinode racine « Wiki » (root=True), toujours parent des autres wikinodes : s'il manque, les wikinodes existants passent dessous. Retourne la racine."""
-        wiki = self.data.setdefault("wiki", [])
-        root = self.wiki_root_node()
+        vrac = self.data.setdefault("wiki", [])
+        root = self.vrac_root_node()
         if root is not None:
             return root
-        root = self.new_wiki_root()
-        root["children"] = list(wiki)
-        wiki[:] = [root]
+        root = self.new_vrac_root()
+        root["children"] = list(vrac)
+        vrac[:] = [root]
         return root
 
-    def wiki_root_node(self) -> dict | None:
+    def vrac_root_node(self) -> dict | None:
         """Retourne le wikinode racine (root=True), ou None."""
         for node in self.data.get("wiki", []):
             if node.get("root"):
                 return node
         return None
 
-    def is_wiki_root(self, wid: str) -> bool:
+    def is_vrac_root(self, wid: str) -> bool:
         """True si l'id donné est celui du wikinode racine « Wiki » (non supprimable, toujours parent)."""
-        root = self.wiki_root_node()
+        root = self.vrac_root_node()
         return root is not None and root.get("id") == wid
 
-    def add_wikinode(self, parent_id: str | None = None, title: str = "") -> dict | None:
+    def add_vracnode(self, parent_id: str | None = None, title: str = "") -> dict | None:
         """Ajoute un wikinode sous le parent donné, ou sous la racine « Wiki » si parent_id=None ; retourne le node ou None si le titre est vide."""
         title = (title or "").strip()
         if not title:
             return None
         node = {"id": new_id(), "type": "wiki", "title": title, "content": "", "children": []}
         if parent_id is None:
-            self.ensure_wiki_root()["children"].append(node)
+            self.ensure_vrac_root()["children"].append(node)
         else:
-            parent = self.get_wikinode(parent_id)
+            parent = self.get_vracnode(parent_id)
             if parent is not None:
                 parent["children"].append(node)
         self.save()
         return node
 
-    def get_wikinode(self, wid: str, nodes: list | None = None) -> dict | None:
+    def get_vracnode(self, wid: str, nodes: list | None = None) -> dict | None:
         """Recherche un wikinode par id (récursif) ; None si absent."""
         if nodes is None:
             nodes = self.data["wiki"]
         for node in nodes:
             if node["id"] == wid:
                 return node
-            found = self.get_wikinode(wid, node.get("children", []))
+            found = self.get_vracnode(wid, node.get("children", []))
             if found is not None:
                 return found
         return None
 
-    def rename_wikinode(self, wid: str, title: str) -> None:
+    def rename_vracnode(self, wid: str, title: str) -> None:
         """Renomme un wikinode (titre vide ignoré)."""
         title = (title or "").strip()
-        node = self.get_wikinode(wid)
+        node = self.get_vracnode(wid)
         if node is not None and title:
             node["title"] = title
             self.save()
 
-    def set_wikinode_content(self, wid: str, content: str) -> None:
+    def set_vracnode_content(self, wid: str, content: str) -> None:
         """Enregistre le contenu (rich text HTML) d'un wikinode."""
-        node = self.get_wikinode(wid)
+        node = self.get_vracnode(wid)
         if node is not None:
             node["content"] = content
             self.save()
 
-    def move_wikinode_to_trash(self, wid: str) -> dict | None:
+    def move_vracnode_to_trash(self, wid: str) -> dict | None:
         """Envoie un wikinode (et ses enfants) dans la corbeille wiki ; refuse la racine « Wiki » (non supprimable). Retourne le node déplacé ou None."""
-        if self.is_wiki_root(wid):
+        if self.is_vrac_root(wid):
             return None
         node = self._pop(wid, self.data["wiki"])
         if node is not None:
@@ -575,7 +617,7 @@ class Project:
             return node
         return None
 
-    def empty_wiki_trash(self) -> None:
+    def empty_vrac_trash(self) -> None:
         """Vide la corbeille wiki."""
         self.data["wiki_trash"] = []
         self.save()
@@ -618,6 +660,20 @@ class Project:
         character["sticker"] = sticker_id
         self.save()
         return True
+
+    def reorder_characters(self, ids: list) -> None:
+        """Réordonne les personnages selon la liste d'ids donnée (persisté) ; ids inconnus ignorés, manquants ajoutés à la fin."""
+        chars = self.list_characters()
+        by_id = {c["id"]: c for c in chars}
+        seen = set()
+        ordered = []
+        for i in ids:
+            if i in by_id and i not in seen:
+                ordered.append(by_id[i])
+                seen.add(i)
+        ordered += [c for c in chars if c["id"] not in seen]
+        self.data["characters"] = ordered
+        self.save()
 
     def remove_character(self, cid: str) -> bool:
         """Supprime une fiche personnage ; retourne True si elle existait."""

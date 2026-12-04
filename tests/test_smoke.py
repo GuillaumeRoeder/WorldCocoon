@@ -72,22 +72,22 @@ def run() -> None:
         assert win.editor.toPlainText() == "Texte normal.\n\t"
         win.editor.setPlainText(f"abc{EM_DASH}def")
 
-        w1 = win.project.add_wikinode(title="Noms")
-        w2 = win.project.add_wikinode(w1["id"], "Aeliana")
-        win.project.set_wikinode_content(w2["id"], "elfe")
-        win._reload_wiki(reveal_id=w2["id"])
-        assert win.side.wiki_tree.topLevelItemCount() == 2
-        wiki_root_item = win.side.wiki_tree.topLevelItem(0)
-        assert wiki_root_item.text(0) == "Wiki"
-        assert wiki_root_item.childCount() == 1
-        win._on_wiki_clicked(wiki_root_item.child(0).child(0), 0)
-        assert win.current_wiki == w2["id"]
-        assert win.side.wiki_edit.toPlainText() == "elfe"
+        w1 = win.project.add_vracnode(title="Noms")
+        w2 = win.project.add_vracnode(w1["id"], "Aeliana")
+        win.project.set_vracnode_content(w2["id"], "elfe")
+        win._reload_vrac(reveal_id=w2["id"])
+        assert win.side.vrac_tree.topLevelItemCount() == 2
+        vrac_root_item = win.side.vrac_tree.topLevelItem(0)
+        assert vrac_root_item.text(0) == "Wiki"
+        assert vrac_root_item.childCount() == 1
+        win._on_vrac_clicked(vrac_root_item.child(0).child(0), 0)
+        assert win.current_vrac == w2["id"]
+        assert win.side.vrac_edit.toPlainText() == "elfe"
         from PySide6.QtGui import QTextCursor as _QTC
 
-        win.side.wiki_edit.moveCursor(_QTC.MoveOperation.End)
-        QTest.keyClicks(win.side.wiki_edit, "!")
-        w_content = win.project.get_wikinode(w2["id"])["content"]
+        win.side.vrac_edit.moveCursor(_QTC.MoveOperation.End)
+        QTest.keyClicks(win.side.vrac_edit, "!")
+        w_content = win.project.get_vracnode(w2["id"])["content"]
         from cocoon.core.stats import html_to_text
 
         assert html_to_text(w_content) == "elfe!"
@@ -126,19 +126,19 @@ def run() -> None:
         assert win.tree.topLevelItem(1).data(0, ROLE_TYPE) == "trash"
         assert win.tree.topLevelItem(1).childCount() == 0
 
-        win.project.move_wikinode_to_trash(w2["id"])
-        win._reload_wiki()
-        assert win.side.wiki_tree.topLevelItemCount() == 2
-        wtrash = win.side.wiki_tree.topLevelItem(1)
+        win.project.move_vracnode_to_trash(w2["id"])
+        win._reload_vrac()
+        assert win.side.vrac_tree.topLevelItemCount() == 2
+        wtrash = win.side.vrac_tree.topLevelItem(1)
         assert wtrash.data(0, ROLE_TYPE) == "trash"
         assert wtrash.childCount() == 1
-        w3 = win.project.add_wikinode(title="Supp")
-        win.project.move_wikinode_to_trash(w3["id"])
-        assert win.project.get_wikinode(w3["id"]) is None
+        w3 = win.project.add_vracnode(title="Supp")
+        win.project.move_vracnode_to_trash(w3["id"])
+        assert win.project.get_vracnode(w3["id"]) is None
         assert len(win.project.data["wiki_trash"]) == 2
-        win.project.empty_wiki_trash()
-        win._reload_wiki()
-        assert win.side.wiki_tree.topLevelItemCount() == 2
+        win.project.empty_vrac_trash()
+        win._reload_vrac()
+        assert win.side.vrac_tree.topLevelItemCount() == 2
 
         import copy as _copy
         root_id = win.project.root_node()["id"]
@@ -159,34 +159,34 @@ def run() -> None:
         fake_trash = {"id": "t", "type": "trash", "title": "t", "children": [{"id": "z", "type": "node", "title": "Z", "children": []}]}
         tree_s2, trash_s2 = win.project.sanitize_tree([fake_trash, _copy.deepcopy(win.project.root_node())])
         assert len(tree_s2) == 1 and trash_s2 and trash_s2[0]["id"] == "z"
-        wroot = win.project.wiki_root_node()
+        wroot = win.project.vrac_root_node()
         assert wroot is not None and wroot["title"] == "Wiki"
-        assert win.project.move_wikinode_to_trash(wroot["id"]) is None
-        assert win.project.wiki_root_node()["id"] == wroot["id"]
-        wnew = win.project.add_wikinode(title="PageTest")
+        assert win.project.move_vracnode_to_trash(wroot["id"]) is None
+        assert win.project.vrac_root_node()["id"] == wroot["id"]
+        wnew = win.project.add_vracnode(title="PageTest")
         assert wroot["children"][-1]["id"] == wnew["id"]
 
         nodes_before = len(list(iter_nodes(win.project.data["tree"])))
-        wiki_before = (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"]))
+        vrac_before = (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"]))
         for bad in ("", "   ", "\t\n "):
             with patch.object(QInputDialog, "getText", return_value=(bad, True)):
                 win._ask_add_node(None)
-                win._ask_add_wikinode(None)
+                win._ask_add_vracnode(None)
         with patch.object(QInputDialog, "getText", return_value=("Annulé", False)):
             win._ask_add_node(None)
-            win._ask_add_wikinode(None)
+            win._ask_add_vracnode(None)
         assert len(list(iter_nodes(win.project.data["tree"]))) == nodes_before
-        assert (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"])) == wiki_before
+        assert (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"])) == vrac_before
 
         assert win.project.add_node(title="") is None
         assert win.project.add_node(title="   ") is None
-        assert win.project.add_wikinode(title="") is None
-        assert win.project.add_wikinode(title=" \t ") is None
+        assert win.project.add_vracnode(title="") is None
+        assert win.project.add_vracnode(title=" \t ") is None
         assert win.project.wrap_in_parent([n1["id"]], "") is None
         win.project.rename(n1["id"], "   ")
         assert win.project.find(n1["id"])["title"] == "Chapitre 1"
-        win.project.rename_wikinode(w1["id"], "")
-        assert win.project.get_wikinode(w1["id"])["title"] == "Noms"
+        win.project.rename_vracnode(w1["id"], "")
+        assert win.project.get_vracnode(w1["id"])["title"] == "Noms"
 
         with tempfile.TemporaryDirectory() as rootN:
             winN = MainWindow()
@@ -634,17 +634,17 @@ def run() -> None:
             win.format_bar._pick_color()
         assert "#ff0000" in win.editor.toHtml()
 
-        win._on_wiki_clicked(win.side.wiki_tree.topLevelItem(0), 0)
-        win.side.wiki_edit.setPlainText("note wiki")
-        wcur = win.side.wiki_edit.textCursor()
+        win._on_vrac_clicked(win.side.vrac_tree.topLevelItem(0), 0)
+        win.side.vrac_edit.setPlainText("note wiki")
+        wcur = win.side.vrac_edit.textCursor()
         wcur.select(QTextCursor.SelectionType.Document)
-        win.side.wiki_edit.setTextCursor(wcur)
-        win.side.wiki_format_bar._toggle_italic(True)
-        assert "italic" in win.side.wiki_edit.toHtml()
+        win.side.vrac_edit.setTextCursor(wcur)
+        win.side.vrac_format_bar._toggle_italic(True)
+        assert "italic" in win.side.vrac_edit.toHtml()
 
-        win.project.set_wikinode_content(w1["id"], "<p>note <b>riche</b></p>")
-        win._on_wiki_order_changed()
-        assert win.project.get_wikinode(w1["id"])["content"] == "<p>note <b>riche</b></p>"
+        win.project.set_vracnode_content(w1["id"], "<p>note <b>riche</b></p>")
+        win._on_vrac_order_changed()
+        assert win.project.get_vracnode(w1["id"])["content"] == "<p>note <b>riche</b></p>"
 
         set_theme("light")
         assert current_theme() == "light"
@@ -795,8 +795,8 @@ def run() -> None:
         assert winE.doc_header.isHidden() and winE.side.notes_container.isHidden()
         assert winE.doc_header.text() == "" and winE.side.notes_header.text() == tr("tab_notes")
         assert not winE.warmth_slider.isEnabled() and not winE.side.notes_edit.isEnabled()
-        assert not winE.side.wiki_edit.isEnabled() and not winE.side.wiki_format_bar.isEnabled()
-        assert winE.side.wiki_format_bar.isHidden()
+        assert not winE.side.vrac_edit.isEnabled() and not winE.side.vrac_format_bar.isEnabled()
+        assert winE.side.vrac_format_bar.isHidden()
         assert winE.tree.isEnabled()
         winE._on_tree_clicked(winE.tree.topLevelItem(0).child(0), 0)
         assert winE.editor.isEnabled() and winE.format_bar.isEnabled() and not winE.format_bar.isHidden()
@@ -812,14 +812,14 @@ def run() -> None:
         winE.project.remove_sticker(stN["id"])
         winE._update_doc_header()
         assert winE.side.notes_header.styleSheet() == ""
-        assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
-        winE._on_wiki_clicked(winE.side.wiki_tree.topLevelItem(0), 0)
-        assert winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isEnabled()
-        assert not winE.side.wiki_format_bar.isHidden()
-        winE.project.move_wikinode_to_trash(winE.current_wiki)
-        winE.current_wiki = None
+        assert not winE.side.vrac_edit.isEnabled() and winE.side.vrac_format_bar.isHidden()
+        winE._on_vrac_clicked(winE.side.vrac_tree.topLevelItem(0), 0)
+        assert winE.side.vrac_edit.isEnabled() and winE.side.vrac_format_bar.isEnabled()
+        assert not winE.side.vrac_format_bar.isHidden()
+        winE.project.move_vracnode_to_trash(winE.current_vrac)
+        winE.current_vrac = None
         winE._sync_editors_enabled()
-        assert not winE.side.wiki_edit.isEnabled() and winE.side.wiki_format_bar.isHidden()
+        assert not winE.side.vrac_edit.isEnabled() and winE.side.vrac_format_bar.isHidden()
 
         with tempfile.TemporaryDirectory() as rootE:
             pE = Project.create(rootE, "Vide", "fr")
@@ -828,7 +828,7 @@ def run() -> None:
             assert winV.open_project(rootE) is True
             assert winV.statusBar().isVisible()
             assert not winV.editor.isEnabled() and not winV.format_bar.isEnabled()
-            assert not winV.side.wiki_edit.isEnabled()
+            assert not winV.side.vrac_edit.isEnabled()
             pE.add_node(title="Chapitre")
             winV.project = pE
             winV._reload_tree()
@@ -944,10 +944,10 @@ def run() -> None:
 
         assert winE.format_bar.with_paragraph is True
         assert winE.format_bar.para_btn is not None and len(winE.format_bar._align_actions) == 4
-        assert winE.side.wiki_format_bar.with_paragraph is False
-        assert winE.side.wiki_format_bar.para_btn is None
-        assert winE.side.wiki_format_bar._align_actions == {}
-        assert winE.side.wiki_format_bar.btn_bold is not None
+        assert winE.side.vrac_format_bar.with_paragraph is False
+        assert winE.side.vrac_format_bar.para_btn is None
+        assert winE.side.vrac_format_bar._align_actions == {}
+        assert winE.side.vrac_format_bar.btn_bold is not None
 
         fb = winE.format_bar.font_box
         assert fb.isEditable()
@@ -958,11 +958,11 @@ def run() -> None:
         assert "Times New Roman" in comp.model().stringList() or len(comp.model().stringList()) > 0
 
         sp = winE.side
-        assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
-        sp.toggle_wiki_tree()
-        assert sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "▸"
-        sp.toggle_wiki_tree()
-        assert not sp.wiki_tree.isHidden() and sp.wiki_toggle.text() == "◂"
+        assert not sp.vrac_tree.isHidden() and sp.vrac_toggle.text() == "◂"
+        sp.toggle_vrac_tree()
+        assert sp.vrac_tree.isHidden() and sp.vrac_toggle.text() == "▸"
+        sp.toggle_vrac_tree()
+        assert not sp.vrac_tree.isHidden() and sp.vrac_toggle.text() == "◂"
 
         winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
         assert winE.current_doc_id is not None and not winE.format_bar.isHidden()
@@ -975,13 +975,13 @@ def run() -> None:
         winE._on_tree_clicked(winE.tree.topLevelItem(0), 0)
         assert winE.current_doc_id is not None and not winE.format_bar.isHidden()
 
-        wnew = winE.project.add_wikinode(title="Wikinode test")
-        winE._reload_wiki()
-        winE._on_wiki_clicked(winE.side.wiki_tree.find_item(wnew["id"]), 0)
-        assert winE.current_wiki == wnew["id"] and not winE.side.wiki_format_bar.isHidden()
-        winE.side.wiki_tree.clearSelection()
-        winE._on_wiki_selection_changed()
-        assert winE.current_wiki is None and winE.side.wiki_format_bar.isHidden()
+        wnew = winE.project.add_vracnode(title="Wikinode test")
+        winE._reload_vrac()
+        winE._on_vrac_clicked(winE.side.vrac_tree.find_item(wnew["id"]), 0)
+        assert winE.current_vrac == wnew["id"] and not winE.side.vrac_format_bar.isHidden()
+        winE.side.vrac_tree.clearSelection()
+        winE._on_vrac_selection_changed()
+        assert winE.current_vrac is None and winE.side.vrac_format_bar.isHidden()
 
         from PySide6.QtGui import QTextCharFormat
 
@@ -1086,12 +1086,12 @@ def run() -> None:
         assert winX.open_project(pX.root) is True
         top0 = winX.tree.topLevelItem(0)
         assert top0.childCount() >= 1 and top0.isExpanded()
-        wX = pX.add_wikinode(title="Lore")
-        pX.add_wikinode(wX["id"], "Magie")
+        wX = pX.add_vracnode(title="Lore")
+        pX.add_vracnode(wX["id"], "Magie")
         winX.close_project()
         assert winX.open_project(pX.root) is True
         assert winX.tree.topLevelItem(0).isExpanded()
-        assert winX.side.wiki_tree.topLevelItem(0).isExpanded()
+        assert winX.side.vrac_tree.topLevelItem(0).isExpanded()
         winX.close_project()
 
         
