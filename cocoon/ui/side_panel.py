@@ -53,6 +53,7 @@ class SidePanel(QWidget):
         page_layout.addWidget(self.notes_edit)
         self.notes_tabs.addTab(notes_page, tr("tab_notes"))
         self._add_tab = self.notes_tabs.addTab(QWidget(), tr("note_tab_add"))
+        self.notes_tabs.tabBar().setTabData(self._add_tab, "__add__")
         self.notes_tabs.tabBar().setTabToolTip(self._add_tab, tr("note_tab_add"))
         notes_layout.addWidget(self.notes_tabs)
         main_layout.addWidget(self.notes_container)
@@ -164,12 +165,20 @@ class SidePanel(QWidget):
         self.project = project
         self.reload_note_tabs()
 
+    def _add_tab_index(self) -> int:
+        """Index actuel de l'onglet « + » (repéré par tabData, jamais par un index fixe)."""
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count()):
+            if bar.tabData(i) == "__add__":
+                return i
+        return bar.count() - 1
+
     def reload_note_tabs(self) -> None:
-        """Reconstruit les onglets commentaires depuis `note_tabs` du projet (l'onglet « + » reste dernier)."""
-        for tab_id, edit in list(self._note_editors.items()):
-            idx = self._tab_index_for(tab_id)
-            if idx is not None:
-                self.notes_tabs.removeTab(idx)
+        """Reconstruit les onglets de notes depuis `note_tabs` du projet (l'onglet « + » reste dernier)."""
+        bar = self.notes_tabs.tabBar()
+        for i in range(bar.count() - 1, -1, -1):
+            if bar.tabData(i) not in (None, "__add__"):
+                self.notes_tabs.removeTab(i)
         self._note_editors.clear()
         if self.project is None:
             return
@@ -178,7 +187,7 @@ class SidePanel(QWidget):
         self._move_add_tab_last()
 
     def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
-        """Crée l'éditeur rich text d'un onglet commentaire, pré-rempli et persisté à chaque modification."""
+        """Crée l'éditeur rich text d'un onglet note, pré-rempli et persisté à chaque modification."""
         edit = QTextEdit()
         edit.setAcceptRichText(True)
         edit.setHtml(entry.get("content") or "")
@@ -186,10 +195,10 @@ class SidePanel(QWidget):
         return edit
 
     def _insert_note_tab(self, entry: dict) -> None:
-        """Insère l'onglet commentaire avant l'onglet « + », avec nom tronqué (elide) + tooltip complet."""
+        """Insère l'onglet note juste avant l'onglet « + », avec nom tronqué (elide) + tooltip complet."""
         edit = self._make_note_tab_widget(entry)
         self._note_editors[entry["id"]] = edit
-        idx = self.notes_tabs.insertTab(self._add_tab, edit, entry["name"])
+        idx = self.notes_tabs.insertTab(self._add_tab_index(), edit, entry["name"])
         self.notes_tabs.tabBar().setTabToolTip(idx, entry["name"])
         self.notes_tabs.tabBar().setTabData(idx, entry["id"])
 
@@ -204,22 +213,24 @@ class SidePanel(QWidget):
     def _move_add_tab_last(self) -> None:
         """Replace l'onglet « + » en dernière position."""
         bar = self.notes_tabs.tabBar()
-        if self._add_tab != bar.count() - 1:
-            self.notes_tabs.tabBar().moveTab(self._add_tab, bar.count() - 1)
-            self._add_tab = bar.count() - 1
+        idx = self._add_tab_index()
+        if idx != bar.count() - 1:
+            bar.moveTab(idx, bar.count() - 1)
 
     def _on_tab_changed(self, index: int) -> None:
-        """Clic sur l'onglet « + » : demande un nom et crée le commentaire."""
-        if index != self._add_tab or self.project is None:
+        """Clic sur l'onglet « + » : demande un nom et crée la note."""
+        if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None:
             return
         name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
-        self.notes_tabs.setCurrentIndex(0)  # revient sur l'onglet Notes
+        self.notes_tabs.setCurrentIndex(0)  # revient sur l'onglet Notes du node
         if not ok or not name.strip():
             return
         entry = self.project.add_note_tab(name.strip())
         self._insert_note_tab(entry)
         self._move_add_tab_last()
-        self.notes_tabs.setCurrentIndex(self._tab_index_for(entry["id"]) or 0)
+        idx = self._tab_index_for(entry["id"])
+        if idx is not None:
+            self.notes_tabs.setCurrentIndex(idx)
 
     def _on_note_tab_edited(self, tab_id: str, edit: QTextEdit) -> None:
         """Persiste le contenu d'un onglet commentaire modifié."""
