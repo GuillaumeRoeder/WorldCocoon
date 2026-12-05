@@ -97,6 +97,10 @@ def run() -> None:
         assert "QDialog { font-size: 10pt; }" in _qss
         assert "QDialog QPushButton, QDialog QToolButton { font-size: 10pt;" in _qss
         assert "QListWidget#character_list QToolButton { font-size: 9pt;" in _qss
+        # contenus des dialogues (options projet, pastilles, stats) et sélecteur de fichier à 10 pt aussi
+        assert "QDialog QLabel, QDialog QComboBox" in _qss and "QDialog QTableWidget, QDialog QTabWidget { font-size: 10pt; }" in _qss
+        assert "QFileDialog { font-size: 10pt; }" in _qss
+        assert "QFileDialog QLabel" in _qss and "QFileDialog QTreeView" in _qss
 
         # --- onglets Notes PAR NODE (haut du panneau droit) ---
         # bloc Notes lié au node ouvert : masqué sans node, visible avec un node

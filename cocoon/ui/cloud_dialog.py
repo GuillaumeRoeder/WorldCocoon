@@ -59,7 +59,7 @@ class CloudDialog(QDialog):
 
     def _browse(self) -> None:
         """Sélecteur de dossier pour le dossier cloud."""
-        path = QFileDialog.getExistingDirectory(self, tr("cloud_path"), self.path_edit.text() or "")
+        path = QFileDialog.getExistingDirectory(self, tr("cloud_path"), self.path_edit.text() or "", options=QFileDialog.Option.DontUseNativeDialog)
         if path:
             self.path_edit.setText(path)
 

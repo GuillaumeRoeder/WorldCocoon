@@ -99,6 +99,7 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] **Lien visuel Notes ↔ node** : en-tête au-dessus de l'éditeur avec le fil d'Ariane du node ouvert (« Chapitre 1 › Scène 1.1 ») ; bloc Notes en haut à droite avec en-tête « Notes · <titre du node> » ; si le node a une pastille, l'en-tête Notes a une bordure de la couleur de la pastille ; sans node ouvert → en-tête et bloc Notes masqués
 - [ ] Taper **2 lettres** d'un mot du **glossaire** dans l'éditeur → popup de suggestions sous le curseur ; un mot fréquent du manuscrit mais absent du glossaire ne propose **rien** ; **↑/↓** naviguer, **Entrée/Tab** insère (remplace le préfixe tapé), **Échap** ferme ; un préfixe inconnu → pas de popup ; **élision** : le matching porte sur le segment après la dernière apostrophe ou le dernier tiret, et **le seuil compte les lettres après le séparateur** — « l' » et « l'a » seuls n'ouvrent rien, « l'ar » propose « arbre » et insère « l'arbre », « d'Ae » insère « d'Aeliana », « porte-mo » insère « porte-monnaie »
 - [ ] Menu **Affichage → Autocomplétion** (checkbox persistée, activée par défaut) : décocher → plus de popup ; **Projet → Options du projet → seuil** (défaut 2 lettres, réglable 1–5) : avec 3, « ma » ne propose rien
+- [ ] **Texte des dialogues à 10 pt** (5 thèmes) : options du projet, pastilles, statistiques (labels, listes, tableaux, onglets) et **sélecteur de fichier d'export** (dialogue Qt non natif, donc stylé par le QSS — `QFileDialog` à 10 pt)
 
 ## Fiches personnages — à vérifier
 

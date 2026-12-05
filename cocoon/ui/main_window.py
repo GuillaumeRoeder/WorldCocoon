@@ -505,7 +505,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
 
     def new_project(self) -> None:
         """Crée un nouveau projet : on choisit d'abord le dossier racine, puis le nom du projet, et le cocon est créé dans <racine>/<nom nettoyé> ; un node « Première note » est ajouté par défaut."""
-        root = QFileDialog.getExistingDirectory(self, tr("choose_root_folder"))
+        root = QFileDialog.getExistingDirectory(self, tr("choose_root_folder"), options=QFileDialog.Option.DontUseNativeDialog)
         if not root:
             return
         name, ok = QInputDialog.getText(self, tr("new_project"), tr("project_name"))
@@ -546,7 +546,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
 
     def open_project_dialog(self) -> None:
         """Ouvre un projet existant via le sélecteur de dossier."""
-        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
+        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"), options=QFileDialog.Option.DontUseNativeDialog)
         if folder:
             self.open_project(folder)
 
@@ -1638,7 +1638,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._save_current_document()
         filters = {"pdf": "PDF (*.pdf)", "odt": "OpenDocument (*.odt)", "docx": "Word (*.docx)"}
         default_name = self.project.data.get("name") or "manuscrit"
-        path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind])
+        path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind], options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
         manuscript = build_manuscript(self.project, self.pending_docs)
