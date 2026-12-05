@@ -43,9 +43,9 @@ class Editor(QTextEdit):
         super().insertFromMimeData(source)
 
     def clean_document(self) -> None:
-        """Nettoie tout le document selon les réglages de l'éditeur (tabulation de retrait, lignes vides)."""
+        """Nettoie tout le document (action « nettoyer » du clic droit) : tabulation de retrait et lignes vides supprimées."""
         from ..core.manuscript import clean_text_for_editor
-        self.setPlainText(clean_text_for_editor(self.toPlainText(), self._enter_indent))
+        self.setPlainText(clean_text_for_editor(self.toPlainText(), self._enter_indent, remove_blank_lines=True))
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Gère la frappe : popup de complétion (↑/↓/Entrée/Échap), --- → — (tiret cadratin), tab en début de paragraphe sur Entrée, son éventuel."""

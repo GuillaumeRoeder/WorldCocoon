@@ -125,6 +125,13 @@ def run() -> None:
         _ne.setPlainText("contenu test")
         QApplication.processEvents()
         assert next(t for t in win.project.list_node_notes(doc1) if t["id"] == e_tab["id"])["content"]
+        # collage dans une note : texte remis à la police/taille dédiées aux notes (13 pt)
+        from PySide6.QtCore import QMimeData as _QMime
+        md = _QMime()
+        md.setText("texte collé")
+        _ne.insertFromMimeData(md)
+        assert "texte collé" in _ne.toPlainText()
+        assert _ne.textCursor().charFormat().font().pointSize() == 13
         # renommage / suppression (persistés sur le node)
         assert win.project.rename_node_note(doc1, e_tab["id"], "Ma note renommee")
         assert next(t for t in win.project.list_node_notes(doc1) if t["id"] == e_tab["id"])["name"] == "Ma note renommee"

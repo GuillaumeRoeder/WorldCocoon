@@ -68,16 +68,19 @@ def block_runs(block) -> list:
     return merged
 
 
-def clean_text_for_editor(text: str, enter_indent: bool = True) -> str:
+def clean_text_for_editor(text: str, enter_indent: bool = True, remove_blank_lines: bool = False) -> str:
     """Nettoie un texte collé pour correspondre aux réglages de l'éditeur :
     fins de ligne normalisées, espaces de fin de ligne retirés, 3+ sauts de ligne ramenés à un
-    paragraphe vide, et tabulation de retrait en début de chaque paragraphe si `enter_indent`."""
+    paragraphe vide (ou TOUTES les lignes vides retirées si `remove_blank_lines`, pour l'action « nettoyer »),
+    et tabulation de retrait en début de chaque paragraphe si `enter_indent`."""
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n")
     lines = [line.rstrip() for line in text.split("\n")]
     out = []
     blank_run = 0
     for line in lines:
         if line == "":
+            if remove_blank_lines:
+                continue  # ligne vide retirée complètement
             blank_run += 1
             if blank_run <= 1:
                 out.append("")

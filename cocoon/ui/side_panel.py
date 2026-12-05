@@ -16,9 +16,26 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from PySide6.QtGui import QTextCharFormat
+
 from ..core.i18n import tr
 from .format_bar import FormatBar
 from .tree_widget import VracTree
+
+
+class NoteEdit(QTextEdit):
+    """QTextEdit d'un onglet Note : le texte collé est remis en texte brut à la police/taille dédiées aux notes (13 pt)."""
+
+    def insertFromMimeData(self, source) -> None:
+        """Colle en texte brut puis applique la police par défaut du document (famille + 13 pt) au passage collé."""
+        if source.hasText():
+            self.insertPlainText(source.text())
+            cursor = self.textCursor()  # le texte collé est sélectionné : on lui remet la police des notes
+            fmt = QTextCharFormat()
+            fmt.setFont(self.document().defaultFont())
+            cursor.mergeCharFormat(fmt)
+            return
+        super().insertFromMimeData(source)
 
 
 class SidePanel(QWidget):
@@ -212,7 +229,7 @@ class SidePanel(QWidget):
 
     def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
         """Crée l'éditeur rich text d'un onglet note (texte à 13 pt, comme l'éditeur), pré-rempli et persisté à chaque modification."""
-        edit = QTextEdit()
+        edit = NoteEdit()
         edit.setAcceptRichText(True)
         font = edit.document().defaultFont()
         font.setPointSize(13)  # c'est la police par défaut du DOCUMENT qui rend le texte

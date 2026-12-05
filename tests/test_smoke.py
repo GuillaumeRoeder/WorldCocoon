@@ -57,6 +57,11 @@ def run() -> None:
         assert win.editor.word_count() == 1
         assert win.editor.char_count() == len(text)
 
+        # action « nettoyer » (clic droit) : les lignes vides sont retirées complètement
+        win.editor.setPlainText("a\n\n\nb\n\nc")
+        win.editor.clean_document()
+        assert win.editor.toPlainText() == "a\nb\nc"
+
         # formatage par node : le format courant de l'éditeur suit le document ouvert (pas celui du node précédent)
         nA = project.add_node(title="Police A")
         storage.write_document(root, nA["id"], '<p><span style="font-family: Garamond;">A</span></p>')
