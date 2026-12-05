@@ -4,12 +4,10 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
-    QLabel,
     QLineEdit,
     QListWidget,
     QMenu,
     QPushButton,
-    QSpinBox,
     QSplitter,
     QTabWidget,
     QTextEdit,
@@ -37,18 +35,6 @@ class SidePanel(QWidget):
         self.notes_container = QWidget()
         notes_layout = QVBoxLayout(self.notes_container)
         notes_layout.setContentsMargins(4, 4, 4, 0)
-        # en-tête du bloc Notes : réglage de la taille de police (persistée par projet)
-        notes_header = QHBoxLayout()
-        self.note_size_label = QLabel(tr("note_font_size"))
-        self.note_size_label.setObjectName("note_size_label")
-        self.note_size_box = QSpinBox()
-        self.note_size_box.setRange(8, 24)
-        self.note_size_box.setSuffix(" pt")
-        self.note_size_box.valueChanged.connect(self._on_note_size_changed)
-        notes_header.addWidget(self.note_size_label)
-        notes_header.addWidget(self.note_size_box)
-        notes_header.addStretch(1)
-        notes_layout.addLayout(notes_header)
         # bloc Notes en onglets : toutes les notes sont du même genre (libres), « + » en dernier
         self.notes_tabs = QTabWidget()
         self.notes_tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)  # nom tronqué, tooltip = nom complet
@@ -170,11 +156,8 @@ class SidePanel(QWidget):
             item.setHidden(bool(needle) and needle not in item.text().lower())
 
     def set_project(self, project) -> None:
-        """Affecte le projet courant, renseigne la taille de police des notes et reconstruit les onglets (une note « Note » par défaut si aucune)."""
+        """Affecte le projet courant et reconstruit les onglets notes (une note « Note » par défaut si aucune)."""
         self.project = project
-        self.note_size_box.blockSignals(True)
-        self.note_size_box.setValue(self._note_font_size())
-        self.note_size_box.blockSignals(False)
         if project is not None and not project.list_note_tabs():
             project.add_note_tab(tr("tab_notes"))
         self.reload_note_tabs()
@@ -218,30 +201,12 @@ class SidePanel(QWidget):
             self.notes_tabs.setCurrentIndex(first)
             self.notes_tabs.blockSignals(False)
 
-    def _note_font_size(self) -> int:
-        """Taille de police des notes (persistée par projet, 13 pt par défaut)."""
-        return self.project.get_note_font_size() if self.project is not None else 13
-
-    def _on_note_size_changed(self, size: int) -> None:
-        """Change la taille de police de tous les onglets Notes et la persiste dans le projet."""
-        if self.project is not None:
-            self.project.set_note_font_size(size)
-        self._apply_note_font_size(size)
-
-    def _apply_note_font_size(self, size: int) -> None:
-        """Applique la taille de police à la police par défaut du document de chaque éditeur de note."""
-        for edit in self._note_editors.values():
-            font = edit.document().defaultFont()
-            font.setPointSize(size)  # c'est la police par défaut du DOCUMENT qui rend le texte
-            edit.document().setDefaultFont(font)
-            edit.setFont(font)
-
     def _make_note_tab_widget(self, entry: dict) -> QTextEdit:
-        """Crée l'éditeur rich text d'un onglet note (taille réglable, persistée), pré-rempli et persisté à chaque modification."""
+        """Crée l'éditeur rich text d'un onglet note (texte à 13 pt, comme l'éditeur), pré-rempli et persisté à chaque modification."""
         edit = QTextEdit()
         edit.setAcceptRichText(True)
         font = edit.document().defaultFont()
-        font.setPointSize(self._note_font_size())
+        font.setPointSize(13)  # c'est la police par défaut du DOCUMENT qui rend le texte
         edit.document().setDefaultFont(font)
         edit.setFont(font)
         edit.setHtml(entry.get("content") or "")

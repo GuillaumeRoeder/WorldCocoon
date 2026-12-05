@@ -902,7 +902,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         warmth_on = self.project is not None
         self.warmth_slider.setEnabled(warmth_on)
         self.warmth_bar.setVisible(warmth_on and not self._focus_mode)
-        self.side.notes_container.setVisible(self.project is not None and not self._focus_mode)
+        # bloc Notes lié au node ouvert : visible seulement quand un node est ouvert (pas avec le seul projet)
+        self.side.notes_container.setVisible(enabled and not self._focus_mode)
         vrac_enabled = self._vrac_editing_enabled()
         self.side.vrac_edit.setEnabled(vrac_enabled)
         self.side.vrac_format_bar.setEnabled(vrac_enabled)

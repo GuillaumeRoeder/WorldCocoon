@@ -145,21 +145,6 @@ class Project:
             return name
         return None
 
-    def get_note_font_size(self) -> int:
-        """Taille de police des onglets Notes (persistée, 13 pt par défaut, bornée 8–24)."""
-        try:
-            return max(8, min(24, int(self.data.get("note_font_size", 13))))
-        except (TypeError, ValueError):
-            return 13
-
-    def set_note_font_size(self, size: int) -> None:
-        """Persiste la taille de police des onglets Notes (bornée 8–24)."""
-        try:
-            self.data["note_font_size"] = max(8, min(24, int(size)))
-        except (TypeError, ValueError):
-            return
-        self.save()
-
     def get_editor_warmth(self) -> int:
         """Retourne la chaleur de page persistée (bornée à 0–EDITOR_WARMTH_MAX = 0–40), 0 par défaut."""
         try:
