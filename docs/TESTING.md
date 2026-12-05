@@ -34,7 +34,7 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] « Gérer les backups… » → « Nouveau projet depuis ce backup… » → dossier vide → nouveau projet ouvert avec le contenu du backup comme état initial
 - [ ] Barre de statut en bas : compteur de mots et de caractères qui évolue en tapant
 - [ ] Clic droit dans l'arborescence (zone vide) : ajouter un node racine
-- [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, **supprimer (le node part dans la corbeille en bas de l'arbre)**
+- [ ] Clic droit sur un node : ajouter un node enfant, ajouter un node au même niveau, renommer, **supprimer (le node part dans la corbeille en bas de l'arbre)** ; **le node nouvellement ajouté est sélectionné par défaut** dans l'arbre (idem pour un node parent créé autour d'une sélection)
 - [ ] **Racine « Livre »** en haut de l'arbre : clic droit dessus → seulement « ajouter un enfant » et « renommer » (pas de supprimer/pastille/parent) ; `move_to_trash`/`set_node_sticker`/`wrap_in_parent` la refusent ; les nouveaux nodes « racine » partent sous « Livre » ; après un drag&drop, tout reste sous « Livre »
 - [ ] **Corbeille** 🗑 toujours visible à côté de « Livre » (même vide) : clic droit → uniquement « Vider la corbeille » ; pas de pastille, pas de renommage, pas de suppression du dossier ; un node glissé dessus y part ; la racine ne peut pas y aller
 - [ ] Wiki : racine **« Wiki »** avec les mêmes protections (enfant + renommer seulement), corbeille wiki en dessous
