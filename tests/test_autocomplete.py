@@ -96,6 +96,35 @@ def run() -> None:
         QTest.keyClick(ed, Qt.Key.Key_Return)
         assert ed.toPlainText() == "Maison"
 
+        # élisions : le matching porte sur le segment après la dernière apostrophe / le dernier tiret
+        ed3 = Editor()
+        ed3.resize(600, 400)
+        ed3.show()
+        QApplication.processEvents()
+        ed3.set_autocompleter(WordAutocompleter(ed3, lambda: ["arbre", "Aeliana", "porte-monnaie"], prefs.ac_enabled, prefs.ac_min_chars))
+        # préfixe d'élision seul (« l' », « qu' ») : popup ouvert avec tout le glossaire
+        QTest.keyClicks(ed3, "l'")
+        assert ed3._autocompleter.popup.isVisible()
+        assert ed3._autocompleter.popup.count() == 3
+        QTest.keyClicks(ed3, "a")
+        items = [ed3._autocompleter.popup.item(i).text() for i in range(ed3._autocompleter.popup.count())]
+        assert items == ["arbre", "Aeliana"]
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "l'arbre"
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "d'Ae")
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "d'Aeliana"
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "qu'")
+        assert ed3._autocompleter.popup.isVisible()
+        QTest.keyClick(ed3, Qt.Key.Key_Escape)
+        # tiret : « porte-m » complète en « porte-monnaie » en ne remplaçant que le segment après le tiret
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "porte-m")
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "porte-monnaie"
+
         assert Project.open(root).get_glossary() == []
         win.side.words_edit.setText("Aeliana")
         win.side.words_add_btn.click()
