@@ -96,6 +96,52 @@ def run() -> None:
         QTest.keyClick(ed, Qt.Key.Key_Return)
         assert ed.toPlainText() == "Maison"
 
+        # élisions : le matching porte sur le segment après la dernière apostrophe / le dernier tiret,
+        # et le seuil compte les lettres APRÈS le séparateur (« l' » et « l'a » seuls n'ouvrent rien, « l'ar » oui)
+        ed3 = Editor()
+        ed3.resize(600, 400)
+        ed3.show()
+        QApplication.processEvents()
+        ed3.set_autocompleter(WordAutocompleter(ed3, lambda: ["arbre", "Aeliana", "Oneg", "porte-monnaie"], prefs.ac_enabled, prefs.ac_min_chars))
+        QTest.keyClicks(ed3, "l'")
+        assert not ed3._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed3, "a")
+        assert not ed3._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed3, "r")
+        assert ed3._autocompleter.popup.isVisible()
+        items = [ed3._autocompleter.popup.item(i).text() for i in range(ed3._autocompleter.popup.count())]
+        assert items == ["arbre"]
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "l'arbre"
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "d'Ae")
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "d'Aeliana"
+        # casse insensible à la frappe : « l'On » propose « Oneg » et insère « l'Oneg »
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "l'On")
+        assert ed3._autocompleter.popup.isVisible()
+        items = [ed3._autocompleter.popup.item(i).text() for i in range(ed3._autocompleter.popup.count())]
+        assert items == ["Oneg"]
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "l'Oneg"
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "l'on")
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "l'oneg"
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "qu'")
+        assert not ed3._autocompleter.popup.isVisible()
+        QTest.keyClick(ed3, Qt.Key.Key_Escape)
+        # tiret : « porte-mo » complète en « porte-monnaie »
+        ed3.setPlainText("")
+        QTest.keyClicks(ed3, "porte-m")
+        assert not ed3._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed3, "o")
+        assert ed3._autocompleter.popup.isVisible()
+        QTest.keyClick(ed3, Qt.Key.Key_Return)
+        assert ed3.toPlainText() == "porte-monnaie"
+
         assert Project.open(root).get_glossary() == []
         win.side.words_edit.setText("Aeliana")
         win.side.words_add_btn.click()
