@@ -2,8 +2,8 @@
 
 Source unique : le glossaire « Mots » du projet, fourni par un callable (les mots retirés du glossaire ne sont plus proposés).
 Le matching porte sur le segment situé après la dernière apostrophe ou le dernier tiret, ou sur le préfixe entier :
-« l'a » propose « arbre » (insertion « l'arbre »), « porte-m » propose « porte-monnaie », et un préfixe d'élision seul
-(« l' », « d' », « qu' ») ouvre le popup avec tout le glossaire.
+« l'ar » propose « arbre » (insertion « l'arbre »), « porte-mo » propose « porte-monnaie ». Le seuil de lettres
+s'applique au segment après le séparateur : « l' » seul n'ouvre rien, il faut 2 lettres après (« l'ab »).
 ↑/↓ navigation, Entrée/Tab insertion, Échap fermeture.
 """
 
@@ -61,15 +61,15 @@ class WordAutocompleter:
         return match.group(0) if match else ""
 
     def update(self) -> None:
-        """Recalcule et affiche le popup si le préfixe atteint le seuil et a des candidats ; sinon le masque."""
+        """Recalcule et affiche le popup si le segment après le dernier séparateur atteint le seuil et a des candidats ; sinon le masque."""
         if not self._enabled_getter():
             self.hide()
             return
         prefix = self.current_prefix()
-        if len(prefix) < self._min_chars_getter():
+        _, segment = _split_prefix(prefix)
+        if len(segment) < self._min_chars_getter():
             self.hide()
             return
-        _, segment = _split_prefix(prefix)
         lowered_seg = segment.lower()
         lowered_full = prefix.lower()
         candidates = [w for w in self._words_getter()

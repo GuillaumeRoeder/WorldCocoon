@@ -96,19 +96,21 @@ def run() -> None:
         QTest.keyClick(ed, Qt.Key.Key_Return)
         assert ed.toPlainText() == "Maison"
 
-        # élisions : le matching porte sur le segment après la dernière apostrophe / le dernier tiret
+        # élisions : le matching porte sur le segment après la dernière apostrophe / le dernier tiret,
+        # et le seuil compte les lettres APRÈS le séparateur (« l' » et « l'a » seuls n'ouvrent rien, « l'ar » oui)
         ed3 = Editor()
         ed3.resize(600, 400)
         ed3.show()
         QApplication.processEvents()
         ed3.set_autocompleter(WordAutocompleter(ed3, lambda: ["arbre", "Aeliana", "porte-monnaie"], prefs.ac_enabled, prefs.ac_min_chars))
-        # préfixe d'élision seul (« l' », « qu' ») : popup ouvert avec tout le glossaire
         QTest.keyClicks(ed3, "l'")
-        assert ed3._autocompleter.popup.isVisible()
-        assert ed3._autocompleter.popup.count() == 3
+        assert not ed3._autocompleter.popup.isVisible()
         QTest.keyClicks(ed3, "a")
+        assert not ed3._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed3, "r")
+        assert ed3._autocompleter.popup.isVisible()
         items = [ed3._autocompleter.popup.item(i).text() for i in range(ed3._autocompleter.popup.count())]
-        assert items == ["arbre", "Aeliana"]
+        assert items == ["arbre"]
         QTest.keyClick(ed3, Qt.Key.Key_Return)
         assert ed3.toPlainText() == "l'arbre"
         ed3.setPlainText("")
@@ -117,11 +119,14 @@ def run() -> None:
         assert ed3.toPlainText() == "d'Aeliana"
         ed3.setPlainText("")
         QTest.keyClicks(ed3, "qu'")
-        assert ed3._autocompleter.popup.isVisible()
+        assert not ed3._autocompleter.popup.isVisible()
         QTest.keyClick(ed3, Qt.Key.Key_Escape)
-        # tiret : « porte-m » complète en « porte-monnaie » en ne remplaçant que le segment après le tiret
+        # tiret : « porte-mo » complète en « porte-monnaie »
         ed3.setPlainText("")
         QTest.keyClicks(ed3, "porte-m")
+        assert not ed3._autocompleter.popup.isVisible()
+        QTest.keyClicks(ed3, "o")
+        assert ed3._autocompleter.popup.isVisible()
         QTest.keyClick(ed3, Qt.Key.Key_Return)
         assert ed3.toPlainText() == "porte-monnaie"
 
