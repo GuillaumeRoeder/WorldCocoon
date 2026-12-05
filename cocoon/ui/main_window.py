@@ -647,7 +647,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.project.force_save()
         self.project = None
         self.characters_panel.set_project(None)
-        self.side.set_project(None)
+        self.side.set_project(None)  # vide aussi les onglets notes (aucun node ouvert)
+        self.side.set_current_node(None)
         self.current_doc_id = None
         self.current_vrac = None
         self.pending_docs.clear()
@@ -783,6 +784,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if self.current_doc_id is not None:
             self._save_current_document()
             self.current_doc_id = None
+            self.side.set_current_node(None)  # plus de node ouvert -> notes du node fermées
             self.editor.blockSignals(True)
             self.editor.clear()
             self.editor.blockSignals(False)
@@ -824,6 +826,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.editor.setCurrentCharFormat(self.editor.textCursor().charFormat())
         self.format_bar._refresh()
         self.editor.set_comments(self.project.list_comments(doc_id))
+        self.side.set_current_node(doc_id)  # affiche les notes DU node ouvert
         self._update_doc_header()
         self._update_status()
 

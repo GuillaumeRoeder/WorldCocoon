@@ -98,6 +98,13 @@ def _normalize(data: dict) -> dict:
             entry.setdefault("children", [])
             vrac.append(entry)
     data["wiki"] = vrac
+    # migration : les anciennes onglets de notes globaux (note_tabs) deviennent les notes du node racine « Livre »
+    old_tabs = data.pop("note_tabs", None)
+    if old_tabs:
+        for node in data.get("tree", []):
+            if node.get("root"):
+                node.setdefault("notes", []).extend(old_tabs)
+                break
     return data
 
 
@@ -219,44 +226,53 @@ class Project:
         self.data["glossary"] = glossary
         self.save()
 
-    def list_note_tabs(self) -> list:
-        """Onglets « commentaires » du panneau Notes : liste de {id, name, content} persistée."""
-        return self.data.setdefault("note_tabs", [])
+    def list_node_notes(self, doc_id: str) -> list:
+        """Notes (onglets) du node : liste de {id, name, content} stockée DANS le node (persistée avec l'arbre)."""
+        node = self.find(doc_id)
+        if node is None:
+            return []
+        return node.setdefault("notes", [])
 
-    def add_note_tab(self, name: str) -> dict:
-        """Crée un onglet commentaire nommé (persisté) et retourne l'entrée."""
+    def add_node_note(self, doc_id: str, name: str) -> dict | None:
+        """Crée une note nommée sur le node (persistée) et la retourne ; None si le node est absent."""
+        node = self.find(doc_id)
+        if node is None:
+            return None
         entry = {"id": new_id(), "name": (name or "").strip(), "content": ""}
-        self.list_note_tabs().append(entry)
+        node.setdefault("notes", []).append(entry)
         self.save()
         return entry
 
-    def rename_note_tab(self, tab_id: str, name: str) -> bool:
-        """Renomme un onglet note (persisté) ; retourne True si trouvé."""
+    def rename_node_note(self, doc_id: str, note_id: str, name: str) -> bool:
+        """Renomme une note du node (persistée) ; retourne True si trouvée."""
         name = (name or "").strip()
         if not name:
             return False
-        for tab in self.list_note_tabs():
-            if tab["id"] == tab_id:
-                tab["name"] = name
+        for note in self.list_node_notes(doc_id):
+            if note["id"] == note_id:
+                note["name"] = name
                 self.save()
                 return True
         return False
 
-    def remove_note_tab(self, tab_id: str) -> bool:
-        """Supprime un onglet commentaire (persisté) ; retourne True s'il existait."""
-        tabs = self.list_note_tabs()
-        remaining = [t for t in tabs if t["id"] != tab_id]
-        if len(remaining) == len(tabs):
+    def remove_node_note(self, doc_id: str, note_id: str) -> bool:
+        """Supprime une note du node (persistée) ; retourne True si elle existait."""
+        notes = self.list_node_notes(doc_id)
+        remaining = [n for n in notes if n["id"] != note_id]
+        if len(remaining) == len(notes):
             return False
-        self.data["note_tabs"] = remaining
-        self.save()
-        return True
+        node = self.find(doc_id)
+        if node is not None:
+            node["notes"] = remaining
+            self.save()
+            return True
+        return False
 
-    def set_note_tab_content(self, tab_id: str, content: str) -> bool:
-        """Persiste le contenu (rich text) d'un onglet commentaire ; retourne True si trouvé."""
-        for tab in self.list_note_tabs():
-            if tab["id"] == tab_id:
-                tab["content"] = content or ""
+    def set_node_note_content(self, doc_id: str, note_id: str, content: str) -> bool:
+        """Persiste le contenu (rich text) d'une note du node ; retourne True si trouvée."""
+        for note in self.list_node_notes(doc_id):
+            if note["id"] == note_id:
+                note["content"] = content or ""
                 self.save()
                 return True
         return False

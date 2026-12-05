@@ -106,6 +106,7 @@ class SidePanel(QWidget):
         words_layout.addWidget(self.words_list)
         self.tabs.addTab(words_widget, tr("tab_glossary"))
         self.project = None
+        self.current_doc_id: str | None = None  # node dont on affiche les notes
         self._all_words: list = []  # mots complets du glossaire (avant filtre de recherche)
         self._note_editors = {}  # tab_id -> QTextEdit
         self._reloading_tabs = False
@@ -156,10 +157,16 @@ class SidePanel(QWidget):
             item.setHidden(bool(needle) and needle not in item.text().lower())
 
     def set_project(self, project) -> None:
-        """Affecte le projet courant et reconstruit les onglets notes (une note « Note » par défaut si aucune)."""
+        """Affecte le projet courant (aucun node ouvert au départ) et vide les onglets notes."""
         self.project = project
-        if project is not None and not project.list_note_tabs():
-            project.add_note_tab(tr("tab_notes"))
+        self.current_doc_id = None
+        self.reload_note_tabs()
+
+    def set_current_node(self, doc_id: str | None) -> None:
+        """Affiche les notes DU node ouvert (crée une note « Note » par défaut si le node n'en a aucune) ; None = aucun node."""
+        self.current_doc_id = doc_id
+        if self.project is not None and doc_id is not None and not self.project.list_node_notes(doc_id):
+            self.project.add_node_note(doc_id, tr("tab_notes"))
         self.reload_note_tabs()
 
     def _first_note_index(self) -> int | None:
@@ -180,7 +187,7 @@ class SidePanel(QWidget):
         return bar.count() - 1
 
     def reload_note_tabs(self) -> None:
-        """Reconstruit les onglets de notes depuis `note_tabs` du projet (l'onglet « + » reste dernier)."""
+        """Reconstruit les onglets de notes DU node courant (l'onglet « + » reste dernier) ; vide si aucun node ouvert."""
         self._reloading_tabs = True
         self.notes_tabs.blockSignals(True)
         bar = self.notes_tabs.tabBar()
@@ -188,9 +195,11 @@ class SidePanel(QWidget):
             if bar.tabData(i) not in (None, "__add__"):
                 self.notes_tabs.removeTab(i)
         self._note_editors.clear()
-        if self.project is None:
+        if self.project is None or self.current_doc_id is None:
+            self.notes_tabs.blockSignals(False)
+            self._reloading_tabs = False
             return
-        for entry in self.project.list_note_tabs():
+        for entry in self.project.list_node_notes(self.current_doc_id):
             self._insert_note_tab(entry)
         self._move_add_tab_last()
         self.notes_tabs.blockSignals(False)
@@ -237,8 +246,8 @@ class SidePanel(QWidget):
             bar.moveTab(idx, bar.count() - 1)
 
     def _on_tab_changed(self, index: int) -> None:
-        """Clic sur l'onglet « + » : demande un nom et crée la note."""
-        if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None or getattr(self, "_reloading_tabs", False):
+        """Clic sur l'onglet « + » : demande un nom et crée la note SUR LE node courant."""
+        if self.notes_tabs.tabBar().tabData(index) != "__add__" or self.project is None or self.current_doc_id is None or getattr(self, "_reloading_tabs", False):
             return
         name, ok = QInputDialog.getText(self, tr("note_tab_new"), tr("note_tab_name"))
         first = self._first_note_index()
@@ -248,7 +257,7 @@ class SidePanel(QWidget):
             self.notes_tabs.blockSignals(False)
         if not ok or not name.strip():
             return
-        entry = self.project.add_note_tab(name.strip())
+        entry = self.project.add_node_note(self.current_doc_id, name.strip())
         self._insert_note_tab(entry)
         self._move_add_tab_last()
         idx = self._tab_index_for(entry["id"])
@@ -256,9 +265,9 @@ class SidePanel(QWidget):
             self.notes_tabs.setCurrentIndex(idx)
 
     def _on_note_tab_edited(self, tab_id: str, edit: QTextEdit) -> None:
-        """Persiste le contenu d'un onglet commentaire modifié."""
-        if self.project is not None:
-            self.project.set_note_tab_content(tab_id, edit.toHtml())
+        """Persiste le contenu d'une note modifiée (sur le node courant)."""
+        if self.project is not None and self.current_doc_id is not None:
+            self.project.set_node_note_content(self.current_doc_id, tab_id, edit.toHtml())
 
     def _on_tabbar_context_menu(self, pos) -> None:
         """Clic droit sur une tab de note : « Renommer… » / « Supprimer » (toutes les notes, y compris la 1re)."""
@@ -267,19 +276,19 @@ class SidePanel(QWidget):
         if index < 0:
             return
         tab_id = bar.tabData(index)
-        if not tab_id or tab_id == "__add__" or self.project is None:
+        if not tab_id or tab_id == "__add__" or self.project is None or self.current_doc_id is None:
             return
         menu = QMenu(self)
         action_rename = menu.addAction(tr("note_tab_rename"))
         action_delete = menu.addAction(tr("note_tab_delete"))
-        action_delete.setEnabled(len(self.project.list_note_tabs()) > 1)  # la dernière note ne se supprime pas
+        action_delete.setEnabled(len(self.project.list_node_notes(self.current_doc_id)) > 1)  # la dernière note du node ne se supprime pas
         chosen = menu.exec(bar.mapToGlobal(pos))
         if chosen == action_rename:
             old_name = bar.tabText(index)
             name, ok = QInputDialog.getText(self, tr("note_tab_rename"), tr("note_tab_name"), text=old_name)
-            if ok and name.strip() and self.project.rename_note_tab(tab_id, name.strip()):
+            if ok and name.strip() and self.project.rename_node_note(self.current_doc_id, tab_id, name.strip()):
                 bar.setTabText(index, name.strip())
                 bar.setTabToolTip(index, name.strip())
         elif chosen == action_delete:
-            self.project.remove_note_tab(tab_id)
+            self.project.remove_node_note(self.current_doc_id, tab_id)
             self.reload_note_tabs()

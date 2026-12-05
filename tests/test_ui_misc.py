@@ -98,42 +98,54 @@ def run() -> None:
         assert "QDialog QPushButton, QDialog QToolButton { font-size: 10pt;" in _qss
         assert "QListWidget#character_list QToolButton { font-size: 9pt;" in _qss
 
-        # --- onglets Notes (haut du panneau droit) : ajout via projet, elide+tooltip, suppression ---
-        e_tab = win.project.add_note_tab("Un nom de note très long pour tester la troncature")
-        win.side.reload_note_tabs()
-        bar = win.side.notes_tabs.tabBar()
-        idx = win.side._tab_index_for(e_tab["id"])
-        assert idx is not None and idx < bar.count() - 1  # avant le « + »
-        assert bar.tabText(idx) and bar.tabToolTip(idx) == e_tab["name"]
-        assert bar.elideMode() == Qt.TextElideMode.ElideRight
-        assert bar.tabText(bar.count() - 1) == "+"  # onglet « + » en dernier
-        _ne = win.side._note_editors[e_tab["id"]]
-        assert _ne.document().defaultFont().pointSize() == 13  # taille fixe 13 pt (police par défaut du document)
-        assert _ne.fontPointSize() == 13
-        assert not hasattr(win.side, "note_size_box")  # plus de réglage de taille dans les notes
+        # --- onglets Notes PAR NODE (haut du panneau droit) ---
         # bloc Notes lié au node ouvert : masqué sans node, visible avec un node
         win.tree.clearSelection()
         win._on_tree_selection_changed()
         assert win.side.notes_container.isHidden()
-        win._on_tree_clicked(win.tree.topLevelItem(0).child(0), 0)
+        assert win.side.current_doc_id is None
+        win._on_tree_clicked(win.tree.topLevelItem(0).child(0), 0)  # ouvre n1
+        doc1 = win.current_doc_id
         assert not win.side.notes_container.isHidden()
-        win.side._note_editors[e_tab["id"]].setPlainText("contenu test")
+        # note par défaut « Note » créée à l'ouverture du node
+        assert [t["name"] for t in win.project.list_node_notes(doc1)] == ["Note"]
+        # ajout d'une note sur CE node : elide + tooltip + « + » en dernier
+        e_tab = win.project.add_node_note(doc1, "Un nom de note tres long pour tester la troncature")
+        win.side.reload_note_tabs()
+        bar = win.side.notes_tabs.tabBar()
+        idx = win.side._tab_index_for(e_tab["id"])
+        assert idx is not None and idx < bar.count() - 1
+        assert bar.tabText(idx) and bar.tabToolTip(idx) == e_tab["name"]
+        assert bar.elideMode() == Qt.TextElideMode.ElideRight
+        assert bar.tabText(bar.count() - 1) == "+"
+        _ne = win.side._note_editors[e_tab["id"]]
+        assert _ne.document().defaultFont().pointSize() == 13  # taille fixe 13 pt
+        assert _ne.fontPointSize() == 13
+        assert not hasattr(win.side, "note_size_box")  # plus de réglage de taille dans les notes
+        _ne.setPlainText("contenu test")
         QApplication.processEvents()
-        assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["content"]
-        # note par défaut « Note » créée à l'ouverture du projet
-        assert any(t["name"] == "Note" for t in win.project.list_note_tabs())
-        # renommage
-        assert win.project.rename_note_tab(e_tab["id"], "Ma note renommée")
-        assert next(t for t in win.project.list_note_tabs() if t["id"] == e_tab["id"])["name"] == "Ma note renommée"
+        assert next(t for t in win.project.list_node_notes(doc1) if t["id"] == e_tab["id"])["content"]
+        # renommage / suppression (persistés sur le node)
+        assert win.project.rename_node_note(doc1, e_tab["id"], "Ma note renommee")
+        assert next(t for t in win.project.list_node_notes(doc1) if t["id"] == e_tab["id"])["name"] == "Ma note renommee"
         assert win.side._tab_index_for(e_tab["id"]) is not None
-        assert win.project.remove_note_tab(e_tab["id"]) is True
+        assert win.project.remove_node_note(doc1, e_tab["id"]) is True
         win.side.reload_note_tabs()
         assert win.side._tab_index_for(e_tab["id"]) is None
-        # il reste une seule note -> suppression interdite (grisée), le « + » reste dispo
-        assert len(win.project.list_note_tabs()) == 1
+        # il reste une seule note -> suppression interdite (grisé), le « + » reste dispo
+        assert len(win.project.list_node_notes(doc1)) == 1
         bar2 = win.side.notes_tabs.tabBar()
         assert bar2.tabText(bar2.count() - 1) == "+"
         assert win.side._first_note_index() is not None
+        # les notes sont bien PAR NODE : l'autre node a sa propre note par défaut, indépendante
+        win._on_tree_clicked(win.tree.topLevelItem(0).child(1), 0)  # ouvre n2
+        doc2 = win.current_doc_id
+        assert doc2 != doc1
+        assert [t["name"] for t in win.project.list_node_notes(doc2)] == ["Note"]
+        assert len(win.project.list_node_notes(doc1)) == 1  # inchangé
+        win._on_tree_clicked(win._find_item(doc1), 0)  # retour sur n1
+        assert len(win.project.list_node_notes(doc1)) == 1
+        assert win.side._tab_index_for(win.project.list_node_notes(doc1)[0]["id"]) is not None
 
         # --- commentaires sur sélection dans l'éditeur ---
         from PySide6.QtGui import QTextCursor as _QTC
