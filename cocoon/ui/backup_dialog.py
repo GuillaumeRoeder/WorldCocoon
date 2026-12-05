@@ -87,7 +87,7 @@ class BackupDialog(QDialog):
         bid = self._current_id()
         if not bid:
             return
-        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"))
+        folder = QFileDialog.getExistingDirectory(self, tr("choose_folder"), options=QFileDialog.Option.DontUseNativeDialog)
         if not folder:
             return
         if storage.project_file(folder).exists():

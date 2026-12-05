@@ -891,7 +891,7 @@ class BoardDialog(QDialog):
 
     def _ask_add_images(self) -> None:
         """Sélecteur multi-fichiers d'images puis ajout au board."""
-        paths, _ = QFileDialog.getOpenFileNames(self, tr("board_add_image"), "", IMAGE_FILTER)
+        paths, _ = QFileDialog.getOpenFileNames(self, tr("board_add_image"), "", IMAGE_FILTER, options=QFileDialog.Option.DontUseNativeDialog)
         if paths:
             self.add_image_files(paths)
 
