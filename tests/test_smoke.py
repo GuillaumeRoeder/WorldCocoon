@@ -225,6 +225,13 @@ def run() -> None:
         assert len(list(iter_nodes(win.project.data["tree"]))) == nodes_before
         assert (len(win.project.data["wiki"]), len(win.project.data["wiki_trash"])) == vrac_before
 
+        # un node ajouté via le dialogue est sélectionné par défaut dans l'arbre
+        with patch.object(QInputDialog, "getText", return_value=("Nouveau", True)):
+            win._ask_add_node(None)
+        new_node_id = win.project.data["tree"][-1]["id"]
+        assert win.project.find(new_node_id)["title"] == "Nouveau"
+        assert win.tree.currentItem() is not None and win.tree.currentItem().data(0, ROLE_ID) == new_node_id
+
         assert win.project.add_node(title="") is None
         assert win.project.add_node(title="   ") is None
         assert win.project.add_vracnode(title="") is None

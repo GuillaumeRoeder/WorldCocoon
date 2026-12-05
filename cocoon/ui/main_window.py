@@ -1348,6 +1348,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._touch()
         if node is not None:
             self._reload_tree(reveal_id=node["id"])
+            item = self.tree.find_item(node["id"])
+            if item is not None:
+                self.tree.setCurrentItem(item)  # le nouveau node est sélectionné par défaut
 
     def _ask_wrap_selection(self) -> None:
         """Demande un nom puis crée un node parent pour la sélection multiple de l'arbre."""
@@ -1361,6 +1364,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._touch()
         if parent is not None:
             self._reload_tree(reveal_id=parent["id"])
+            item = self.tree.find_item(parent["id"])
+            if item is not None:
+                self.tree.setCurrentItem(item)  # le nouveau node parent est sélectionné par défaut
 
     def _on_tree_double_clicked(self, item, column: int) -> None:
         """Double-clic sur un node (hors corbeille) : passe son titre en édition inline, façon Scrivener."""
