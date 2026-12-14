@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, Q
 from cocoon.core import storage
 from cocoon.core.exporters import export_docx, export_odt, export_pdf
 from cocoon.core.i18n import tr
-from cocoon.core.manuscript import build_manuscript, iter_nodes
+from cocoon.core.manuscript import apply_uniform_format, build_manuscript, iter_blocks, iter_nodes
 from cocoon.core.project import Project
 from cocoon.ui.main_window import EDITOR_SHEET_PADDING, MainWindow
 from cocoon.ui.tree_widget import ROLE_ID, ROLE_TYPE
@@ -337,6 +337,53 @@ def run() -> None:
         assert "Bonjour" in content
         assert 'fo:font-weight="bold"' in content
         assert "Chapitre 1" in content
+
+        from PySide6.QtGui import QTextCursor
+
+        ms_space = build_manuscript(reloaded2, delimiter={"type": "space", "count": 5})
+        assert [b.text() for b in iter_blocks(ms_space)][0] == " " * 5
+        ms_none = build_manuscript(reloaded2, delimiter={"type": "none"})
+        assert all(b.blockFormat().headingLevel() == 0 for b in iter_blocks(ms_none))
+        ms_custom = build_manuscript(
+            reloaded2,
+            delimiter={"type": "custom", "text": "***", "space_before": True, "space_after": False},
+        )
+        assert [b.text() for b in iter_blocks(ms_custom)][0] == " ***"
+        ms_title = build_manuscript(reloaded2, delimiter={"type": "title"})
+        assert ms_title.begin().blockFormat().headingLevel() == 1
+        apply_uniform_format(ms_title, family="Courier New", point_size=14.0, alignment=Qt.AlignmentFlag.AlignHCenter)
+        for block in iter_blocks(ms_title):
+            assert block.blockFormat().alignment() & Qt.AlignmentFlag.AlignHCenter
+            cursor = QTextCursor(block)
+            cursor.setPosition(block.position())
+            cursor.setPosition(block.position() + block.length() - 1, QTextCursor.MoveMode.KeepAnchor)
+            assert cursor.charFormat().font().family() == "Courier New"
+            assert cursor.charFormat().font().pointSizeF() == 14.0
+
+        from cocoon.ui.export_dialog import ExportDialog
+
+        dlg = ExportDialog()
+        assert dlg.selected_format() == "odt"
+        assert dlg.delimiter() == {"type": "title"}
+        assert dlg.uniform_options() is None
+        assert not dlg.space_spin.isEnabled() and not dlg.custom_edit.isEnabled()
+        dlg.delimiter_box.setCurrentIndex(1)
+        assert dlg.delimiter() == {"type": "space", "count": 3}
+        assert dlg.space_spin.isEnabled() and not dlg.custom_edit.isEnabled()
+        dlg.delimiter_box.setCurrentIndex(2)
+        dlg.custom_edit.setText("* * *")
+        dlg.space_after_check.setChecked(False)
+        assert dlg.delimiter() == {"type": "custom", "text": "* * *", "space_before": True, "space_after": False}
+        assert dlg.custom_edit.isEnabled() and not dlg.space_spin.isEnabled()
+        dlg.delimiter_box.setCurrentIndex(3)
+        assert dlg.delimiter() == {"type": "none"}
+        dlg.format_box.setCurrentIndex(1)
+        assert dlg.selected_format() == "pdf"
+        dlg.uniform_check.setChecked(True)
+        uniform = dlg.uniform_options()
+        assert uniform is not None and uniform["alignment"] == Qt.AlignmentFlag.AlignLeft
+        dlg.align_box.setCurrentIndex(1)
+        assert dlg.uniform_options()["alignment"] == Qt.AlignmentFlag.AlignHCenter
 
         from cocoon.core.recents import load_recents
 

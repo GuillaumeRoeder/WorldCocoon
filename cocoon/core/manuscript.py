@@ -24,15 +24,36 @@ def body_html(html: str) -> str:
     return body.replace("<!--StartFragment-->", "").replace("<!--EndFragment-->", "")
 
 
-def build_manuscript(project, overrides: dict | None = None) -> QTextDocument:
-    """Construit le QTextDocument du manuscrit : titre de chaque node en Heading 1, puis son contenu HTML.
+def delimiter_html(node: dict, delimiter: dict | None = None) -> str:
+    """Retourne le HTML du délimiteur inséré avant le contenu d'un node lors de la compilation :
+    « title » = titre du node en Heading 1 (défaut), « space » = N espaces insécables (count),
+    « custom » = texte libre avec espaces avant/après optionnels, « none » = aucun délimiteur."""
+    kind = (delimiter or {}).get("type", "title")
+    if kind == "none":
+        return ""
+    if kind == "space":
+        count = max(1, int(delimiter.get("count", 3)))
+        return f"<p>{'&nbsp;' * count}</p>"
+    if kind == "custom":
+        text = escape(str(delimiter.get("text", "")))
+        if delimiter.get("space_before"):
+            text = "&nbsp;" + text
+        if delimiter.get("space_after"):
+            text = text + "&nbsp;"
+        return f"<p>{text}</p>"
+    return f"<h1>{escape(node.get('title') or '')}</h1>"
+
+
+def build_manuscript(project, overrides: dict | None = None, delimiter: dict | None = None) -> QTextDocument:
+    """Construit le QTextDocument du manuscrit : un délimiteur par node (titre en Heading 1 par défaut), puis son contenu HTML.
 
     `overrides` permet d'injecter des contenus non encore écrits sur disque (ex. pending_docs en mode manuel).
+    `delimiter` choisit ce qui sépare les nodes (voir `delimiter_html`) : type « title », « space », « custom » ou « none ».
     """
     overrides = overrides or {}
     parts = []
     for node in iter_nodes(project.data["tree"]):
-        parts.append(f"<h1>{escape(node.get('title') or '')}</h1>")
+        parts.append(delimiter_html(node, delimiter))
         html = overrides.get(node["id"])
         if html is None:
             html = project.load_document(node["id"])
@@ -40,6 +61,29 @@ def build_manuscript(project, overrides: dict | None = None) -> QTextDocument:
     manuscript = QTextDocument()
     manuscript.setHtml("".join(parts))
     return manuscript
+
+
+def apply_uniform_format(manuscript: QTextDocument, family: str | None = None, point_size: float | None = None, alignment=None) -> None:
+    """Applique une police uniforme (famille et/ou taille) à tous les caractères et un alignement à tous les blocs."""
+    cursor = QTextCursor(manuscript)
+    if family or point_size:
+        cursor.select(QTextCursor.SelectionType.Document)
+        char_format = cursor.charFormat()
+        font = char_format.font()
+        if family:
+            font.setFamily(family)
+        if point_size:
+            font.setPointSizeF(point_size)
+        char_format.setFont(font)
+        cursor.setCharFormat(char_format)
+    if alignment is not None:
+        block = manuscript.begin()
+        while block.isValid():
+            block_format = block.blockFormat()
+            block_format.setAlignment(alignment)
+            cursor.setPosition(block.position())
+            cursor.setBlockFormat(block_format)
+            block = block.next()
 
 
 def iter_blocks(doc: QTextDocument) -> Iterator:
