@@ -3,7 +3,6 @@ images (drag&drop depuis l'explorateur de fichiers ou bouton « Ajouter une imag
 redimensionnables (boutons Taille ±), supprimables (clic droit / Suppr), zoom à la molette, fond uni ou
 quadrillé. Les images sont copiées dans `board/` du cocon (100 % local)."""
 
-import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QPointF, QRectF, Signal
@@ -84,17 +83,14 @@ class BoardItem(QGraphicsPixmapItem):
     """Image du board : déplaçable/sélectionnable, redimensionnable par les BOUTONS Taille ± de la barre,
     persistée via `on_geom`."""
 
-    def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None, on_released=None, on_hover=None, on_shake=None, on_press=None):
+    def __init__(self, entry: dict, pixmap: QPixmap, on_geom=None, on_released=None, on_hover=None, on_press=None):
         """Crée l'item à partir d'une entrée {id, file, x, y, scale} et de son pixmap."""
         super().__init__(pixmap)
         self.entry_id = entry["id"]
         self._on_geom = on_geom
         self._on_released = on_released
         self._on_hover = on_hover
-        self._on_shake = on_shake
         self._on_press = on_press
-        self._move_hist = []
-        self._ejected = False  # True après un secouement : l'image ne rentre plus dans un cadre pendant ce drag
         self.setFlags(
             QGraphicsPixmapItem.GraphicsItemFlag.ItemIsMovable
             | QGraphicsPixmapItem.GraphicsItemFlag.ItemIsSelectable
@@ -110,8 +106,7 @@ class BoardItem(QGraphicsPixmapItem):
         return super().itemChange(change, value)
 
     def mousePressEvent(self, event) -> None:
-        """Nouveau clic/drag : on réinitialise l'éjection et le bannissement des cadres. Alt+clic / bouton central = pan."""
-        self._ejected = False
+        """Nouveau clic/drag : on lève le bannissement des cadres. Alt+clic / bouton central = pan."""
         if self._on_press is not None:
             self._on_press(self)
         if _forward_pan_to_view(self, event):
@@ -119,34 +114,12 @@ class BoardItem(QGraphicsPixmapItem):
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        """Pendant le pan (démarré sur cet item) : applique le pan. Sinon drag : aperçu cadre + secouement."""
+        """Pendant le pan (démarré sur cet item) : applique le pan. Sinon drag : aperçu du cadre survolé."""
         if _pan_move_if_active(self, event):
             return
         super().mouseMoveEvent(event)
         if self._on_hover is not None:
             self._on_hover(self)
-        self._track_shake(event.scenePos())
-
-    def _track_shake(self, scene_pos: QPointF) -> None:
-        """Détecte un secouement (allers-retours rapides) pendant le drag : éjecte l'image de son cadre."""
-        now = time.monotonic()
-        self._move_hist.append((now, scene_pos.x(), scene_pos.y()))
-        self._move_hist = [m for m in self._move_hist if now - m[0] <= 0.6]
-        if len(self._move_hist) < 6 or self._on_shake is None:
-            return
-        signs = []
-        for (_, x0, y0), (_, x1, y1) in zip(self._move_hist, self._move_hist[1:]):
-            dx, dy = x1 - x0, y1 - y0
-            if abs(dx) >= abs(dy):
-                if abs(dx) >= 20:  # sensibilité /5 : amplitude >= 20 px
-                    signs.append(1 if dx > 0 else -1)
-            elif abs(dy) >= 20:
-                signs.append(1 if dy > 0 else -1)
-        reversals = sum(1 for a, b in zip(signs, signs[1:]) if a != b)
-        if reversals >= 4:
-            self._move_hist.clear()
-            self._ejected = True  # tant qu'on reste cliqué, l'image ne rentre plus dans un cadre
-            self._on_shake(self)
 
     def mouseReleaseEvent(self, event) -> None:
         """Fin du pan ou du drag (bouton gauche uniquement) : notifie le dialog pour assigner l'image à un cadre."""
@@ -568,7 +541,7 @@ class BoardDialog(QDialog):
             pixmap = QPixmap(str(self.project.effective_root() / "board" / entry["file"]))
             if pixmap.isNull():
                 continue
-            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake, on_press=self._on_item_press)
+            item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_press=self._on_item_press)
             item.setZValue(entry.get("z", 0))
             self.scene.addItem(item)
         for entry in self.project.list_board_texts():
@@ -643,7 +616,7 @@ class BoardDialog(QDialog):
     def _frame_at(self, item: BoardItem) -> BoardFrame | None:
         """Cadre cible d'une image : d'abord celui qui contient son CENTRE ; sinon, si l'image APPARTIENT
         déjà à un cadre et qu'elle le chevauche encore (intersection), ce cadre — comme ça on peut
-        la bouger dans son cadre et il s'adapte à son contenu, la sortie se fait au secouement."""
+        la bouger dans son cadre et il s'adapte à son contenu."""
         rect = item.sceneBoundingRect()
         center = rect.center()
         member = None
@@ -660,10 +633,7 @@ class BoardDialog(QDialog):
 
     def _on_item_hover(self, item: BoardItem) -> None:
         """Pendant le drag d'une image : le cadre survolé GRANDIT EN DIRECT pour montrer la taille
-        qu'il aura au lâcher (rien n'est persisté). Image secouée = éjectée : on ne la rentre plus."""
-        if getattr(item, "_ejected", False):
-            self._restore_hover()
-            return
+        qu'il aura au lâcher (rien n'est persisté)."""
         target = self._frame_at(item)
         if target is None:
             self._restore_hover()
@@ -718,14 +688,10 @@ class BoardDialog(QDialog):
         if changed:
             self.changed.emit()
 
-    def _on_item_shake(self, item: BoardItem) -> None:
-        """Secouer une image qui est dans un cadre l'en éjecte (dégrouper + bannissement)."""
-        self._ungroup_item(item)
-
     def _assign_item_to_frame(self, item: BoardItem) -> None:
         """Au lâcher d'une image : l'assigne au cadre qu'elle intersecte (ou la retire de tous les cadres),
         applique la taille aperçue (ou restaure le cadre si l'image est sortie)."""
-        target = None if getattr(item, "_ejected", False) else self._frame_at(item)
+        target = self._frame_at(item)
         changed = False
         for frame in [f for f in self.scene.items() if isinstance(f, BoardFrame)]:
             if item.entry_id in frame.image_ids and frame is not target:
@@ -875,7 +841,7 @@ class BoardDialog(QDialog):
             entry = self.project.add_board_image(path)
             pixmap = QPixmap(str(self.project.effective_root() / "board" / entry["file"]))
             if not pixmap.isNull():
-                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_shake=self._on_item_shake, on_press=self._on_item_press)
+                item = BoardItem(entry, pixmap, on_geom=self._on_item_geom, on_released=self._assign_item_to_frame, on_hover=self._on_item_hover, on_press=self._on_item_press)
                 if pos is not None:
                     item.setPos(pos.x() - pixmap.width() * item.scale() / 2 + 24 * len(entries),
                                 pos.y() - pixmap.height() * item.scale() / 2 + 24 * len(entries))

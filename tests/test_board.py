@@ -291,27 +291,6 @@ def run() -> None:
         dlg._assign_item_to_frame(item_q)
         assert e_q["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
         assert frame_p.rect().width() == w1 and frame_p.rect().height() == h1
-        # secouer une image qui est dans un cadre l'en éjecte
-        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
-        dlg._assign_item_to_frame(item_p)
-        assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        # sensibilité /5 : ±10px ne déclenchent plus (amplitude < 20px)
-        for _sx in (0, 10, 0, 10, 0, 10, 0):
-            item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
-        assert e_p["id"] in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        # 4 inversions à ±25px en moins de 0,6s déclenchent
-        for _sx in (0, 25, 0, 25, 0, 25, 0):
-            item_p._track_shake(_QPointF(frame_p.pos().x() + _sx, frame_p.pos().y() + 10))
-        assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        # éjection collante : tant qu'on reste cliqué, l'image secouée ne rentre plus dans un cadre
-        assert item_p._ejected is True
-        item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
-        dlg._on_item_hover(item_p)
-        assert dlg._hover_frame is None
-        dlg._assign_item_to_frame(item_p)
-        assert e_p["id"] not in board_core.get_frame(win.project.data, fe_p["id"])["images"]
-        item_p._ejected = False  # nouveau drag : on peut réassigner
-        dlg._on_item_press(item_p)  # nouveau clic : bannissement levé
         # bouger une image DANS son cadre : tant qu'elle chevauche le cadre, il s'adapte à son contenu
         item_p.setPos(frame_p.sceneBoundingRect().center() - _QPointF(20, 15))
         dlg._assign_item_to_frame(item_p)
