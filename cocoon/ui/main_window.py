@@ -647,14 +647,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._total_stale = False
         self._update_status()
 
-    def close_project(self) -> None:
-        """Ferme le projet courant (sauvegarde si besoin) et retourne à la page d'accueil."""
+    def close_project(self, save: bool = True) -> None:
+        """Ferme le projet courant et retourne à la page d'accueil ; `save=False` ne touche pas au disque
+        (backup ouvert en mémoire mais jamais sauvegardé : rien à écrire, on ferme juste)."""
         self._exit_focus()
-        if self.dirty:
-            self.save_all()
-        elif self.project is not None:
-            self._save_current_document()
-            self.project.force_save()
+        if save:
+            if self.dirty:
+                self.save_all()
+            elif self.project is not None:
+                self._save_current_document()
+                self.project.force_save()
         self.project = None
         self.characters_panel.set_project(None)
         self.side.set_project(None)  # vide aussi les onglets notes (aucun node ouvert)
@@ -693,11 +695,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if self.project is None:
             self.stack.setCurrentWidget(self.home)
             return
-        if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
-            if not self._confirm_first_save():
-                return
-            self.save_all()
-        elif self.dirty or self.pending_docs:
+        if self.from_backup and not self.backup_save_warned:
+            # Backup chargé en mémoire mais jamais sauvegardé : on ferme juste, sans popup (le disque n'est pas touché).
+            self.close_project(save=False)
+            return
+        if self.dirty or self.pending_docs:
             answer = QMessageBox.question(
                 self,
                 tr("app_title"),
@@ -1800,10 +1802,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._reload_backup_menu()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """À la fermeture : double popup si projet ouvert depuis un backup, sinon demande sauvegarder/ignorer/annuler."""
-        if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
-            if self._confirm_first_save():
-                self.save_all()
+        """À la fermeture : backup ouvert mais jamais sauvegardé = fermeture simple sans popup ; sinon demande sauvegarder/ignorer/annuler."""
+        if self.from_backup and not self.backup_save_warned:
             super().closeEvent(event)
             return
         if self.dirty:

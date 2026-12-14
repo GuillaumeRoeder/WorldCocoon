@@ -620,24 +620,21 @@ def run() -> None:
         Project.open(root).set_save_mode("auto")
 
         eb = backup_mod.create_backup(root, "gohome")
+        # backup ouvert mais jamais sauvegardé : quitter le projet ferme sans aucun popup (le disque n'est pas touché)
         winGB = MainWindow()
         winGB.show()
         assert winGB.open_project(root, from_backup=True, backup_id=eb["id"]) is True
-        with patch.object(
-            QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes]
-        ) as q_yes:
+        with patch.object(QMessageBox, "question") as q_yes:
             winGB._go_home()
-        assert q_yes.call_count == 2
+        assert q_yes.call_count == 0
         assert winGB.project is None
+        # idem à la fermeture de l'UI
         winGB2 = MainWindow()
         winGB2.show()
         assert winGB2.open_project(root, from_backup=True, backup_id=eb["id"]) is True
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as q_no:
-            winGB2._go_home()
-        assert q_no.call_count == 1
-        assert winGB2.project is not None
-        winGB2._go_home()
-        assert winGB2.project is None
+        with patch.object(QMessageBox, "question") as q_no:
+            winGB2.closeEvent(QCloseEvent())
+        assert q_no.call_count == 0
         backup_mod.delete_backup(root, eb["id"])
 
         e2 = backup_mod.create_backup(root, "snap2")
