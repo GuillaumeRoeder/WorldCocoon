@@ -440,6 +440,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._save_current_document()  # document courant d'abord (stoppe aussi le debounce de sauvegarde auto)
         self._flush_pending_docs()
         self.project.force_save()
+        count = self.project.next_save_count()
+        backup.maybe_auto_backup(self.project.root, count, self.project.get_auto_backup_every(), self.project.get_auto_backup_max())
         stats.record_snapshot(self.project.root, self.project.total_stats())
         self.dirty = False
         self._update_status()

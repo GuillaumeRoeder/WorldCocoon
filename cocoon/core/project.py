@@ -179,6 +179,48 @@ class Project:
             self.data["editor_warmth_color"] = color
             self.save()
 
+    def get_auto_backup_every(self) -> int:
+        """Retourne l'intervalle de sauvegarde déclenchant un backup auto (0 = désactivé, défaut 0)."""
+        try:
+            return max(0, min(1000, int(self.data.get("auto_backup_every", 0))))
+        except (TypeError, ValueError):
+            return 0
+
+    def set_auto_backup_every(self, every: int) -> None:
+        """Persiste l'intervalle de backup auto (nombre de sauvegardes, 0 = désactivé, borné 0–1000)."""
+        try:
+            every = max(0, min(1000, int(every)))
+        except (TypeError, ValueError):
+            return
+        self.data["auto_backup_every"] = every
+        self.save()
+
+    def get_auto_backup_max(self) -> int:
+        """Retourne le nombre max de backups auto conservés (rotation), 5 par défaut."""
+        try:
+            return max(1, min(100, int(self.data.get("auto_backup_max", 5))))
+        except (TypeError, ValueError):
+            return 5
+
+    def set_auto_backup_max(self, max_auto: int) -> None:
+        """Persiste le nombre max de backups auto (borné 1–100) ; la rotation s'applique au prochain backup auto."""
+        try:
+            max_auto = max(1, min(100, int(max_auto)))
+        except (TypeError, ValueError):
+            return
+        self.data["auto_backup_max"] = max_auto
+        self.save()
+
+    def next_save_count(self) -> int:
+        """Incrémente et retourne le compteur de sauvegardes du projet (utilisé pour déclencher les backups auto)."""
+        try:
+            count = int(self.data.get("save_count", 0)) + 1
+        except (TypeError, ValueError):
+            count = 1
+        self.data["save_count"] = count
+        self.save()
+        return count
+
     def get_tab_stop_cm(self) -> float:
         """Retourne la tabulation par défaut du projet en cm (retrait de première ligne façon manuscrit : 1,25 cm par défaut)."""
         try:

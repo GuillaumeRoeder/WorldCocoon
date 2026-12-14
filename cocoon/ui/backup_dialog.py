@@ -4,8 +4,11 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QDialog,
     QFileDialog,
+    QFormLayout,
+    QGroupBox,
     QHBoxLayout,
     QInputDialog,
     QListWidget,
@@ -13,6 +16,7 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSpinBox,
     QVBoxLayout,
 )
 
@@ -32,6 +36,7 @@ class BackupDialog(QDialog):
         self.root = root
         self.setWindowTitle(tr("backups_title"))
         layout = QVBoxLayout(self)
+        layout.addWidget(self._build_auto_group())
         self.list = QListWidget()
         self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._on_context_menu)
@@ -52,11 +57,59 @@ class BackupDialog(QDialog):
         layout.addLayout(buttons)
         self.refresh()
 
+    def _build_auto_group(self) -> QGroupBox:
+        """Construit le panneau « Backups automatiques » (toutes les N sauvegardes, max auto) persisté dans project.json."""
+        data = storage.load_project(self.root) or {}
+        group = QGroupBox(tr("auto_backup_group"))
+        form = QFormLayout(group)
+        self.auto_check = QCheckBox(tr("auto_backup_enable"))
+        every = self._as_int(data.get("auto_backup_every", 0), 0)
+        self.auto_check.setChecked(every > 0)
+        form.addRow(self.auto_check)
+        self.every_spin = QSpinBox()
+        self.every_spin.setRange(1, 1000)
+        self.every_spin.setValue(every if every > 0 else 10)
+        form.addRow(tr("auto_backup_every"), self.every_spin)
+        self.max_spin = QSpinBox()
+        self.max_spin.setRange(1, 100)
+        self.max_spin.setValue(self._as_int(data.get("auto_backup_max", 5), 5))
+        form.addRow(tr("auto_backup_max"), self.max_spin)
+        self.auto_check.toggled.connect(self._save_auto_settings)
+        self.every_spin.valueChanged.connect(self._save_auto_settings)
+        self.max_spin.valueChanged.connect(self._save_auto_settings)
+        self._sync_auto_widgets()
+        self.auto_check.toggled.connect(self._sync_auto_widgets)
+        return group
+
+    @staticmethod
+    def _as_int(value, default: int) -> int:
+        """Convertit une valeur de project.json en int borné (default si illisible)."""
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return default
+
+    def _sync_auto_widgets(self) -> None:
+        """Active/désactive les spin boxes selon la case « backups automatiques »."""
+        enabled = self.auto_check.isChecked()
+        self.every_spin.setEnabled(enabled)
+        self.max_spin.setEnabled(enabled)
+
+    def _save_auto_settings(self) -> None:
+        """Persiste les réglages de backup auto dans project.json (0 = désactivé si la case est décochée)."""
+        data = storage.load_project(self.root)
+        if data is None:
+            return
+        data["auto_backup_every"] = self.every_spin.value() if self.auto_check.isChecked() else 0
+        data["auto_backup_max"] = self.max_spin.value()
+        storage.save_project(self.root, data)
+
     def refresh(self) -> None:
-        """Reconstruit la liste des backups (label — date, id en UserRole)."""
+        """Reconstruit la liste des backups (label — date, id en UserRole) ; les backups auto sont marqués."""
         self.list.clear()
         for entry in backup.list_backups(self.root):
-            label = f"{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
+            tag = f"[{tr('auto_backup_tag')}] " if entry.get("auto") else ""
+            label = f"{tag}{entry.get('label', entry['id'])} — {str(entry.get('created', ''))[:16]}"
             item = QListWidgetItem(label)
             item.setData(Qt.ItemDataRole.UserRole, entry["id"])
             self.list.addItem(item)
