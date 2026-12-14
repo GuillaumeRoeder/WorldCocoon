@@ -414,6 +414,31 @@ def run() -> None:
         backup_mod.delete_backup(root, entry["id"])
         assert len(backup_mod.list_backups(root)) == n_backups
 
+        # backups auto : marqués « auto », label « Auto — … », déclenchés toutes les N sauvegardes, rotation au max
+        assert backup_mod.maybe_auto_backup(root, 1, 2, 5) is None
+        auto1 = backup_mod.maybe_auto_backup(root, 2, 2, 5)
+        assert auto1 is not None and auto1.get("auto") is True and auto1["label"].startswith("Auto")
+        assert backup_mod.maybe_auto_backup(root, 3, 2, 5) is None
+        manual = backup_mod.create_backup(root, "manuel")
+        assert manual.get("auto") is None
+        for count in (4, 6, 8, 10, 12):  # 6 backups auto au total avec max=5
+            backup_mod.maybe_auto_backup(root, count, 2, 5)
+        autos = backup_mod.list_auto_backups(root)
+        assert len(autos) == 5  # rotation : le 6e auto a supprimé le plus vieux
+        assert auto1["id"] not in {a["id"] for a in autos}
+        assert backup_mod.list_backups(root)[0].get("auto") is True  # le plus récent d'abord
+        remaining = {e["id"] for e in backup_mod.list_backups(root)}
+        assert manual["id"] in remaining  # le backup manuel n'est JAMAIS supprimé par la rotation
+        assert not (backup_mod.backups_dir(root) / auto1["id"]).exists()
+        # réglages persistés du projet
+        reloaded4 = Project.open(root)
+        assert reloaded4.get_auto_backup_every() == 0 and reloaded4.get_auto_backup_max() == 5
+        reloaded4.set_auto_backup_every(3)
+        reloaded4.set_auto_backup_max(2)
+        assert Project.open(root).get_auto_backup_every() == 3
+        assert Project.open(root).get_auto_backup_max() == 2
+        assert reloaded4.next_save_count() == 1 and reloaded4.next_save_count() == 2
+
         # le backup contient TOUT le cocon : project.json, documents/, board/ (canvas), user.dic, stats/…
         from pathlib import Path as _Path
         (_Path(root) / "board").mkdir(exist_ok=True)
