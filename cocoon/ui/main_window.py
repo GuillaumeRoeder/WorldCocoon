@@ -485,6 +485,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             tr("app_title"),
             tr("backup_save_warn"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,  # défaut = Non : Entrée n'écrase pas le projet
         )
         if answer != QMessageBox.StandardButton.Yes:
             self.backup_save_refused = True
@@ -494,6 +495,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             tr("app_title"),
             tr("backup_save_sure"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,  # défaut = Non, idem
         )
         if answer != QMessageBox.StandardButton.Yes:
             self.backup_save_refused = True

@@ -637,6 +637,18 @@ def run() -> None:
         assert q_no.call_count == 0
         backup_mod.delete_backup(root, eb["id"])
 
+        # la double popup de confirmation d'override a « Non » comme bouton par défaut (Entrée = ne pas écraser)
+        eb2 = backup_mod.create_backup(root, "defaultno")
+        winGD = MainWindow()
+        winGD.show()
+        assert winGD.open_project(root, from_backup=True, backup_id=eb2["id"]) is True
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as q_def:
+            winGD.save_all()
+        assert q_def.call_count >= 1
+        for call in q_def.call_args_list:
+            assert call.args[4] == QMessageBox.StandardButton.No if len(call.args) > 4 else call.kwargs.get("defaultButton") == QMessageBox.StandardButton.No
+        backup_mod.delete_backup(root, eb2["id"])
+
         e2 = backup_mod.create_backup(root, "snap2")
 
         winH2 = MainWindow()
