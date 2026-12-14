@@ -72,6 +72,14 @@ from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (viewport margins) ; la scrollbar reste au bord droit de cette marge
 
+MENU_LABEL_MAX = 40  # longueur max d'un label de menu contextuel avant troncature (« … » + tooltip complet)
+
+
+def _menu_label(text: str, limit: int = MENU_LABEL_MAX) -> str:
+    """Tronque un label de menu trop long pour être affiché en entier (« … » final) ; le texte complet passe en tooltip."""
+    text = text or ""
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     """Fenêtre principale : page d'accueil ou éditeur (arbre de nodes + éditeur WYSIWYG + panneau latéral)."""
@@ -1448,7 +1456,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             action_no_sticker.setCheckable(True)
             action_no_sticker.setChecked(current_sticker is None)
             for sticker in self.project.list_stickers():
-                action = sticker_menu.addAction(color_icon(sticker["color"]), sticker.get("label") or sticker["color"])
+                label = sticker.get("label") or sticker["color"]
+                shown = _menu_label(label)
+                action = sticker_menu.addAction(color_icon(sticker["color"]), shown)
+                if shown != label:
+                    action.setToolTip(label)  # label complet en tooltip si tronqué dans le menu
                 action.setCheckable(True)
                 action.setChecked(current_sticker == sticker["id"])
                 action.setData(sticker["id"])

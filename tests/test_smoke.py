@@ -499,6 +499,15 @@ def run() -> None:
         dlg_bak2 = BackupDialog(root, project=Project.open(root))
         assert dlg_bak2.auto_check.isChecked() and dlg_bak2.every_spin.value() == 4
 
+        # labels du menu contextuel des nodes : assez courts pour être affichés en entier
+        from cocoon.ui.main_window import _menu_label
+
+        for key in ("add_node", "add_child_node", "add_node_above", "add_node_below", "wrap_selection", "sticker_menu", "manage_stickers", "no_sticker", "rename", "delete"):
+            assert len(tr(key)) <= 35, (key, tr(key))
+        assert _menu_label("court") == "court"
+        long_label = "x" * 100
+        assert len(_menu_label(long_label)) == 40 and _menu_label(long_label).endswith("…")
+
         # le backup contient TOUT le cocon : project.json, documents/, board/ (canvas), user.dic, stats/…
         from pathlib import Path as _Path
         (_Path(root) / "board").mkdir(exist_ok=True)
