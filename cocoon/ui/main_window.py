@@ -34,7 +34,7 @@ from ..core import backup, cloud as cloud_core, prefs, stats, storage, updater
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
-from ..core.manuscript import build_manuscript
+from ..core.manuscript import apply_uniform_format, build_manuscript
 from ..core.project import (
     DEFAULT_TAB_STOP_CM,
     EDITOR_WARMTH_MAX,
@@ -54,6 +54,7 @@ from .character_panel import CharacterPanel
 from .cloud_dialog import CloudDialog
 from .comment_dialog import CommentDialog
 from .editor import Editor
+from .export_dialog import ExportDialog
 from .find_bar import FindBar
 from .format_bar import FormatBar
 from .home_page import HomePage
@@ -70,6 +71,14 @@ from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (viewport margins) ; la scrollbar reste au bord droit de cette marge
+
+MENU_LABEL_MAX = 40  # longueur max d'un label de menu contextuel avant troncature (« … » + tooltip complet)
+
+
+def _menu_label(text: str, limit: int = MENU_LABEL_MAX) -> str:
+    """Tronque un label de menu trop long pour être affiché en entier (« … » final) ; le texte complet passe en tooltip."""
+    text = text or ""
+    return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
@@ -303,9 +312,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             action = menu_lang.addAction(label)
             action.triggered.connect(lambda checked=False, value=lang: self.change_language(value))
         menu_export = self.menuBar().addMenu(tr("menu_export"))
-        for kind, key in (("pdf", "export_pdf"), ("odt", "export_odt"), ("docx", "export_docx")):
-            action = menu_export.addAction(tr(key))
-            action.triggered.connect(lambda checked=False, k=kind: self.export_manuscript(k))
+        action_export = menu_export.addAction(tr("export_action"))
+        action_export.triggered.connect(self.open_export_dialog)
         menu_view = self.menuBar().addMenu(tr("menu_view"))
         self.action_focus = menu_view.addAction(tr("focus_mode"))
         self.action_focus.setCheckable(True)
@@ -440,6 +448,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._save_current_document()  # document courant d'abord (stoppe aussi le debounce de sauvegarde auto)
         self._flush_pending_docs()
         self.project.force_save()
+        count = self.project.next_save_count()
+        backup.maybe_auto_backup(self.project.root, count, self.project.get_auto_backup_every(), self.project.get_auto_backup_max())
         stats.record_snapshot(self.project.root, self.project.total_stats())
         self.dirty = False
         self._update_status()
@@ -475,6 +485,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             tr("app_title"),
             tr("backup_save_warn"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,  # défaut = Non : Entrée n'écrase pas le projet
         )
         if answer != QMessageBox.StandardButton.Yes:
             self.backup_save_refused = True
@@ -484,6 +495,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             tr("app_title"),
             tr("backup_save_sure"),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,  # défaut = Non, idem
         )
         if answer != QMessageBox.StandardButton.Yes:
             self.backup_save_refused = True
@@ -637,14 +649,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._total_stale = False
         self._update_status()
 
-    def close_project(self) -> None:
-        """Ferme le projet courant (sauvegarde si besoin) et retourne à la page d'accueil."""
+    def close_project(self, save: bool = True) -> None:
+        """Ferme le projet courant et retourne à la page d'accueil ; `save=False` ne touche pas au disque
+        (backup ouvert en mémoire mais jamais sauvegardé : rien à écrire, on ferme juste)."""
         self._exit_focus()
-        if self.dirty:
-            self.save_all()
-        elif self.project is not None:
-            self._save_current_document()
-            self.project.force_save()
+        if save:
+            if self.dirty:
+                self.save_all()
+            elif self.project is not None:
+                self._save_current_document()
+                self.project.force_save()
         self.project = None
         self.characters_panel.set_project(None)
         self.side.set_project(None)  # vide aussi les onglets notes (aucun node ouvert)
@@ -683,11 +697,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if self.project is None:
             self.stack.setCurrentWidget(self.home)
             return
-        if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
-            if not self._confirm_first_save():
-                return
-            self.save_all()
-        elif self.dirty or self.pending_docs:
+        backup_unsaved = self.from_backup and not self.backup_save_warned
+        if self.dirty or self.pending_docs or backup_unsaved:
             answer = QMessageBox.question(
                 self,
                 tr("app_title"),
@@ -699,10 +710,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             if answer == QMessageBox.StandardButton.Cancel:
                 return
             if answer == QMessageBox.StandardButton.Save:
-                self.save_all()
+                self.save_all()  # depuis un backup, save_all déclenche la double popup de confirmation d'override
             else:
                 self.pending_docs.clear()
                 self.dirty = False
+            # backup non sauvegardé : ne rien écrire au disque quoi qu'il arrive (Ignorer ou override refusé)
+            self.close_project(save=not backup_unsaved)
+            return
         self.close_project()
 
     def _find_item(self, item_id: str) -> QTreeWidgetItem | None:
@@ -1446,7 +1460,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             action_no_sticker.setCheckable(True)
             action_no_sticker.setChecked(current_sticker is None)
             for sticker in self.project.list_stickers():
-                action = sticker_menu.addAction(color_icon(sticker["color"]), sticker.get("label") or sticker["color"])
+                label = sticker.get("label") or sticker["color"]
+                shown = _menu_label(label)
+                action = sticker_menu.addAction(color_icon(sticker["color"]), shown)
+                if shown != label:
+                    action.setToolTip(label)  # label complet en tooltip si tronqué dans le menu
                 action.setCheckable(True)
                 action.setChecked(current_sticker == sticker["id"])
                 action.setData(sticker["id"])
@@ -1639,8 +1657,17 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project.force_save()
         self._touch()
 
-    def export_manuscript(self, kind: str) -> None:
-        """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter)."""
+    def open_export_dialog(self) -> None:
+        """Ouvre la popup d'export (format, délimiteur entre nodes, police/alignement uniformes) puis lance l'export choisi."""
+        if not self._ensure_project():
+            return
+        dialog = ExportDialog(self)
+        if not dialog.exec():
+            return
+        self.export_manuscript(dialog.selected_format(), dialog.delimiter(), dialog.uniform_options())
+
+    def export_manuscript(self, kind: str, delimiter: dict | None = None, uniform: dict | None = None) -> None:
+        """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter → popup)."""
         if not self._ensure_project():
             return
         self._save_current_document()
@@ -1649,7 +1676,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind], options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
-        manuscript = build_manuscript(self.project, self.pending_docs)
+        manuscript = build_manuscript(self.project, self.pending_docs, delimiter)
+        if uniform:
+            apply_uniform_format(manuscript, uniform.get("family"), uniform.get("point_size"), uniform.get("alignment"))
         try:
             if kind == "pdf":
                 export_pdf(manuscript, path)
@@ -1768,20 +1797,17 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if not self._ensure_project():
             return
         self.save_all()
-        dialog = BackupDialog(self.project.root, self)
+        dialog = BackupDialog(self.project.root, self, project=self.project)
         dialog.openRequested.connect(self._open_backup)
         dialog.createProjectFromBackupRequested.connect(lambda dest: self.open_project(dest, from_backup=True))
         dialog.exec()
         self._reload_backup_menu()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """À la fermeture : double popup si projet ouvert depuis un backup, sinon demande sauvegarder/ignorer/annuler."""
-        if self.from_backup and not self.backup_save_warned and not self.backup_save_refused:
-            if self._confirm_first_save():
-                self.save_all()
-            super().closeEvent(event)
-            return
-        if self.dirty:
+        """À la fermeture : popup sauvegarder/ignorer/annuler si état non sauvegardé (dirty OU backup ouvert non sauvegardé) ;
+        « Sauvegarder » depuis un backup passe par la double popup de confirmation d'override (dans save_all)."""
+        backup_unsaved = self.from_backup and not self.backup_save_warned
+        if self.dirty or backup_unsaved:
             answer = QMessageBox.question(
                 self,
                 tr("app_title"),
@@ -1795,6 +1821,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 return
             if answer == QMessageBox.StandardButton.Save:
                 self.save_all()
+            if backup_unsaved:
+                super().closeEvent(event)  # rien d'autre à écrire : le disque reste inchangé
+                return
         else:
             self._save_current_document()
             if self.project is not None:

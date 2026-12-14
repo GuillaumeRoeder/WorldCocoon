@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QLabel, Q
 from cocoon.core import storage
 from cocoon.core.exporters import export_docx, export_odt, export_pdf
 from cocoon.core.i18n import tr
-from cocoon.core.manuscript import build_manuscript, iter_nodes
+from cocoon.core.manuscript import apply_uniform_format, build_manuscript, iter_blocks, iter_nodes
 from cocoon.core.project import Project
 from cocoon.ui.main_window import EDITOR_SHEET_PADDING, MainWindow
 from cocoon.ui.tree_widget import ROLE_ID, ROLE_TYPE
@@ -338,6 +338,53 @@ def run() -> None:
         assert 'fo:font-weight="bold"' in content
         assert "Chapitre 1" in content
 
+        from PySide6.QtGui import QTextCursor
+
+        ms_space = build_manuscript(reloaded2, delimiter={"type": "space", "count": 5})
+        assert [b.text() for b in iter_blocks(ms_space)][0] == " " * 5
+        ms_none = build_manuscript(reloaded2, delimiter={"type": "none"})
+        assert all(b.blockFormat().headingLevel() == 0 for b in iter_blocks(ms_none))
+        ms_custom = build_manuscript(
+            reloaded2,
+            delimiter={"type": "custom", "text": "***", "space_before": True, "space_after": False},
+        )
+        assert [b.text() for b in iter_blocks(ms_custom)][0] == " ***"
+        ms_title = build_manuscript(reloaded2, delimiter={"type": "title"})
+        assert ms_title.begin().blockFormat().headingLevel() == 1
+        apply_uniform_format(ms_title, family="Courier New", point_size=14.0, alignment=Qt.AlignmentFlag.AlignHCenter)
+        for block in iter_blocks(ms_title):
+            assert block.blockFormat().alignment() & Qt.AlignmentFlag.AlignHCenter
+            cursor = QTextCursor(block)
+            cursor.setPosition(block.position())
+            cursor.setPosition(block.position() + block.length() - 1, QTextCursor.MoveMode.KeepAnchor)
+            assert cursor.charFormat().font().family() == "Courier New"
+            assert cursor.charFormat().font().pointSizeF() == 14.0
+
+        from cocoon.ui.export_dialog import ExportDialog
+
+        dlg = ExportDialog()
+        assert dlg.selected_format() == "odt"
+        assert dlg.delimiter() == {"type": "title"}
+        assert dlg.uniform_options() is None
+        assert not dlg.space_spin.isEnabled() and not dlg.custom_edit.isEnabled()
+        dlg.delimiter_box.setCurrentIndex(1)
+        assert dlg.delimiter() == {"type": "space", "count": 3}
+        assert dlg.space_spin.isEnabled() and not dlg.custom_edit.isEnabled()
+        dlg.delimiter_box.setCurrentIndex(2)
+        dlg.custom_edit.setText("* * *")
+        dlg.space_after_check.setChecked(False)
+        assert dlg.delimiter() == {"type": "custom", "text": "* * *", "space_before": True, "space_after": False}
+        assert dlg.custom_edit.isEnabled() and not dlg.space_spin.isEnabled()
+        dlg.delimiter_box.setCurrentIndex(3)
+        assert dlg.delimiter() == {"type": "none"}
+        dlg.format_box.setCurrentIndex(1)
+        assert dlg.selected_format() == "pdf"
+        dlg.uniform_check.setChecked(True)
+        uniform = dlg.uniform_options()
+        assert uniform is not None and uniform["alignment"] == Qt.AlignmentFlag.AlignLeft
+        dlg.align_box.setCurrentIndex(1)
+        assert dlg.uniform_options()["alignment"] == Qt.AlignmentFlag.AlignHCenter
+
         from cocoon.core.recents import load_recents
 
         win3 = MainWindow()
@@ -413,6 +460,53 @@ def run() -> None:
         assert backup_mod.list_backups(root)[0]["label"] == "snap1b"
         backup_mod.delete_backup(root, entry["id"])
         assert len(backup_mod.list_backups(root)) == n_backups
+
+        # backups auto : marqués « auto », label « Auto — … », déclenchés toutes les N sauvegardes, rotation au max
+        assert backup_mod.maybe_auto_backup(root, 1, 2, 5) is None
+        auto1 = backup_mod.maybe_auto_backup(root, 2, 2, 5)
+        assert auto1 is not None and auto1.get("auto") is True and auto1["label"].startswith("Auto")
+        assert backup_mod.maybe_auto_backup(root, 3, 2, 5) is None
+        manual = backup_mod.create_backup(root, "manuel")
+        assert manual.get("auto") is None
+        for count in (4, 6, 8, 10, 12):  # 6 backups auto au total avec max=5
+            backup_mod.maybe_auto_backup(root, count, 2, 5)
+        autos = backup_mod.list_auto_backups(root)
+        assert len(autos) == 5  # rotation : le 6e auto a supprimé le plus vieux
+        assert auto1["id"] not in {a["id"] for a in autos}
+        assert backup_mod.list_backups(root)[0].get("auto") is True  # le plus récent d'abord
+        remaining = {e["id"] for e in backup_mod.list_backups(root)}
+        assert manual["id"] in remaining  # le backup manuel n'est JAMAIS supprimé par la rotation
+        assert not (backup_mod.backups_dir(root) / auto1["id"]).exists()
+        # réglages persistés du projet
+        reloaded4 = Project.open(root)
+        assert reloaded4.get_auto_backup_every() == 0 and reloaded4.get_auto_backup_max() == 5
+        reloaded4.set_auto_backup_every(3)
+        reloaded4.set_auto_backup_max(2)
+        assert Project.open(root).get_auto_backup_every() == 3
+        assert Project.open(root).get_auto_backup_max() == 2
+        assert reloaded4.next_save_count() == 1 and reloaded4.next_save_count() == 2
+
+        # régression : le réglage auto écrit via le dialogue (objet Project) doit survivre à un save ultérieur
+        from cocoon.ui.backup_dialog import BackupDialog
+
+        dlg_bak = BackupDialog(root, project=reloaded4)
+        assert dlg_bak.auto_check.isChecked() and dlg_bak.every_spin.value() == 3
+        dlg_bak.every_spin.setValue(4)
+        dlg_bak.max_spin.setValue(2)
+        reloaded4.force_save()  # save_all écrirait depuis la mémoire : le réglage ne doit pas disparaître
+        assert Project.open(root).get_auto_backup_every() == 4
+        assert Project.open(root).get_auto_backup_max() == 2
+        dlg_bak2 = BackupDialog(root, project=Project.open(root))
+        assert dlg_bak2.auto_check.isChecked() and dlg_bak2.every_spin.value() == 4
+
+        # labels du menu contextuel des nodes : assez courts pour être affichés en entier
+        from cocoon.ui.main_window import _menu_label
+
+        for key in ("add_node", "add_child_node", "add_node_above", "add_node_below", "wrap_selection", "sticker_menu", "manage_stickers", "no_sticker", "rename", "delete"):
+            assert len(tr(key)) <= 35, (key, tr(key))
+        assert _menu_label("court") == "court"
+        long_label = "x" * 100
+        assert len(_menu_label(long_label)) == 40 and _menu_label(long_label).endswith("…")
 
         # le backup contient TOUT le cocon : project.json, documents/, board/ (canvas), user.dic, stats/…
         from pathlib import Path as _Path
@@ -526,25 +620,45 @@ def run() -> None:
         Project.open(root).set_save_mode("auto")
 
         eb = backup_mod.create_backup(root, "gohome")
+        # backup ouvert mais non sauvegardé : quitter propose Sauvegarder/Ignorer/Annuler
         winGB = MainWindow()
         winGB.show()
         assert winGB.open_project(root, from_backup=True, backup_id=eb["id"]) is True
-        with patch.object(
-            QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.Yes]
-        ) as q_yes:
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel) as q_cancel:
             winGB._go_home()
-        assert q_yes.call_count == 2
-        assert winGB.project is None
+        assert q_cancel.call_count == 1 and winGB.project is not None  # Annuler = reste ouvert
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard) as q_disc:
+            winGB._go_home()
+        assert q_disc.call_count == 1 and winGB.project is None  # Ignorer = ferme, sans popup d'override
+        # « Sauvegarder » depuis un backup non sauvegardé -> la double popup de confirmation d'override intervient
         winGB2 = MainWindow()
         winGB2.show()
         assert winGB2.open_project(root, from_backup=True, backup_id=eb["id"]) is True
-        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as q_no:
+        with patch.object(
+            QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Save, QMessageBox.StandardButton.No]
+        ) as q_save:
             winGB2._go_home()
-        assert q_no.call_count == 1
-        assert winGB2.project is not None
-        winGB2._go_home()
-        assert winGB2.project is None
+        assert q_save.call_count == 2 and winGB2.project is None  # save_changes_q + backup_save_warn (Non = rien d'écrit)
+        # idem à la fermeture de l'UI
+        winGB3 = MainWindow()
+        winGB3.show()
+        assert winGB3.open_project(root, from_backup=True, backup_id=eb["id"]) is True
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard) as q_close:
+            winGB3.closeEvent(QCloseEvent())
+        assert q_close.call_count == 1
         backup_mod.delete_backup(root, eb["id"])
+
+        # la double popup de confirmation d'override a « Non » comme bouton par défaut (Entrée = ne pas écraser)
+        eb2 = backup_mod.create_backup(root, "defaultno")
+        winGD = MainWindow()
+        winGD.show()
+        assert winGD.open_project(root, from_backup=True, backup_id=eb2["id"]) is True
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No) as q_def:
+            winGD.save_all()
+        assert q_def.call_count >= 1
+        for call in q_def.call_args_list:
+            assert call.args[4] == QMessageBox.StandardButton.No if len(call.args) > 4 else call.kwargs.get("defaultButton") == QMessageBox.StandardButton.No
+        backup_mod.delete_backup(root, eb2["id"])
 
         e2 = backup_mod.create_backup(root, "snap2")
 

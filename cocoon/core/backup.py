@@ -50,18 +50,60 @@ def _copy_project_into(root: str | Path, dest: Path) -> None:
     )
 
 
-def create_backup(root: str | Path, label: str = "") -> dict:
-    """Fige l'état actuel du projet dans un nouveau backup et retourne son entrée d'index."""
+def create_backup(root: str | Path, label: str = "", auto: bool = False) -> dict:
+    """Fige l'état actuel du projet dans un nouveau backup et retourne son entrée d'index.
+
+    Un backup auto (`auto=True`) porte le marqueur « auto » et un label « Auto — <date> » :
+    il est reconnaissable et seul ce type de backup est concerné par la rotation (prune)."""
     bid = datetime.now().strftime("%Y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:6]
     _copy_project_into(root, backups_dir(root) / bid)
+    created = datetime.now().isoformat(timespec="seconds")
     entries = list_backups(root)
     entry = {
         "id": bid,
-        "label": label or bid,
-        "created": datetime.now().isoformat(timespec="seconds"),
+        "label": label or (f"Auto — {created[:16]}" if auto else bid),
+        "created": created,
     }
+    if auto:
+        entry["auto"] = True
     entries.insert(0, entry)
     _write_index(root, entries)
+    return entry
+
+
+def list_auto_backups(root: str | Path) -> list:
+    """Retourne uniquement les backups automatiques (marqueur « auto »), les plus récents d'abord."""
+    return [entry for entry in list_backups(root) if entry.get("auto")]
+
+
+def prune_auto_backups(root: str | Path, max_auto: int) -> int:
+    """Rotation : supprime les backups auto au-delà des `max_auto` plus récents (les plus vieux d'abord).
+
+    Seuls les backups marqués « auto » sont supprimés ; les backups manuels ne sont JAMAIS touchés.
+    Retourne le nombre de backups auto supprimés."""
+    try:
+        max_auto = max(1, int(max_auto))
+    except (TypeError, ValueError):
+        max_auto = 1
+    autos = list_auto_backups(root)  # plus récent d'abord (insert(0) à la création)
+    doomed = autos[max_auto:]
+    for entry in doomed:
+        delete_backup(root, entry["id"])
+    return len(doomed)
+
+
+def maybe_auto_backup(root: str | Path, save_count: int, every: int, max_auto: int) -> dict | None:
+    """Crée un backup auto si `save_count` est un multiple de `every` (every >= 1), puis applique la rotation.
+
+    Retourne l'entrée créée, ou None si aucune sauvegarde ne déclenche de backup auto."""
+    try:
+        every = int(every)
+    except (TypeError, ValueError):
+        every = 0
+    if every < 1 or save_count < 1 or save_count % every != 0:
+        return None
+    entry = create_backup(root, auto=True)
+    prune_auto_backups(root, max_auto)
     return entry
 
 
