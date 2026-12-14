@@ -34,7 +34,7 @@ from ..core import backup, cloud as cloud_core, prefs, stats, storage, updater
 from ..core.exporters import export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
-from ..core.manuscript import build_manuscript
+from ..core.manuscript import apply_uniform_format, build_manuscript
 from ..core.project import (
     DEFAULT_TAB_STOP_CM,
     EDITOR_WARMTH_MAX,
@@ -54,6 +54,7 @@ from .character_panel import CharacterPanel
 from .cloud_dialog import CloudDialog
 from .comment_dialog import CommentDialog
 from .editor import Editor
+from .export_dialog import ExportDialog
 from .find_bar import FindBar
 from .format_bar import FormatBar
 from .home_page import HomePage
@@ -303,9 +304,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             action = menu_lang.addAction(label)
             action.triggered.connect(lambda checked=False, value=lang: self.change_language(value))
         menu_export = self.menuBar().addMenu(tr("menu_export"))
-        for kind, key in (("pdf", "export_pdf"), ("odt", "export_odt"), ("docx", "export_docx")):
-            action = menu_export.addAction(tr(key))
-            action.triggered.connect(lambda checked=False, k=kind: self.export_manuscript(k))
+        action_export = menu_export.addAction(tr("export_action"))
+        action_export.triggered.connect(self.open_export_dialog)
         menu_view = self.menuBar().addMenu(tr("menu_view"))
         self.action_focus = menu_view.addAction(tr("focus_mode"))
         self.action_focus.setCheckable(True)
@@ -1639,8 +1639,17 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project.force_save()
         self._touch()
 
-    def export_manuscript(self, kind: str) -> None:
-        """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter)."""
+    def open_export_dialog(self) -> None:
+        """Ouvre la popup d'export (format, délimiteur entre nodes, police/alignement uniformes) puis lance l'export choisi."""
+        if not self._ensure_project():
+            return
+        dialog = ExportDialog(self)
+        if not dialog.exec():
+            return
+        self.export_manuscript(dialog.selected_format(), dialog.delimiter(), dialog.uniform_options())
+
+    def export_manuscript(self, kind: str, delimiter: dict | None = None, uniform: dict | None = None) -> None:
+        """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter → popup)."""
         if not self._ensure_project():
             return
         self._save_current_document()
@@ -1649,7 +1658,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind], options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
-        manuscript = build_manuscript(self.project, self.pending_docs)
+        manuscript = build_manuscript(self.project, self.pending_docs, delimiter)
+        if uniform:
+            apply_uniform_format(manuscript, uniform.get("family"), uniform.get("point_size"), uniform.get("alignment"))
         try:
             if kind == "pdf":
                 export_pdf(manuscript, path)

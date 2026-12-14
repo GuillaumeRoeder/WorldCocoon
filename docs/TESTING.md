@@ -50,7 +50,9 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] **Liste des récents à l'accueil : aucun changement visuel au clic** (sélection désactivée, `NoSelection`, comme la liste des personnages) ; le double-clic rouvre toujours le projet
 - [ ] **Ctrl+S** (menu Fichier → « Sauvegarder ») écrit bien sur disque en mode contrôlé ; **pastille ● orange à droite de la barre de statut** quand le projet a des modifications non sauvegardées — elle disparaît dès la sauvegarde
 - [ ] Changer de document → le contenu précédent est bien sauvegardé (fichier `documents/<id>.html` modifié sur disque)
-- [ ] Menu **Exporter** : PDF, ODT et DOCX → les trois fichiers se génèrent et s'ouvrent (Lecteur PDF, LibreOffice, Word)
+- [ ] Menu **Exporter → « Exporter le manuscrit… »** : la popup s'ouvre avec **ODT** sélectionné par défaut (PDF/DOCX au choix) → les trois fichiers se génèrent et s'ouvrent (Lecteur PDF, LibreOffice, Word)
+- [ ] Popup d'export, **délimiteur entre les nodes** : « Titre du node » (titre en Heading 1, comme avant) / « Espace » (spin box = nombre d'espaces insérés) / « Personnalisé » (texte libre + cases « espace avant/après ») / « Aucun délimiteur » → le manuscrit compilé reflète le choix (vérifier dans le DOCX/ODT exporté)
+- [ ] Popup d'export, case **« Police et alignement uniformes »** : le panneau s'active/désactive avec la case ; police + taille + alignement (gauche/centré/droite/justifié) s'appliquent à tout le manuscrit exporté
 - [ ] Menu **Langue** : passer en English → toute l'interface passe en anglais (redémarrer si besoin)
 - [ ] Le dossier du projet contient bien `project.json` + `documents/*.html`, lisibles dans un navigateur/éditeur de texte
 
