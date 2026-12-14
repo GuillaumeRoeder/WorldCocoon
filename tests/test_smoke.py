@@ -620,21 +620,32 @@ def run() -> None:
         Project.open(root).set_save_mode("auto")
 
         eb = backup_mod.create_backup(root, "gohome")
-        # backup ouvert mais jamais sauvegardé : quitter le projet ferme sans aucun popup (le disque n'est pas touché)
+        # backup ouvert mais non sauvegardé : quitter propose Sauvegarder/Ignorer/Annuler
         winGB = MainWindow()
         winGB.show()
         assert winGB.open_project(root, from_backup=True, backup_id=eb["id"]) is True
-        with patch.object(QMessageBox, "question") as q_yes:
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel) as q_cancel:
             winGB._go_home()
-        assert q_yes.call_count == 0
-        assert winGB.project is None
-        # idem à la fermeture de l'UI
+        assert q_cancel.call_count == 1 and winGB.project is not None  # Annuler = reste ouvert
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard) as q_disc:
+            winGB._go_home()
+        assert q_disc.call_count == 1 and winGB.project is None  # Ignorer = ferme, sans popup d'override
+        # « Sauvegarder » depuis un backup non sauvegardé -> la double popup de confirmation d'override intervient
         winGB2 = MainWindow()
         winGB2.show()
         assert winGB2.open_project(root, from_backup=True, backup_id=eb["id"]) is True
-        with patch.object(QMessageBox, "question") as q_no:
-            winGB2.closeEvent(QCloseEvent())
-        assert q_no.call_count == 0
+        with patch.object(
+            QMessageBox, "question", side_effect=[QMessageBox.StandardButton.Save, QMessageBox.StandardButton.No]
+        ) as q_save:
+            winGB2._go_home()
+        assert q_save.call_count == 2 and winGB2.project is None  # save_changes_q + backup_save_warn (Non = rien d'écrit)
+        # idem à la fermeture de l'UI
+        winGB3 = MainWindow()
+        winGB3.show()
+        assert winGB3.open_project(root, from_backup=True, backup_id=eb["id"]) is True
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard) as q_close:
+            winGB3.closeEvent(QCloseEvent())
+        assert q_close.call_count == 1
         backup_mod.delete_backup(root, eb["id"])
 
         # la double popup de confirmation d'override a « Non » comme bouton par défaut (Entrée = ne pas écraser)

@@ -697,11 +697,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if self.project is None:
             self.stack.setCurrentWidget(self.home)
             return
-        if self.from_backup and not self.backup_save_warned:
-            # Backup chargé en mémoire mais jamais sauvegardé : on ferme juste, sans popup (le disque n'est pas touché).
-            self.close_project(save=False)
-            return
-        if self.dirty or self.pending_docs:
+        backup_unsaved = self.from_backup and not self.backup_save_warned
+        if self.dirty or self.pending_docs or backup_unsaved:
             answer = QMessageBox.question(
                 self,
                 tr("app_title"),
@@ -713,10 +710,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             if answer == QMessageBox.StandardButton.Cancel:
                 return
             if answer == QMessageBox.StandardButton.Save:
-                self.save_all()
+                self.save_all()  # depuis un backup, save_all déclenche la double popup de confirmation d'override
             else:
                 self.pending_docs.clear()
                 self.dirty = False
+            # backup non sauvegardé : ne rien écrire au disque quoi qu'il arrive (Ignorer ou override refusé)
+            self.close_project(save=not backup_unsaved)
+            return
         self.close_project()
 
     def _find_item(self, item_id: str) -> QTreeWidgetItem | None:
@@ -1804,11 +1804,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._reload_backup_menu()
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        """À la fermeture : backup ouvert mais jamais sauvegardé = fermeture simple sans popup ; sinon demande sauvegarder/ignorer/annuler."""
-        if self.from_backup and not self.backup_save_warned:
-            super().closeEvent(event)
-            return
-        if self.dirty:
+        """À la fermeture : popup sauvegarder/ignorer/annuler si état non sauvegardé (dirty OU backup ouvert non sauvegardé) ;
+        « Sauvegarder » depuis un backup passe par la double popup de confirmation d'override (dans save_all)."""
+        backup_unsaved = self.from_backup and not self.backup_save_warned
+        if self.dirty or backup_unsaved:
             answer = QMessageBox.question(
                 self,
                 tr("app_title"),
@@ -1822,6 +1821,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 return
             if answer == QMessageBox.StandardButton.Save:
                 self.save_all()
+            if backup_unsaved:
+                super().closeEvent(event)  # rien d'autre à écrire : le disque reste inchangé
+                return
         else:
             self._save_current_document()
             if self.project is not None:

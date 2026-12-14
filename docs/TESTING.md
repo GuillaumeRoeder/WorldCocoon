@@ -14,7 +14,7 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] Créer un projet depuis la page d'accueil → l'éditeur s'ouvre, le projet rejoint « Projets récents » **et un node « Première note » existe déjà dans l'arborescence**
 - [ ] **Double-clic** sur une ligne de « Projets récents » → le projet se rouvre
 - [ ] **Clic droit** sur une ligne de « Projets récents » → « Supprimer ce projet… » → popup de confirmation (Non par défaut) ; si Oui, le dossier du projet est supprimé du disque et la ligne disparaît des récents ; si Non, rien ne change
-- [ ] **Bouton château** (coin supérieur gauche de la barre de menu) → retour à la page d'accueil ; si des modifications non sauvegardées existent (mode contrôlé), popup Sauvegarder / Ignorer / Annuler ; **depuis un backup chargé mais jamais sauvegardé → fermeture simple, sans aucun popup** (le disque n'est pas touché) — idem à la fermeture de l'UI (croix fenêtre)
+- [ ] **Bouton château** (coin supérieur gauche de la barre de menu) → retour à la page d'accueil ; si des modifications non sauvegardées existent (mode contrôlé) **ou si un backup est ouvert mais pas encore sauvegardé** → popup Sauvegarder / Ignorer / Annuler ; « Sauvegarder » depuis un backup enchaîne sur la double popup de confirmation d'override ; « Ignorer » ferme sans rien écrire sur le disque — idem à la fermeture de l'UI (croix fenêtre)
 - [ ] L'arborescence à gauche montre les nodes (chaque node = un fichier éditable)
 - [ ] Cliquer sur un node l'ouvre dans l'éditeur central (contenu visible)
 - [ ] Mise en forme WYSIWYG : sélectionner du texte, `Ctrl+B` gras, `Ctrl+I` italique, `Ctrl+U` souligné, changer la police/taille dans la barre d'outils implicite (ou menu Format si présent), aligner à droite/centrer/justifier
