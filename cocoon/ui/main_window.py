@@ -1781,7 +1781,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if not self._ensure_project():
             return
         self.save_all()
-        dialog = BackupDialog(self.project.root, self)
+        dialog = BackupDialog(self.project.root, self, project=self.project)
         dialog.openRequested.connect(self._open_backup)
         dialog.createProjectFromBackupRequested.connect(lambda dest: self.open_project(dest, from_backup=True))
         dialog.exec()

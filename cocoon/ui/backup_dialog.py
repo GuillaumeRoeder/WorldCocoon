@@ -30,10 +30,14 @@ class BackupDialog(QDialog):
     openRequested = Signal(str)
     createProjectFromBackupRequested = Signal(str)
 
-    def __init__(self, root: str | Path, parent=None):
-        """Construit le dialogue pour le cocon `root` et remplit la liste."""
+    def __init__(self, root: str | Path, parent=None, project=None):
+        """Construit le dialogue pour le cocon `root` et remplit la liste.
+
+        `project` (objet Project ouvert) sert à lire/persister les réglages de backup auto :
+        sinon un save_all ultérieur écraserait project.json depuis la mémoire et perdrait le réglage."""
         super().__init__(parent)
         self.root = root
+        self.project = project
         self.setWindowTitle(tr("backups_title"))
         layout = QVBoxLayout(self)
         layout.addWidget(self._build_auto_group())
@@ -59,7 +63,7 @@ class BackupDialog(QDialog):
 
     def _build_auto_group(self) -> QGroupBox:
         """Construit le panneau « Backups automatiques » (toutes les N sauvegardes, max auto) persisté dans project.json."""
-        data = storage.load_project(self.root) or {}
+        data = self.project.data if self.project is not None else (storage.load_project(self.root) or {})
         group = QGroupBox(tr("auto_backup_group"))
         form = QFormLayout(group)
         self.auto_check = QCheckBox(tr("auto_backup_enable"))
@@ -96,12 +100,22 @@ class BackupDialog(QDialog):
         self.max_spin.setEnabled(enabled)
 
     def _save_auto_settings(self) -> None:
-        """Persiste les réglages de backup auto dans project.json (0 = désactivé si la case est décochée)."""
+        """Persiste les réglages de backup auto (0 = désactivé si la case est décochée).
+
+        Écrit via l'objet Project ouvert quand il y en a un (mémoire + disque, donc un save_all
+        ultérieur ne perd pas le réglage et le backup auto se déclenche tout de suite)."""
+        every = self.every_spin.value() if self.auto_check.isChecked() else 0
+        max_auto = self.max_spin.value()
+        if self.project is not None:
+            self.project.data["auto_backup_every"] = every
+            self.project.data["auto_backup_max"] = max_auto
+            self.project.force_save()
+            return
         data = storage.load_project(self.root)
         if data is None:
             return
-        data["auto_backup_every"] = self.every_spin.value() if self.auto_check.isChecked() else 0
-        data["auto_backup_max"] = self.max_spin.value()
+        data["auto_backup_every"] = every
+        data["auto_backup_max"] = max_auto
         storage.save_project(self.root, data)
 
     def refresh(self) -> None:

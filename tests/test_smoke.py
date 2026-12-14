@@ -486,6 +486,19 @@ def run() -> None:
         assert Project.open(root).get_auto_backup_max() == 2
         assert reloaded4.next_save_count() == 1 and reloaded4.next_save_count() == 2
 
+        # régression : le réglage auto écrit via le dialogue (objet Project) doit survivre à un save ultérieur
+        from cocoon.ui.backup_dialog import BackupDialog
+
+        dlg_bak = BackupDialog(root, project=reloaded4)
+        assert dlg_bak.auto_check.isChecked() and dlg_bak.every_spin.value() == 3
+        dlg_bak.every_spin.setValue(4)
+        dlg_bak.max_spin.setValue(2)
+        reloaded4.force_save()  # save_all écrirait depuis la mémoire : le réglage ne doit pas disparaître
+        assert Project.open(root).get_auto_backup_every() == 4
+        assert Project.open(root).get_auto_backup_max() == 2
+        dlg_bak2 = BackupDialog(root, project=Project.open(root))
+        assert dlg_bak2.auto_check.isChecked() and dlg_bak2.every_spin.value() == 4
+
         # le backup contient TOUT le cocon : project.json, documents/, board/ (canvas), user.dic, stats/…
         from pathlib import Path as _Path
         (_Path(root) / "board").mkdir(exist_ok=True)
