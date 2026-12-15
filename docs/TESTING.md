@@ -163,3 +163,4 @@ Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, co
 - [ ] **Push** chiffré (code renseigné) : le dossier cloud ne contient que des `.enc` + `manifest.json.enc` ; **Push en clair** si pas de code
 - [ ] **Pull** : propose un backup avant récupération (créé si Oui), puis rouvre le projet depuis la version cloud
 - [ ] Mauvais code au pull → erreur « code erroné », projet local intact
+- [ ] **Exports avec extension** : si le nom de fichier saisi n'a pas l'extension, elle est ajoutée automatiquement selon le format choisi (« glossaire » → « glossaire.odt », idem PDF/DOCX, manuscrit et glossaire)

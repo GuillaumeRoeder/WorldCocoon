@@ -1475,6 +1475,10 @@ def run() -> None:
         runs_l = block_runs(blocks[2])  # « un lapin » en gras, puis « : description »
         assert runs_l[0][0] == "un lapin" and runs_l[0][1].font().bold()
         assert runs_l[1][0] == " : Petit mammifère aux longues oreilles" and not runs_l[1][1].font().bold()
+        # section finale « sans définition » listant les termes sans description (« Aeliana »)
+        assert blocks[-2].text() == tr("glossary_no_description_title")
+        assert blocks[-2].blockFormat().headingLevel() == 2
+        assert blocks[-1].text() == "• Aeliana"
 
         winE2 = MainWindow()
         winE2.show()
@@ -1531,6 +1535,29 @@ def run() -> None:
         md = "# Titre\n\n- un\n- deux\n\n**gras** et `code`\n"
         out = markdown_to_html(md)
         assert "<h1>Titre</h1>" in out and "<li>un</li>" in out and "<b>gras</b>" in out and "<code>code</code>" in out
+
+        # --- les exports ajoutent l'extension du format si le chemin saisi ne l'a pas ---
+        from cocoon.ui.main_window import _with_export_extension
+        assert _with_export_extension("/tmp/glossaire", "odt") == "/tmp/glossaire.odt"
+        assert _with_export_extension("/tmp/glossaire.ODT", "odt") == "/tmp/glossaire.ODT"
+        assert _with_export_extension("/tmp/manuscrit.pdf", "pdf") == "/tmp/manuscrit.pdf"
+        tmpX = tempfile.TemporaryDirectory()
+        rootX = tmpX.name
+        pX2 = Project.create(rootX, "Ext", "fr")
+        nX = pX2.add_node(title="Chapitre 1")
+        pX2.add_glossary_word("un lapin", "desc")
+        winX2 = MainWindow()
+        winX2.show()
+        assert winX2.open_project(rootX) is True
+        winX2._on_tree_clicked(winX2._find_item(nX["id"]), 0)
+        out_noext = os.path.join(rootX, "glossaire")  # sans extension
+        with patch.object(QInputDialog, "getItem", return_value=("ODT", True)), \
+             patch.object(QFileDialog, "getSaveFileName", return_value=(out_noext, "")), \
+             patch.object(QMessageBox, "information", return_value=None):
+            winX2.export_glossary()
+        assert os.path.exists(out_noext + ".odt") and not os.path.exists(out_noext)
+        winX2.close_project()
+        tmpX.cleanup()
 
     print("smoke OK")
 

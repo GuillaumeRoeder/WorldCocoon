@@ -41,6 +41,22 @@ def build_glossary_document(entries: list) -> QTextDocument:
         if description:
             cursor.setCharFormat(plain_char)
             cursor.insertText(f" : {description}")
+    sans_description = [str(e.get("term") or "").strip() for e in entries if not str(e.get("description") or "").strip()]
+    sans_description = [t for t in sans_description if t]
+    if sans_description:
+        cursor.insertBlock()
+        section_format = cursor.blockFormat()
+        section_format.setHeadingLevel(2)
+        cursor.setBlockFormat(section_format)
+        cursor.setCharFormat(term_char)
+        cursor.insertText(tr("glossary_no_description_title"))
+        for term in sans_description:
+            cursor.insertBlock()
+            block_format = cursor.blockFormat()
+            block_format.setHeadingLevel(0)
+            cursor.setBlockFormat(block_format)
+            cursor.setCharFormat(plain_char)
+            cursor.insertText(f"• {term}")
     return doc
 
 
