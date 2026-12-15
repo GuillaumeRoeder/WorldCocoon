@@ -21,6 +21,7 @@ from PySide6.QtGui import QTextCharFormat
 
 from ..core.i18n import tr
 from . import fit_menu_to_actions
+from .chat_panel import ChatPanel
 from .format_bar import FormatBar
 from .tree_widget import VracTree
 
@@ -132,6 +133,8 @@ class SidePanel(QWidget):
         self.words_description.textChanged.connect(self._emit_description)
         words_layout.addWidget(self.words_description)
         self.tabs.addTab(words_widget, tr("tab_glossary"))
+        self.chat_panel = ChatPanel()
+        self.tabs.addTab(self.chat_panel, tr("tab_chat"))
         self.project = None
         self.current_doc_id: str | None = None  # node dont on affiche les notes
         self._all_entries: list = []  # entrées complètes du glossaire {'term', 'description'} (avant filtre de recherche)
@@ -212,6 +215,13 @@ class SidePanel(QWidget):
         for i in range(self.words_list.count()):
             item = self.words_list.item(i)
             item.setHidden(bool(needle) and needle not in item.text().lower())
+
+    def set_chat_available(self, available: bool, status: str) -> None:
+        """Active/désactive l'onglet Chat IA (grisé si clé absente ou non fonctionnelle) et affiche l'état."""
+        idx = self.tabs.indexOf(self.chat_panel)
+        if idx >= 0:
+            self.tabs.setTabEnabled(idx, available)
+        self.chat_panel.set_chat_available(available, status)
 
     def set_project(self, project) -> None:
         """Affecte le projet courant (aucun node ouvert au départ) et vide les onglets notes."""

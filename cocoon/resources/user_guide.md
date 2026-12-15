@@ -46,7 +46,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 - **Description optionnelle** : sélectionnez un terme, remplissez le champ en dessous — persisté dans le projet (champ grisé tant qu'aucun terme n'est sélectionné).
 - **Dans l'éditeur** : les termes du glossaire apparaissent **en bleu** (tapés ou autocomplétés) ; au **survol**, un tooltip affiche « **terme** : description ».
 - **Autocomplétion** façon éditeur de code : dès 2 lettres, popup de propositions (glossaire uniquement) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer.
-- **Export dictionnaire** : menu **Exporter → « Exporter le glossaire… »** → PDF, ODT ou DOCX (titre en vedette, entrées triées, terme en gras, description en dessous).
+- **Export dictionnaire** : menu **Exporter → « Exporter le glossaire… »** → PDF, ODT ou DOCX : titre en vedette, **liste des définitions** (termes triés, en gras, « : description »), puis **une ligne vide de séparation** et la section **« Termes sans définition »** listant à part les termes qui n'en ont pas.
 - Le glossaire est **ignoré par le correcteur** (pas de soulignement rouge).
 
 ## 8. Correcteur orthographique (100 % local)
@@ -78,9 +78,13 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 - Un cocon est un dossier : copiez-le pour le transférer sur une autre machine, puis « Ouvrir un projet… ».
 - **Aucune donnée ne quitte votre machine** (hors chat IA si vous y collez volontairement du texte — voir §14).
 
-## 14. Chat IA (à venir)
+## 14. Chat IA (Mistral)
 
-- Un panneau de chat IA (Mistral, clé API personnelle renseignée dans les options du projet) sera disponible en bas à droite, à côté du glossaire. L'historique de la conversation sera **éphémère** (perdu à la fermeture du projet). Cette fonctionnalité n'est pas encore disponible dans cette version.
+- Onglet **« Chat IA »** dans le panneau droit, en bas à côté du glossaire.
+- **Clé API personnelle** : renseignée dans **IA → Config…** (champ clé + choix du modèle). Elle est stockée **hors du cocon** (trousseau système, sinon `~/.config/cocoon/keys.json`) — **jamais dans `project.json`**, donc jamais versionnée avec le projet.
+- L'onglet est **grisé** si la clé est absente, invalide ou non fonctionnelle (la clé est validée à l'ouverture du projet) ; un message d'état explique pourquoi.
+- Tapez une question, **Envoyer** (ou Entrée) : votre message apparaît en **bulle bleue à droite**, un indicatif animé **« L'IA réfléchit… »** s'affiche pendant la requête (saisie bloquée), puis la réponse arrive en **bulle grise à gauche**, avec son **Markdown interprété** (gras, titres, listes, tableaux lisibles). Vos messages restent en texte brut. **« Nouvelle session »** efface la conversation **après confirmation** (l'historique est éphémère).
+- L'historique est **éphémère** : en mémoire uniquement, perdu à la fermeture du projet, jamais écrit sur le disque.
 
 ## 15. Raccourcis principaux
 
@@ -89,5 +93,6 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 | Ctrl+S | Sauvegarder (mode manuel) |
 | F11 | Mode concentration |
 | Échap | Quitter le mode concentration / fermer la recherche |
+| Ctrl+Z / Ctrl+Maj+Z (ou Ctrl+Y) | Annuler / refaire dans l'éditeur |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom de l'interface |
 | ↑/↓ + Entrée/Tab | Naviguer/insérer dans l'autocomplétion |

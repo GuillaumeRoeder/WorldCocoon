@@ -1310,7 +1310,7 @@ def run() -> None:
         assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
         assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
-        assert winE.side.tabs.count() == 2
+        assert winE.side.tabs.count() == 3  # Wiki, Glossaire, Chat IA
 
         winS = MainWindow()
         winS.show()
@@ -1470,15 +1470,18 @@ def run() -> None:
         gdoc = build_glossary_document(pE.get_glossary_entries())
         blocks = list(iter_blocks(gdoc))
         assert blocks[0].text() == tr("tab_glossary") and blocks[0].blockFormat().headingLevel() == 1
-        runs_a = block_runs(blocks[1])  # « Aeliana » trié avant « un lapin », en gras, sans description
-        assert runs_a[0][0] == "Aeliana" and runs_a[0][1].font().bold() and len(runs_a) == 1
-        runs_l = block_runs(blocks[2])  # « un lapin » en gras, puis « : description »
+        # liste des définitions : seuls les termes AVEC description (« un lapin »), terme en gras
+        assert blocks[1].text() == "un lapin : Petit mammifère aux longues oreilles"
+        runs_l = block_runs(blocks[1])
         assert runs_l[0][0] == "un lapin" and runs_l[0][1].font().bold()
         assert runs_l[1][0] == " : Petit mammifère aux longues oreilles" and not runs_l[1][1].font().bold()
-        # section finale « sans définition » listant les termes sans description (« Aeliana »)
-        assert blocks[-2].text() == tr("glossary_no_description_title")
-        assert blocks[-2].blockFormat().headingLevel() == 2
-        assert blocks[-1].text() == "• Aeliana"
+        # « Aeliana » (sans description) n'est PAS dans la liste des définitions
+        assert all("Aeliana" not in b.text() for b in blocks[1:3])
+        # séparation d'une ligne vide, puis section « sans définition » à part
+        assert blocks[2].text() == ""
+        assert blocks[3].text() == tr("glossary_no_description_title")
+        assert blocks[3].blockFormat().headingLevel() == 2
+        assert blocks[4].text() == "• Aeliana"
 
         winE2 = MainWindow()
         winE2.show()
@@ -1558,6 +1561,134 @@ def run() -> None:
         assert os.path.exists(out_noext + ".odt") and not os.path.exists(out_noext)
         winX2.close_project()
         tmpX.cleanup()
+
+        # --- Phase 4 : chat IA (Mistral) — onglet grisé sans clé, clé hors cocon, historique éphémère ---
+        import json as _json
+        from pathlib import Path as _Path
+        from cocoon.core import aichat
+        tmpA = tempfile.TemporaryDirectory()
+        rootA = tmpA.name
+        Project.create(rootA, "Chat", "fr")
+        with patch.object(aichat, "_keys_file", return_value=_Path(rootA + "-home") / "keys.json"):
+            aichat.save_credentials(rootA, "sk-test", "mistral-small-latest")
+            creds = aichat.load_credentials(rootA)
+        assert creds["api_key"] == "sk-test" and creds["model"] == "mistral-small-latest"
+        assert "sk-test" not in (_Path(rootA) / "project.json").read_text(encoding="utf-8")  # jamais dans le cocon
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self.payload = payload
+            def read(self):
+                return _json.dumps(self.payload).encode()
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+        with patch("urllib.request.urlopen", return_value=_FakeResp({"choices": [{"message": {"content": "Bonjour !"}}]})):
+            assert aichat.chat("sk-test", "mistral-small-latest", [{"role": "user", "content": "salut"}]) == "Bonjour !"
+        with patch("urllib.request.urlopen", side_effect=Exception("network down")):
+            try:
+                aichat.chat("sk-test", "m", [])
+                assert False
+            except aichat.AIChatError:
+                pass
+
+        winA = MainWindow()
+        winA.show()
+        assert winA.open_project(rootA) is True
+        chat_idx = winA.side.tabs.indexOf(winA.side.chat_panel)
+        assert winA.side.tabs.tabText(chat_idx) == tr("tab_chat")
+        assert not winA.side.tabs.isTabEnabled(chat_idx)  # aucune clé → onglet grisé
+        with patch.object(aichat, "load_credentials", return_value={"api_key": "sk-test", "model": "mistral-small-latest"}), \
+             patch.object(aichat, "list_models", return_value=["mistral-small-latest"]), \
+             patch.object(aichat, "chat", return_value="réponse IA"):
+            winA._setup_chat()
+            QTest.qWait(150)  # le thread de validation active l'onglet
+            assert winA.side.tabs.isTabEnabled(chat_idx)
+            import time as _time
+            def _slow_chat(*a, **k):
+                _time.sleep(0.4)
+                return "réponse **en gras** avec ### titre"
+            with patch.object(aichat, "chat", side_effect=_slow_chat):
+                winA.side.chat_panel.input_edit.setText("question **brut** ?")
+                winA.side.chat_panel._on_send()
+                # pendant la requête : bulle « vous » encadrée + indicatif « L'IA réfléchit… » + saisie bloquée
+                assert "#1a5fb4" in winA.side.chat_panel.history_view.toHtml()  # bulle « vous » bleue
+                from cocoon.ui.chat_panel import _bubble
+                bulle = _bubble("Vous", "<p>x</p>", "#1a5fb4", "#ffffff", "#174a8f", True)
+                assert "border-radius:12px" in bulle and "border:1px solid" in bulle  # encadré coloré façon messagerie
+                assert tr("chat_thinking") in winA.side.chat_panel.history_view.toPlainText()
+                assert not winA.side.chat_panel.input_edit.isEnabled()
+                QTest.qWait(700)
+                html = winA.side.chat_panel.history_view.toHtml()
+                plain = winA.side.chat_panel.history_view.toPlainText()
+                assert "question" in plain and "en gras" in plain and "titre" in plain
+                assert "font-weight" in html  # Markdown de l'IA interprété (gras rendu, plus de **)
+                assert "**en gras**" not in html
+                assert "**brut**" in html  # le message de l'utilisateur reste du texte brut (échappé)
+                assert tr("chat_thinking") not in plain  # indicatif retiré à la réponse
+                assert winA.side.chat_panel.input_edit.isEnabled()
+            # « Nouvelle session » demande confirmation : non = conservé, oui = effacé
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+                winA.side.chat_panel._ask_new_session()
+                assert "en gras" in winA.side.chat_panel.history_view.toPlainText()  # non confirmé → conservé
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+                winA.side.chat_panel._ask_new_session()
+                assert winA.side.chat_panel.history_view.toPlainText() == ""
+            winA.side.chat_panel.new_session()
+            assert winA.side.chat_panel.history_view.toPlainText() == ""
+            winA.close_project()  # fermer le projet ferme la session (éphémère)
+            assert not winA.side.tabs.isTabEnabled(chat_idx)
+        tmpA.cleanup()
+
+        # --- la clé enregistrée via le menu dédié « Chat IA… » active le chat SANS rouvrir le projet ---
+        from cocoon.ui.ai_config_dialog import AIConfigDialog
+        tmpB = tempfile.TemporaryDirectory()
+        rootB = tmpB.name
+        Project.create(rootB, "Chat2", "fr")
+        winB = MainWindow()
+        winB.show()
+        assert winB.open_project(rootB) is True
+        chat_idx_b = winB.side.tabs.indexOf(winB.side.chat_panel)
+        assert not winB.side.tabs.isTabEnabled(chat_idx_b)  # pas de clé → grisé
+        ai_menu = next(a.menu() for a in winB.menuBar().actions() if a.text() == tr("menu_ai"))
+        assert any(a.text() == tr("menu_chat_config") for a in ai_menu.actions())  # menu IA dédié dans la barre de menu
+        with patch.object(aichat, "load_credentials", return_value={"api_key": "sk-test", "model": "mistral-small-latest"}), \
+             patch.object(aichat, "list_models", return_value=["mistral-small-latest"]), \
+             patch.object(AIConfigDialog, "exec", lambda self: 1):  # dialogue Chat IA validé (clé enregistrée)
+            winB.open_chat_config()  # doit revalider la clé et activer l'onglet
+            QTest.qWait(150)
+            assert winB.side.tabs.isTabEnabled(chat_idx_b)
+        winB.close_project()
+        tmpB.cleanup()
+        # --- i18n : aucune chaîne ne doit contenir d'échappement littéral (\uXXXX) ni manquer ---
+        from cocoon.core.i18n import STRINGS
+        for lang, table in STRINGS.items():
+            for key, value in table.items():
+                assert "\\u" not in value, (lang, key, value)
+        assert "{}" in tr("export_done") and tr("export_done").format("/tmp/x.pdf").endswith("/tmp/x.pdf")
+        assert "définition" in tr("glossary_no_description_title")
+
+        # --- Ctrl+Z / Ctrl+Maj+Z / Ctrl+Y : annuler / refaire dans l'éditeur ---
+        tmpU = tempfile.TemporaryDirectory()
+        winU = MainWindow()
+        winU.show()
+        pU = Project.create(tmpU.name, "Undo", "fr")
+        nU = pU.add_node(title="Chapitre 1")
+        assert winU.open_project(tmpU.name) is True
+        winU._on_tree_clicked(winU._find_item(nU["id"]), 0)
+        winU.editor.setPlainText("")
+        QTest.keyClicks(winU.editor, "abc")
+        assert winU.editor.toPlainText() == "abc"
+        QTest.keyClick(winU.editor, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # Ctrl+Z
+        assert winU.editor.toPlainText() == ""
+        QTest.keyClick(winU.editor, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)  # Ctrl+Maj+Z
+        assert winU.editor.toPlainText() == "abc"
+        QTest.keyClick(winU.editor, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # retour arrière
+        QTest.keyClick(winU.editor, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)  # Ctrl+Y = refaire aussi
+        assert winU.editor.toPlainText() == "abc"
+        winU.close_project()
+        tmpU.cleanup()
 
     print("smoke OK")
 

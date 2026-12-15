@@ -20,7 +20,9 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 - `core/exporters.py` : `build_glossary_document(entries)` (titre « Glossaire » en vedette, terme en gras par entrée, « : description » si présente) réutilisé par les trois exporteurs PDF/DOCX/ODT existants.
 - Menu **Exporter → « Exporter le glossaire… »** avec sélecteur de format ; entrées triées alphabétiquement (insensible à la casse).
 
-## Phase 4 — Chat IA intégré (Mistral)
+## Phase 4 — Chat IA intégré (Mistral) ✅ (fait)
+
+- Onglet **« Chat IA »** en bas du panneau droit, à côté du glossaire.
 
 - Provider Mistral uniquement pour l'instant (endpoint + modèle + clé configurables, structure prête pour d'autres fournisseurs).
 - **Clé API jamais dans le cocon** : trousseau système (keyring) si disponible, sinon fichier hors cocon (`~/.config/cocoon/keys.json`, indexé par chemin de projet).

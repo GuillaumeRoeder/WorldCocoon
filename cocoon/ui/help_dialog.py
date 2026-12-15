@@ -28,8 +28,9 @@ def _inline(text: str) -> str:
     return text
 
 
-def markdown_to_html(md: str) -> str:
-    """Convertit un Markdown simple (titres, listes, tableaux, paragraphes) en HTML pour QTextBrowser."""
+def markdown_to_html(md: str, fragment: bool = False) -> str:
+    """Convertit un Markdown simple (titres, listes, tableaux, paragraphes) en HTML pour QTextBrowser.
+    fragment=True : retourne seulement le contenu interne (sans <html><body>), pour inclusion dans une bulle de chat."""
     lines = md.splitlines()
     out = []
     in_list = False
@@ -70,7 +71,8 @@ def markdown_to_html(md: str) -> str:
         out.append("</ul>")
     if in_table:
         out.append("</table>")
-    return "<html><body>" + "\n".join(out) + "</body></html>"
+    body = "\n".join(out)
+    return body if fragment else "<html><body>" + body + "</body></html>"
 
 
 class HelpDialog(QDialog):

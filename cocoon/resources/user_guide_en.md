@@ -46,7 +46,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 - **Optional description**: select a term, fill the field below — saved in the project (field greyed out while no term is selected).
 - **In the editor**: glossary terms appear **in blue** (typed or autocompleted); on **hover**, a tooltip shows « **term** : description ».
 - **Autocompletion** like a code editor: from 2 letters, a suggestions popup (glossary only); ↑/↓ + Enter/Tab to insert, Esc to close.
-- **Dictionary export**: menu **Export → « Export the glossary… »** → PDF, ODT or DOCX (heading title, sorted entries, bold term, description below).
+- **Dictionary export**: menu **Export → « Export the glossary… »** → PDF, ODT or DOCX: heading title, **definitions list** (sorted terms, bold, « : description »), then a **blank separating line** and the **« Terms without definition »** section listing separately the terms that have none.
 - The glossary is **ignored by the spell checker** (no red underline).
 
 ## 8. Spell checker (100 % local)
@@ -78,9 +78,13 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 - A cocoon is a folder: copy it to move it to another machine, then « Open a project… ».
 - **No data ever leaves your machine** (except the AI chat if you deliberately paste text into it — see §14).
 
-## 14. AI chat (coming soon)
+## 14. AI chat (Mistral)
 
-- An AI chat panel (Mistral, personal API key entered in the project options) will be available at the bottom right, next to the glossary. The conversation history will be **ephemeral** (lost when the project closes). Not available in this version yet.
+- **« AI chat »** tab in the right panel, at the bottom next to the glossary.
+- **Personal API key**: entered in **AI → Config…** (key field + model choice). It is stored **outside the cocoon** (system keyring, else `~/.config/cocoon/keys.json`) — **never in `project.json`**, so never versioned with the project.
+- The tab is **greyed out** if the key is missing, invalid or unreachable (the key is validated when the project opens); a status message explains why.
+- Type a question, **Send** (or Enter): your message appears as a **blue bubble on the right**, an animated **« AI is thinking… »** indicator shows while waiting (input locked), then the answer arrives as a **grey bubble on the left**, with its **Markdown rendered** (readable bold, headings, lists, tables). Your messages stay plain text. **« New session »** clears the conversation **after confirmation** (history is ephemeral).
+- The history is **ephemeral**: memory only, lost when the project closes, never written to disk.
 
 ## 15. Main shortcuts
 
@@ -89,5 +93,6 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 | Ctrl+S | Save (manual mode) |
 | F11 | Focus mode |
 | Esc | Exit focus mode / close search |
+| Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo in the editor |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Interface zoom |
 | ↑/↓ + Enter/Tab | Navigate/insert in autocompletion |
