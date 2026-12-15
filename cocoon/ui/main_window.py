@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 
 from .. import __version__ as APP_VERSION
 from ..core import backup, cloud as cloud_core, prefs, stats, storage, updater
-from ..core.exporters import export_docx, export_odt, export_pdf
+from ..core.exporters import build_glossary_document, export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
 from ..core.manuscript import apply_uniform_format, build_manuscript
@@ -319,6 +319,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         menu_export = self.menuBar().addMenu(tr("menu_export"))
         action_export = menu_export.addAction(tr("export_action"))
         action_export.triggered.connect(self.open_export_dialog)
+        action_export_glossary = menu_export.addAction(tr("menu_export_glossary"))
+        action_export_glossary.triggered.connect(self.export_glossary)
         menu_view = self.menuBar().addMenu(tr("menu_view"))
         self.action_focus = menu_view.addAction(tr("focus_mode"))
         self.action_focus.setCheckable(True)
@@ -1710,6 +1712,35 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 export_odt(manuscript, path)
             else:
                 export_docx(manuscript, path)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("app_title"), str(exc))
+            return
+        QMessageBox.information(self, tr("app_title"), tr("export_done").format(path))
+
+    def export_glossary(self) -> None:
+        """Exporte le glossaire du projet en document dictionnaire (PDF / ODT / DOCX, au choix)."""
+        if not self._ensure_project():
+            return
+        self._save_current_document()
+        kinds = (("pdf", "PDF"), ("odt", "ODT"), ("docx", "DOCX"))
+        labels = [label for _, label in kinds]
+        label, ok = QInputDialog.getItem(self, tr("menu_export_glossary"), tr("export_format"), labels, 1, False)
+        if not ok:
+            return
+        kind = next(k for k, lab in kinds if lab == label)
+        filters = {"pdf": "PDF (*.pdf)", "odt": "OpenDocument (*.odt)", "docx": "Word (*.docx)"}
+        default_name = (self.project.data.get("name") or "projet") + "-" + tr("tab_glossary").lower()
+        path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export_glossary"), default_name, filters[kind], options=QFileDialog.Option.DontUseNativeDialog)
+        if not path:
+            return
+        glossary_doc = build_glossary_document(self.project.get_glossary_entries())
+        try:
+            if kind == "pdf":
+                export_pdf(glossary_doc, path)
+            elif kind == "odt":
+                export_odt(glossary_doc, path)
+            else:
+                export_docx(glossary_doc, path)
         except Exception as exc:
             QMessageBox.warning(self, tr("app_title"), str(exc))
             return

@@ -15,10 +15,10 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 - **Un seul QLabel partagé avec le tooltip de commentaire**, délai anti-clignotement (350 ms), masquage sur frappe / sortie du viewport / popup d'autocomplétion ouverte.
 - **Termes du glossaire colorés en bleu dans l'éditeur** (`GlossaryHighlighter`), par autocomplétion ou non.
 
-## Phase 3 — Export du glossaire en document dictionnaire
+## Phase 3 — Export du glossaire en document dictionnaire ✅ (fait)
 
-- `core/exporters.py` : `export_glossary_pdf/docx/odt` (réutilise la pipeline existante) — entrées triées alphabétiquement (insensible à la casse), terme en vedette, description en dessous, termes sans description affichés seuls.
-- Menu « Exporter le glossaire… » à côté de l'export manuscrit, sélecteur de format.
+- `core/exporters.py` : `build_glossary_document(entries)` (titre « Glossaire » en vedette, terme en gras par entrée, « : description » si présente) réutilisé par les trois exporteurs PDF/DOCX/ODT existants.
+- Menu **Exporter → « Exporter le glossaire… »** avec sélecteur de format ; entrées triées alphabétiquement (insensible à la casse).
 
 ## Phase 4 — Chat IA intégré (Mistral)
 

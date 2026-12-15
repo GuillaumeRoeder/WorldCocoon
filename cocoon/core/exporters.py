@@ -1,13 +1,47 @@
-"""Exports du manuscrit assemblé (QTextDocument) : PDF (QPrinter natif), DOCX (python-docx), ODT (XML zippé généré)."""
+"""Exports du manuscrit assemblé (QTextDocument) : PDF (QPrinter natif), DOCX (python-docx), ODT (XML zippé généré).
+Inclut aussi l'export du glossaire en document dictionnaire (mêmes formats)."""
 
 import zipfile
 from xml.sax.saxutils import escape
 
 from PySide6.QtCore import QMarginsF, Qt
-from PySide6.QtGui import QFont, QPageLayout, QPageSize, QTextCharFormat
+from PySide6.QtGui import QFont, QPageLayout, QPageSize, QTextCharFormat, QTextCursor, QTextDocument
 from PySide6.QtPrintSupport import QPrinter
 
+from .i18n import tr
 from .manuscript import block_runs, iter_blocks
+
+
+def build_glossary_document(entries: list) -> QTextDocument:
+    """Construit le document « dictionnaire » du glossaire : titre en vedette, puis un paragraphe par entrée
+    (terme en gras, « : description » si la description n'est pas vide). Les entrées sont supposées triées par l'appelant."""
+    doc = QTextDocument()
+    cursor = QTextCursor(doc)
+    title_format = cursor.blockFormat()
+    title_format.setHeadingLevel(1)
+    cursor.setBlockFormat(title_format)
+    title_char = QTextCharFormat()
+    title_char.setFontWeight(QFont.Weight.Bold)
+    title_char.setFontPointSize(18)
+    cursor.insertText(tr("tab_glossary"), title_char)
+    term_char = QTextCharFormat()
+    term_char.setFontWeight(QFont.Weight.Bold)
+    plain_char = QTextCharFormat()
+    for entry in entries:
+        term = str(entry.get("term") or "").strip()
+        if not term:
+            continue
+        description = str(entry.get("description") or "").strip()
+        cursor.insertBlock()
+        block_format = cursor.blockFormat()
+        block_format.setHeadingLevel(0)  # seul le titre est une vedette de niveau 1
+        cursor.setBlockFormat(block_format)
+        cursor.setCharFormat(plain_char)
+        cursor.insertText(term, term_char)
+        if description:
+            cursor.setCharFormat(plain_char)
+            cursor.insertText(f" : {description}")
+    return doc
 
 
 def export_pdf(manuscript, path: str) -> None:

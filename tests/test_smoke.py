@@ -1458,6 +1458,44 @@ def run() -> None:
         winT.close_project()
         tmpT.cleanup()
 
+        # --- Phase 3 : export du glossaire en document dictionnaire (PDF/ODT/DOCX) ---
+        from cocoon.core.exporters import build_glossary_document
+        from cocoon.core.manuscript import block_runs
+        tmpE = tempfile.TemporaryDirectory()
+        rootE = tmpE.name
+        pE = Project.create(rootE, "ExportG", "fr")
+        nE = pE.add_node(title="Chapitre 1")
+        pE.add_glossary_word("un lapin", "Petit mammifère aux longues oreilles")
+        pE.add_glossary_word("Aeliana")  # sans description : vedette seule
+        gdoc = build_glossary_document(pE.get_glossary_entries())
+        blocks = list(iter_blocks(gdoc))
+        assert blocks[0].text() == tr("tab_glossary") and blocks[0].blockFormat().headingLevel() == 1
+        runs_a = block_runs(blocks[1])  # « Aeliana » trié avant « un lapin », en gras, sans description
+        assert runs_a[0][0] == "Aeliana" and runs_a[0][1].font().bold() and len(runs_a) == 1
+        runs_l = block_runs(blocks[2])  # « un lapin » en gras, puis « : description »
+        assert runs_l[0][0] == "un lapin" and runs_l[0][1].font().bold()
+        assert runs_l[1][0] == " : Petit mammifère aux longues oreilles" and not runs_l[1][1].font().bold()
+
+        winE2 = MainWindow()
+        winE2.show()
+        assert winE2.open_project(rootE) is True
+        winE2._on_tree_clicked(winE2._find_item(nE["id"]), 0)
+        export_menu = next(a.menu() for a in winE2.menuBar().actions() if a.text() == tr("menu_export"))
+        assert any(a.text() == tr("menu_export_glossary") for a in export_menu.actions())
+        for kind, label, out_name, check in (
+            ("odt", "ODT", "glossaire.odt", lambda p: "un lapin" in zipfile.ZipFile(p).read("content.xml").decode("utf-8")),
+            ("pdf", "PDF", "glossaire.pdf", lambda p: open(p, "rb").read(5) == b"%PDF-"),
+            ("docx", "DOCX", "glossaire.docx", lambda p: "un lapin" in zipfile.ZipFile(p).read("word/document.xml").decode("utf-8")),
+        ):
+            out = os.path.join(rootE, out_name)
+            with patch.object(QInputDialog, "getItem", return_value=(label, True)), \
+                 patch.object(QFileDialog, "getSaveFileName", return_value=(out, "")), \
+                 patch.object(QMessageBox, "information", return_value=None):
+                winE2.export_glossary()
+            assert os.path.exists(out) and check(out), kind
+        winE2.close_project()
+        tmpE.cleanup()
+
     print("smoke OK")
 
 
