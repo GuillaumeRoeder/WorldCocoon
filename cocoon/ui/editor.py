@@ -1,6 +1,8 @@
 """Éditeur WYSIWYG central (QTextEdit) : conversion live --- → — (tiret cadratin), sons de machine à écrire, compteurs,
 et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
+from html import escape
+
 from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QLabel, QTextEdit
@@ -218,7 +220,8 @@ class Editor(QTextEdit):
         term = str(entry.get("term") or "")
         description = str(entry.get("description") or "").strip()
         tip = self._comment_tooltip()
-        tip.setText(f"{term}\n{description}")
+        tip.setTextFormat(Qt.TextFormat.RichText)
+        tip.setText(f"<b>{escape(term)}</b> :<br>{escape(description)}")
         tip.setStyleSheet(
             "QLabel { background-color: #fff8dc; color: #1a1a1a; padding: 8px; "
             "border: 1px solid #c9b458; border-radius: 4px; font-size: 11pt; }"
@@ -244,6 +247,7 @@ class Editor(QTextEdit):
                 self._pending_tip = None
                 color = COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"])
                 tip = self._comment_tooltip()
+                tip.setTextFormat(Qt.TextFormat.PlainText)
                 tip.setText(str(comment["text"]))
                 tip.setStyleSheet(
                     f"QLabel {{ background-color: {color}; color: #1a1a1a; padding: 8px; "

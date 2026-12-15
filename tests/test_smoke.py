@@ -1427,7 +1427,7 @@ def run() -> None:
         QTest.qWait(500)
         tip = winT.editor._comment_tip
         assert tip is not None and tip.isVisible()
-        assert "un lapin" in tip.text() and "Petit mammifère" in tip.text()
+        assert "<b>un lapin</b> :" in tip.text() and "Petit mammifère" in tip.text()  # terme en gras, « : », description dessous
         # survol de « carotte » (hors glossaire) : aucun tooltip
         _hover(winT, 25)
         QTest.qWait(500)
@@ -1440,11 +1440,12 @@ def run() -> None:
         # frappe = le tooltip disparaît
         QTest.keyClick(winT.editor, Qt.Key.Key_A)
         assert not tip.isVisible()
-        # libellés des menus contextuels : assez courts pour ne pas être coupés
+        # libellés des menus contextuels raccourcis + menu élargi à la longueur des titres (rien de coupé)
         assert len(tr("editor_clean")) <= 25 and len(tr("wrap_selection")) <= 25
         menu = winT._build_editor_context_menu(winT.editor.rect().center())
-        for a in menu.actions():
-            assert len(a.text()) <= 70, a.text()
+        fm = menu.fontMetrics()
+        longest = max((fm.horizontalAdvance(a.text()) for a in menu.actions() if not a.isSeparator()), default=0)
+        assert menu.minimumWidth() >= longest  # largeur minimale adaptée au plus long libellé
         winT.close_project()
         tmpT.cleanup()
 

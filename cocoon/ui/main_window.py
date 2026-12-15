@@ -53,6 +53,7 @@ from .backup_dialog import BackupDialog
 from .character_panel import CharacterPanel
 from .cloud_dialog import CloudDialog
 from .comment_dialog import CommentDialog
+from . import fit_menu_to_actions
 from .editor import Editor
 from .export_dialog import ExportDialog
 from .find_bar import FindBar
@@ -1223,7 +1224,6 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         prev_word, next_word = neighbors_at(block_text, rel_start, len(word))
         fixes = grammar_suggestions(word, prev_word, next_word)
         for suggestion, hint in fixes[:4]:
-            hint = hint if len(hint) <= 48 else hint[:45] + "…"  # indice tronqué : l'action du menu ne doit pas être coupée
             action = menu.addAction(f"{suggestion}  ({hint})")
             action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
         if fixes:
@@ -1262,6 +1262,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 action_del.triggered.connect(lambda checked=False, p=cursor_pos: self._remove_comment_at(p))
         standard = self.editor.createStandardContextMenu()
         menu.addActions(standard.actions())
+        fit_menu_to_actions(menu)  # largeur adaptée aux libellés : aucun titre coupé
         return menu
 
     def _request_suggestions_async(self, word: str, menu: QMenu, cursor) -> None:
@@ -1284,6 +1285,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                         action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
                         if first is not None:
                             menu.insertAction(first, action)
+                    fit_menu_to_actions(menu)  # suggestions arrivées en retard : on réajuste la largeur
 
             QTimer.singleShot(0, insert)
 
@@ -1429,6 +1431,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if item is not None and self.tree.is_in_trash(item):
             menu = QMenu(self)
             action_empty = menu.addAction(tr("empty_trash"))
+            fit_menu_to_actions(menu)
             chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
             if chosen == action_empty:
                 self.project.empty_trash()
@@ -1441,6 +1444,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 menu = QMenu(self)
                 action_child = menu.addAction(tr("add_child_node"))
                 action_rename = menu.addAction(tr("rename"))
+                fit_menu_to_actions(menu)
                 chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
                 if chosen == action_child:
                     self._ask_add_node(item.data(0, ROLE_ID))
@@ -1483,6 +1487,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
+        fit_menu_to_actions(menu)
         chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
         if chosen is None:
             return
@@ -1563,6 +1568,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if item is not None and self.side.vrac_tree.is_in_trash(item):
             menu = QMenu(self)
             action_empty = menu.addAction(tr("empty_trash"))
+            fit_menu_to_actions(menu)
             chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
             if chosen == action_empty:
                 self.project.empty_vrac_trash()
@@ -1575,6 +1581,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 menu = QMenu(self)
                 action_child = menu.addAction(tr("wikinode_child"))
                 action_rename = menu.addAction(tr("rename"))
+                fit_menu_to_actions(menu)
                 chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
                 if chosen == action_child:
                     self._ask_add_vracnode(item.data(0, ROLE_ID))
@@ -1596,6 +1603,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
+        fit_menu_to_actions(menu)
         chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
         if chosen is None:
             return

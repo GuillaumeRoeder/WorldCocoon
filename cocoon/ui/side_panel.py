@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QTextCharFormat
 
 from ..core.i18n import tr
+from . import fit_menu_to_actions
 from .format_bar import FormatBar
 from .tree_widget import VracTree
 
@@ -167,6 +168,7 @@ class SidePanel(QWidget):
             return
         menu = QMenu(self)
         action_delete = menu.addAction(tr("words_delete"))
+        fit_menu_to_actions(menu)
         if menu.exec(self.words_list.viewport().mapToGlobal(pos)) == action_delete:
             self.wordRemoveRequested.emit(item.text())
 

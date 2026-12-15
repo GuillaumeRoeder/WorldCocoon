@@ -32,4 +32,4 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 
 ## Backlog / quick wins
 
-- [x] **Titres des actions des menus contextuels trop longs, coupés à la fin** ✅ (fait) : libellés raccourcis (« Nettoyer le texte… », « Créer un parent ») et indice du mini-correcteur tronqué à 48 caractères dans le menu clic droit de l'éditeur.
+- [x] **Titres des actions des menus contextuels trop longs, coupés à la fin** ✅ (fait) : libellés raccourcis (« Nettoyer le texte… », « Créer un parent ») **et** `fit_menu_to_actions()` élargit chaque menu contextuel (éditeur, arbre, vrac, glossaire) à la longueur de son plus long titre d'action.
