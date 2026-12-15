@@ -81,7 +81,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 ## 14. AI chat (Mistral)
 
 - **« AI chat »** tab in the right panel, at the bottom next to the glossary.
-- **Personal API key**: entered in **Project → Project options** (« Mistral API key » field + model choice). It is stored **outside the cocoon** (system keyring, else `~/.config/cocoon/keys.json`) — **never in `project.json`**, so never versioned with the project.
+- **Personal API key**: entered in **Project → AI chat… (Mistral API key)** (key field + model choice). It is stored **outside the cocoon** (system keyring, else `~/.config/cocoon/keys.json`) — **never in `project.json`**, so never versioned with the project.
 - The tab is **greyed out** if the key is missing, invalid or unreachable (the key is validated when the project opens); a status message explains why.
 - Type a question, **Send** (or Enter): the answer appears in the history. **« New session »** clears the conversation.
 - The history is **ephemeral**: memory only, lost when the project closes, never written to disk.

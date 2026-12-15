@@ -1,8 +1,8 @@
 """Boîte de dialogue « Options du projet » : renommer le projet + régler la tabulation par défaut (retrait manuscrit, en cm)."""
 
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QSpinBox, QVBoxLayout
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QLineEdit, QSpinBox, QVBoxLayout
 
-from ..core import aichat, prefs
+from ..core import prefs
 from ..core.fonts import MANUSCRIPT_FONTS
 from ..core.i18n import tr
 from ..core.project import Project
@@ -40,21 +40,6 @@ class ProjectOptionsDialog(QDialog):
         self.ac_spin.setValue(prefs.ac_min_chars())
         form.addRow(tr("ac_min_chars_label"), self.ac_spin)
         layout.addLayout(form)
-        ai_box = QGroupBox(tr("ai_section"))
-        ai_form = QFormLayout(ai_box)
-        creds = aichat.load_credentials(project.root)  # clé lue HORS du cocon
-        self.ai_key_edit = QLineEdit(creds["api_key"])
-        self.ai_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        ai_form.addRow(tr("ai_api_key"), self.ai_key_edit)
-        hint = QLabel(tr("ai_api_key_hint"))
-        hint.setWordWrap(True)
-        ai_form.addRow(hint)
-        self.ai_model_box = QComboBox()
-        self.ai_model_box.setEditable(True)
-        self.ai_model_box.addItem(creds["model"] or aichat.DEFAULT_MODEL)
-        self.ai_model_box.setCurrentText(creds["model"] or aichat.DEFAULT_MODEL)
-        ai_form.addRow(tr("ai_model"), self.ai_model_box)
-        layout.addWidget(ai_box)
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
@@ -68,7 +53,6 @@ class ProjectOptionsDialog(QDialog):
         self.project.set_enter_indent(self.enter_check.isChecked())
         self.project.set_default_font(self.font_box.currentText())
         prefs.set_ac_min_chars(self.ac_spin.value())
-        aichat.save_credentials(self.project.root, self.ai_key_edit.text(), self.ai_model_box.currentText())
         return name
 
     def accept(self) -> None:

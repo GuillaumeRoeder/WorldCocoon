@@ -322,6 +322,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         menu_project = self.menuBar().addMenu(tr("menu_project"))
         action_options = menu_project.addAction(tr("project_options"))
         action_options.triggered.connect(self.open_project_options)
+        action_chat_config = menu_project.addAction(tr("menu_chat_config"))
+        action_chat_config.triggered.connect(self.open_chat_config)
         action_stickers = menu_project.addAction(tr("manage_stickers"))
         action_stickers.triggered.connect(self._menu_manage_stickers)
         menu_lang = self.menuBar().addMenu(tr("menu_language"))
@@ -1244,6 +1246,16 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self._apply_tab_stops()
             self._apply_default_font()
             self.home.refresh()
+
+    def open_chat_config(self) -> None:
+        """Ouvre le dialogue dédié « Chat IA » (clé API + modèle, enregistrés hors du cocon) puis revalide l'onglet chat."""
+        if not self._ensure_project():
+            return
+        from .ai_config_dialog import AIConfigDialog
+
+        dialog = AIConfigDialog(self.project, self)
+        if dialog.exec():
+            self._setup_chat()  # la clé a pu changer : revalide et active/grise l'onglet Chat IA
 
     def _refresh_spell_checker(self) -> None:
         """Recrée le SpellChecker (langue du projet + mots perso user.dic + glossaire) et relance le soulignement de l'éditeur."""

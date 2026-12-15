@@ -1615,6 +1615,27 @@ def run() -> None:
             winA.close_project()  # fermer le projet ferme la session (éphémère)
             assert not winA.side.tabs.isTabEnabled(chat_idx)
         tmpA.cleanup()
+
+        # --- la clé enregistrée via le menu dédié « Chat IA… » active le chat SANS rouvrir le projet ---
+        from cocoon.ui.ai_config_dialog import AIConfigDialog
+        tmpB = tempfile.TemporaryDirectory()
+        rootB = tmpB.name
+        Project.create(rootB, "Chat2", "fr")
+        winB = MainWindow()
+        winB.show()
+        assert winB.open_project(rootB) is True
+        chat_idx_b = winB.side.tabs.indexOf(winB.side.chat_panel)
+        assert not winB.side.tabs.isTabEnabled(chat_idx_b)  # pas de clé → grisé
+        proj_menu = next(a.menu() for a in winB.menuBar().actions() if a.text() == tr("menu_project"))
+        assert any(a.text() == tr("menu_chat_config") for a in proj_menu.actions())  # menu dédié présent
+        with patch.object(aichat, "load_credentials", return_value={"api_key": "sk-test", "model": "mistral-small-latest"}), \
+             patch.object(aichat, "list_models", return_value=["mistral-small-latest"]), \
+             patch.object(AIConfigDialog, "exec", lambda self: 1):  # dialogue Chat IA validé (clé enregistrée)
+            winB.open_chat_config()  # doit revalider la clé et activer l'onglet
+            QTest.qWait(150)
+            assert winB.side.tabs.isTabEnabled(chat_idx_b)
+        winB.close_project()
+        tmpB.cleanup()
         # --- i18n : aucune chaîne ne doit contenir d'échappement littéral (\uXXXX) ni manquer ---
         from cocoon.core.i18n import STRINGS
         for lang, table in STRINGS.items():
