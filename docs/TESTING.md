@@ -164,3 +164,4 @@ Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, co
 - [ ] **Pull** : propose un backup avant récupération (créé si Oui), puis rouvre le projet depuis la version cloud
 - [ ] Mauvais code au pull → erreur « code erroné », projet local intact
 - [ ] **Exports avec extension** : si le nom de fichier saisi n'a pas l'extension, elle est ajoutée automatiquement selon le format choisi (« glossaire » → « glossaire.odt », idem PDF/DOCX, manuscrit et glossaire)
+- [ ] **i18n propre** : aucune chaîne affichée ne contient d'échappement littéral (`\uXXXX`) ; la popup de fin d'export affiche « Export terminé : <chemin> » (clé `export_done` présente et formatée)

@@ -1559,6 +1559,14 @@ def run() -> None:
         winX2.close_project()
         tmpX.cleanup()
 
+        # --- i18n : aucune chaîne ne doit contenir d'échappement littéral (\uXXXX) ni manquer ---
+        from cocoon.core.i18n import STRINGS
+        for lang, table in STRINGS.items():
+            for key, value in table.items():
+                assert "\\u" not in value, (lang, key, value)
+        assert "{}" in tr("export_done") and tr("export_done").format("/tmp/x.pdf").endswith("/tmp/x.pdf")
+        assert "définition" in tr("glossary_no_description_title")
+
     print("smoke OK")
 
 
