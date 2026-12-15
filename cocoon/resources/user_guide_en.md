@@ -78,9 +78,13 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 - A cocoon is a folder: copy it to move it to another machine, then « Open a project… ».
 - **No data ever leaves your machine** (except the AI chat if you deliberately paste text into it — see §14).
 
-## 14. AI chat (coming soon)
+## 14. AI chat (Mistral)
 
-- An AI chat panel (Mistral, personal API key entered in the project options) will be available at the bottom right, next to the glossary. The conversation history will be **ephemeral** (lost when the project closes). Not available in this version yet.
+- **« AI chat »** tab in the right panel, at the bottom next to the glossary.
+- **Personal API key**: entered in **Project → Project options** (« Mistral API key » field + model choice). It is stored **outside the cocoon** (system keyring, else `~/.config/cocoon/keys.json`) — **never in `project.json`**, so never versioned with the project.
+- The tab is **greyed out** if the key is missing, invalid or unreachable (the key is validated when the project opens); a status message explains why.
+- Type a question, **Send** (or Enter): the answer appears in the history. **« New session »** clears the conversation.
+- The history is **ephemeral**: memory only, lost when the project closes, never written to disk.
 
 ## 15. Main shortcuts
 

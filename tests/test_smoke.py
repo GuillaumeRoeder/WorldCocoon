@@ -1310,7 +1310,7 @@ def run() -> None:
         assert winE.action_autocomplete in view_menu3.actions() and winE.action_autocomplete.isCheckable()
         assert tr("tab_glossary") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
         assert tr("tab_wiki") in [winE.side.tabs.tabText(i) for i in range(winE.side.tabs.count())]
-        assert winE.side.tabs.count() == 2
+        assert winE.side.tabs.count() == 3  # Wiki, Glossaire, Chat IA
 
         winS = MainWindow()
         winS.show()
@@ -1558,6 +1558,60 @@ def run() -> None:
         assert os.path.exists(out_noext + ".odt") and not os.path.exists(out_noext)
         winX2.close_project()
         tmpX.cleanup()
+
+        # --- Phase 4 : chat IA (Mistral) — onglet grisé sans clé, clé hors cocon, historique éphémère ---
+        import json as _json
+        from pathlib import Path as _Path
+        from cocoon.core import aichat
+        tmpA = tempfile.TemporaryDirectory()
+        rootA = tmpA.name
+        Project.create(rootA, "Chat", "fr")
+        with patch.object(aichat, "_keys_file", return_value=_Path(rootA + "-home") / "keys.json"):
+            aichat.save_credentials(rootA, "sk-test", "mistral-small-latest")
+            creds = aichat.load_credentials(rootA)
+        assert creds["api_key"] == "sk-test" and creds["model"] == "mistral-small-latest"
+        assert "sk-test" not in (_Path(rootA) / "project.json").read_text(encoding="utf-8")  # jamais dans le cocon
+
+        class _FakeResp:
+            def __init__(self, payload):
+                self.payload = payload
+            def read(self):
+                return _json.dumps(self.payload).encode()
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+        with patch("urllib.request.urlopen", return_value=_FakeResp({"choices": [{"message": {"content": "Bonjour !"}}]})):
+            assert aichat.chat("sk-test", "mistral-small-latest", [{"role": "user", "content": "salut"}]) == "Bonjour !"
+        with patch("urllib.request.urlopen", side_effect=Exception("network down")):
+            try:
+                aichat.chat("sk-test", "m", [])
+                assert False
+            except aichat.AIChatError:
+                pass
+
+        winA = MainWindow()
+        winA.show()
+        assert winA.open_project(rootA) is True
+        chat_idx = winA.side.tabs.indexOf(winA.side.chat_panel)
+        assert winA.side.tabs.tabText(chat_idx) == tr("tab_chat")
+        assert not winA.side.tabs.isTabEnabled(chat_idx)  # aucune clé → onglet grisé
+        with patch.object(aichat, "load_credentials", return_value={"api_key": "sk-test", "model": "mistral-small-latest"}), \
+             patch.object(aichat, "list_models", return_value=["mistral-small-latest"]), \
+             patch.object(aichat, "chat", return_value="réponse IA"):
+            winA._setup_chat()
+            QTest.qWait(150)  # le thread de validation active l'onglet
+            assert winA.side.tabs.isTabEnabled(chat_idx)
+            winA.side.chat_panel.input_edit.setText("question ?")
+            winA.side.chat_panel._on_send()
+            QTest.qWait(150)
+            assert "question ?" in winA.side.chat_panel.history_view.toPlainText()
+            assert "réponse IA" in winA.side.chat_panel.history_view.toPlainText()
+            winA.side.chat_panel.new_session()
+            assert winA.side.chat_panel.history_view.toPlainText() == ""
+            winA.close_project()  # fermer le projet ferme la session (éphémère)
+            assert not winA.side.tabs.isTabEnabled(chat_idx)
+        tmpA.cleanup()
 
     print("smoke OK")
 

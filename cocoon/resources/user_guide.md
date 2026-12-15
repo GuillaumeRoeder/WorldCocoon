@@ -78,9 +78,13 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 - Un cocon est un dossier : copiez-le pour le transférer sur une autre machine, puis « Ouvrir un projet… ».
 - **Aucune donnée ne quitte votre machine** (hors chat IA si vous y collez volontairement du texte — voir §14).
 
-## 14. Chat IA (à venir)
+## 14. Chat IA (Mistral)
 
-- Un panneau de chat IA (Mistral, clé API personnelle renseignée dans les options du projet) sera disponible en bas à droite, à côté du glossaire. L'historique de la conversation sera **éphémère** (perdu à la fermeture du projet). Cette fonctionnalité n'est pas encore disponible dans cette version.
+- Onglet **« Chat IA »** dans le panneau droit, en bas à côté du glossaire.
+- **Clé API personnelle** : renseignée dans **Projet → Options du projet** (champ « Clé API Mistral » + choix du modèle). Elle est stockée **hors du cocon** (trousseau système, sinon `~/.config/cocoon/keys.json`) — **jamais dans `project.json`**, donc jamais versionnée avec le projet.
+- L'onglet est **grisé** si la clé est absente, invalide ou non fonctionnelle (la clé est validée à l'ouverture du projet) ; un message d'état explique pourquoi.
+- Tapez une question, **Envoyer** (ou Entrée) : la réponse s'affiche dans l'historique. **« Nouvelle session »** efface la conversation.
+- L'historique est **éphémère** : en mémoire uniquement, perdu à la fermeture du projet, jamais écrit sur le disque.
 
 ## 15. Raccourcis principaux
 

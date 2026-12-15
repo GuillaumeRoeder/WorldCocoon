@@ -5,7 +5,7 @@ import shutil
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QSettings, QSize, Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, QSettings, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QActionGroup, QCloseEvent, QColor, QDesktopServices, QFont, QKeySequence, QShortcut, QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__ as APP_VERSION
-from ..core import backup, cloud as cloud_core, prefs, stats, storage, updater
+from ..core import aichat, backup, cloud as cloud_core, prefs, stats, storage, updater
 from ..core.exporters import build_glossary_document, export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
@@ -93,6 +93,7 @@ def _with_export_extension(path: str, kind: str) -> str:
 
 
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
+    chat_check_finished = Signal(bool, str)  # émis depuis le thread de validation de la clé, reçu dans le thread UI
     """Fenêtre principale : page d'accueil ou éditeur (arbre de nodes + éditeur WYSIWYG + panneau latéral)."""
 
     def __init__(self):
@@ -236,6 +237,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.stack.setCurrentWidget(self.home)
         self._esc_shortcut = QShortcut(QKeySequence("Esc"), self)
         self._esc_shortcut.activated.connect(self._exit_focus_if_active)
+        self.chat_check_finished.connect(self._on_chat_check_finished)
         self._zoom_in_shortcut = QShortcut(QKeySequence.StandardKey.ZoomIn, self)
         self._zoom_in_shortcut.activated.connect(lambda: self._scale_ui(1.25))
         self._zoom_out_shortcut = QShortcut(QKeySequence.StandardKey.ZoomOut, self)
@@ -641,6 +643,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._exit_focus()
         self._refresh_spell_checker()
         self._refresh_glossary()
+        self._setup_chat()
         self._reload_tree()
         self._reload_vrac()
         self.tree.expandAll()
@@ -656,6 +659,39 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._update_status()
         self._refresh_debounced_status()  # calcule le total du projet dès l'ouverture
         return True
+
+    def _setup_chat(self) -> None:
+        """Configure l'onglet Chat IA à l'ouverture du projet : charge la clé (hors cocon), valide-la en arrière-plan
+        (list_models) et n'active le panneau que si la clé fonctionne ; grisé sinon. Historique éphémère."""
+        if self.project is None:
+            self.side.chat_panel.set_send_handler(None)
+            self.side.set_chat_available(False, tr("chat_no_key"))
+            return
+        creds = aichat.load_credentials(self.project.root)
+        if not creds["api_key"]:
+            self.side.chat_panel.set_send_handler(None)
+            self.side.set_chat_available(False, tr("chat_no_key"))
+            return
+
+        def handler(messages):
+            return aichat.chat(creds["api_key"], creds["model"], messages)
+
+        self.side.chat_panel.set_send_handler(handler)
+        self.side.set_chat_available(False, tr("chat_key_invalid"))  # grisé tant que la clé n'est pas validée
+
+        def check():
+            try:
+                aichat.list_models(creds["api_key"])
+                ok, status = True, tr("chat_ready")
+            except Exception:
+                ok, status = False, tr("chat_key_invalid")
+            self.chat_check_finished.emit(ok, status)  # queued vers le thread UI
+
+        threading.Thread(target=check, daemon=True).start()
+
+    def _on_chat_check_finished(self, ok: bool, status: str) -> None:
+        """Réception du résultat de validation de la clé API (thread UI) : active ou laisse grisé l'onglet Chat IA."""
+        self.side.set_chat_available(ok, status)
 
     def _refresh_debounced_status(self) -> None:
         """Recalcul différé (debounce 600 ms via _status_timer) : total du projet (lit tous les documents)
@@ -683,6 +719,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project = None
         self.characters_panel.set_project(None)
         self.side.set_project(None)  # vide aussi les onglets notes (aucun node ouvert)
+        self.side.chat_panel.set_send_handler(None)
+        self.side.chat_panel.new_session()  # historique éphémère : fermer le projet ferme la session
+        self.side.set_chat_available(False, tr("chat_no_key"))
         self.side.set_current_node(None)
         self.current_doc_id = None
         self.current_vrac = None

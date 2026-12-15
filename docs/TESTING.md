@@ -164,3 +164,4 @@ Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, co
 - [ ] **Pull** : propose un backup avant récupération (créé si Oui), puis rouvre le projet depuis la version cloud
 - [ ] Mauvais code au pull → erreur « code erroné », projet local intact
 - [ ] **Exports avec extension** : si le nom de fichier saisi n'a pas l'extension, elle est ajoutée automatiquement selon le format choisi (« glossaire » → « glossaire.odt », idem PDF/DOCX, manuscrit et glossaire)
+- [ ] **Chat IA (Mistral)** : onglet « Chat IA » en bas du panneau droit ; **grisé si aucune clé API** (Projet → Options du projet) ou si la clé est invalide/non fonctionnelle (validée à l'ouverture) ; envoi d'une question → réponse affichée ; « Nouvelle session » efface ; **historique éphémère** (fermer le projet ferme la session) ; la clé est stockée **hors du cocon** (trousseau ou `~/.config/cocoon/keys.json`), jamais dans `project.json`
