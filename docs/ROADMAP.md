@@ -34,3 +34,4 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 ## Backlog / quick wins
 
 - [x] **Titres des actions des menus contextuels trop longs, coupés à la fin** ✅ (fait) : libellés raccourcis (« Nettoyer le texte… », « Créer un parent ») **et** `fit_menu_to_actions()` élargit chaque menu contextuel (éditeur, arbre, vrac, glossaire) à la longueur de son plus long titre d'action.
+- [ ] **Vrac : arborescence trop large qui écrase la zone de texte** : au démarrage, l'arbre du vrac (`vrac_splitter`) devrait occuper une colonne **plus fine** pour laisser plus de place à l'éditeur de droite.
