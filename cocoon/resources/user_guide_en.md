@@ -1,0 +1,93 @@
+# User guide — Cocoon
+
+Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: each project is a plain folder (the "cocoon") that you fully own — copyable, versionable, no cloud, no subscription. Available on **Linux and Windows**.
+
+## 1. Launching Cocoon
+
+- Open Cocoon: the **home page** appears (castle button in the menu bar to get back to it anytime).
+- **Create a project**: pick a root folder first, then a name — the cocoon is created in `<root>/<name>`.
+- **Open a project**: select an existing cocoon folder (no archive needed).
+- **Recent projects**: list on the home page, with backups (▸ button) and right-click to delete a project from disk.
+
+## 2. Manuscript tree
+
+- **« Book »** root (parent of all nodes, cannot be deleted) + always-visible **trash 🗑**.
+- Add nodes (root, child, above/below), create a **parent for a selection**, reorder by **drag & drop**.
+- Right-click: rename, delete (to trash), set a colored **sticker**.
+- A new project starts with a « First note » node.
+
+## 3. Writing
+
+- **WYSIWYG** editor: bold, italic, underline, alignments, font and size, real paragraphs.
+- Writer shortcuts: `---` becomes an em dash (—) ; Enter creates a new paragraph (manuscript-style indent, adjustable).
+- Word/character counts in the status bar (current document + whole project).
+- **Focus mode** (F11 or View menu): full screen, only the editor remains. **Esc exits it** — and if the window was already full screen, it **stays full screen**.
+- Optional typewriter sounds (View menu).
+
+## 4. Comments
+
+- Right-click a **selection** → « Add a comment… » (text + color, yellow by default): the text is highlighted.
+- **Hovering** a commented area shows the comment as a tooltip. If it also contains a **glossary term**, its definition appears right below.
+- Right-click the area → « Delete this comment ». Stored per node, their positions follow text edits.
+
+## 5. Characters
+
+- « Characters » panel under the tree: add a sheet (name, age, description, sticker), open with ▸, delete with ✕ (confirmation).
+- Character names feed the autocompletion and spell checker in the background.
+
+## 6. Notes and Wiki (vrac)
+
+- **Notes of the current node** block at the top of the right panel (named tabs, « + » to add).
+- **Wiki** tab: mini tree of wikinodes (vrac) with its own editor, right-clicks to create/rename/delete.
+
+## 7. Glossary
+
+- **Glossary** tab (right panel): field + « Add » for a new **term** (word or multi-word expression, e.g. « a rabbit »); right-click → « Delete this word ».
+- **Optional description**: select a term, fill the field below — saved in the project (field greyed out while no term is selected).
+- **In the editor**: glossary terms appear **in blue** (typed or autocompleted); on **hover**, a tooltip shows « **term** : description ».
+- **Autocompletion** like a code editor: from 2 letters, a suggestions popup (glossary only); ↑/↓ + Enter/Tab to insert, Esc to close.
+- **Dictionary export**: menu **Export → « Export the glossary… »** → PDF, ODT or DOCX (heading title, sorted entries, bold term, description below).
+- The glossary is **ignored by the spell checker** (no red underline).
+
+## 8. Spell checker (100 % local)
+
+- Mistakes underlined in red ; **right-click** a word: suggestions first, then « Add to dictionary » (per-project personal dictionary).
+- Mini corrector for common confusions (a/à, sa/ça, ou/où, peu/peut…) with contextual hints.
+- Spell checker language chosen per project (View menu → Spell checker language ▸ : FR by default, EN…).
+
+## 9. Search
+
+- Search bar in the editor (View menu) + search across the whole project.
+
+## 10. Statistics
+
+- View menu → Statistics…: words, characters, sentences, lexical richness, readability index (French), dialogue ratio, breakdown by sticker; timestamped history in the cocoon.
+
+## 11. Saving and backups
+
+- **Dynamic saving** (on every change, by default) or **manual** (Ctrl+S) — mode remembered per project.
+- **Backups**: the « Backup » button freezes the project into `backups/` ; opening a backup loads it in memory without touching disk until you save.
+
+## 12. Export
+
+- **Manuscript**: menu Export → « Export manuscript… » → PDF, ODT or DOCX (delimiter between nodes, uniform font/alignment optional).
+- **Glossary**: « Export the glossary… » (see §7).
+
+## 13. Transferring a project / privacy
+
+- A cocoon is a folder: copy it to move it to another machine, then « Open a project… ».
+- **No data ever leaves your machine** (except the AI chat if you deliberately paste text into it — see §14).
+
+## 14. AI chat (coming soon)
+
+- An AI chat panel (Mistral, personal API key entered in the project options) will be available at the bottom right, next to the glossary. The conversation history will be **ephemeral** (lost when the project closes). Not available in this version yet.
+
+## 15. Main shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+S | Save (manual mode) |
+| F11 | Focus mode |
+| Esc | Exit focus mode / close search |
+| Ctrl++ / Ctrl+- / Ctrl+0 | Interface zoom |
+| ↑/↓ + Enter/Tab | Navigate/insert in autocompletion |

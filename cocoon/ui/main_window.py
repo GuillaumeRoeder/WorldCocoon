@@ -374,6 +374,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         menu_cloud = self.menuBar().addMenu(tr("menu_cloud"))
         self.action_cloud_config = menu_cloud.addAction(tr("cloud_config"))
         self.action_cloud_config.triggered.connect(self.open_cloud_config)
+        menu_help = self.menuBar().addMenu(tr("menu_help"))
+        action_guide = menu_help.addAction(tr("help_guide"))
+        action_guide.setShortcut("F1")
+        action_guide.triggered.connect(self.open_help)
         menu_cloud.addSeparator()
         self.action_cloud_push = menu_cloud.addAction(tr("cloud_push"))
         self.action_cloud_push.triggered.connect(self.cloud_push)
@@ -1688,6 +1692,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.project.data["trash"] = trash + trash_extra
         self.project.force_save()
         self._touch()
+
+    def open_help(self) -> None:
+        """Ouvre le manuel utilisateur embarqué (menu Aide → Manuel utilisateur…, F1)."""
+        from .help_dialog import HelpDialog
+
+        dialog = HelpDialog(self)
+        dialog.exec()
 
     def open_export_dialog(self) -> None:
         """Ouvre la popup d'export (format, délimiteur entre nodes, police/alignement uniformes) puis lance l'export choisi."""

@@ -1515,6 +1515,23 @@ def run() -> None:
         winF.close_project()
         tmpF.cleanup()
 
+        # --- manuel utilisateur embarqué, accessible depuis le menu Aide (F1) ---
+        from cocoon.ui.help_dialog import HelpDialog, guide_path, markdown_to_html
+        assert guide_path().exists()
+        winH = MainWindow()
+        winH.show()
+        help_menu = next(a.menu() for a in winH.menuBar().actions() if a.text() == tr("menu_help"))
+        guide_actions = [a for a in help_menu.actions() if a.text() == tr("help_guide")]
+        assert len(guide_actions) == 1 and guide_actions[0].shortcut().toString() == "F1"
+        with patch.object(HelpDialog, "exec", lambda self: 1):
+            winH.open_help()
+        dlg = HelpDialog(winH)
+        text = dlg.browser.toPlainText()
+        assert "Manuel" in text and ("Glossaire" in text or "Glossary" in text) and "F11" in text
+        md = "# Titre\n\n- un\n- deux\n\n**gras** et `code`\n"
+        out = markdown_to_html(md)
+        assert "<h1>Titre</h1>" in out and "<li>un</li>" in out and "<b>gras</b>" in out and "<code>code</code>" in out
+
     print("smoke OK")
 
 
