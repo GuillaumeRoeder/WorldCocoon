@@ -31,6 +31,7 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 
 - Tests de non-régression, maj README/SPECIFICATION, bump de version, builds PyInstaller Linux + Windows via la CI.
 - **Doc utilisateur complète et embarquée** ✅ (fait) : `cocoon/resources/user_guide.md` (FR) / `user_guide_en.md` (EN), 15 sections, accessible dans l'app via **Aide → Manuel utilisateur… (F1)** ; `docs/TUTO.md` pointe vers ces fichiers. À compléter avec le chat IA quand la Phase 4 sera faite.
+- **Règle de process** : le manuel (`user_guide.md` / `user_guide_en.md`) est **toujours mis à jour dans la même branche/PR qui part sur `main` avec la release** — aucune fonctionnalité ne merge sans sa section dans le guide (FR + EN).
 - **Fix plein écran + mode concentration** ✅ (fait) : Échap quitte le mode concentration mais **conserve le plein écran** si la fenêtre y était avant d'y entrer.
 
 ## Backlog / quick wins
