@@ -93,5 +93,6 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 | Ctrl+S | Sauvegarder (mode manuel) |
 | F11 | Mode concentration |
 | Échap | Quitter le mode concentration / fermer la recherche |
+| Ctrl+Z / Ctrl+Maj+Z (ou Ctrl+Y) | Annuler / refaire dans l'éditeur |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Zoom de l'interface |
 | ↑/↓ + Entrée/Tab | Naviguer/insérer dans l'autocomplétion |

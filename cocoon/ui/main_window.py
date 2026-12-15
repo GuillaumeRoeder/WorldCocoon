@@ -182,6 +182,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         )
         self.editor.set_autocompleter(self.autocompleter)
         self.editor.set_glossary_terms(self._glossary_entries_for_editor)
+        # annuler/refaire explicites dans l'éditeur (Ctrl+Maj+Z ne marche pas nativement partout)
+        for seq, slot in (("Ctrl+Z", self.editor.undo), ("Ctrl+Shift+Z", self.editor.redo), ("Ctrl+Y", self.editor.redo)):
+            sc = QShortcut(QKeySequence(seq), self.editor, context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            sc.activated.connect(slot)
         self.editor_container = QWidget()
         self.editor_container.installEventFilter(self)
         editor_layout = QVBoxLayout(self.editor_container)

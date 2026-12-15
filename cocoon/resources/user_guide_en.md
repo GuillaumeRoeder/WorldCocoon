@@ -93,5 +93,6 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 | Ctrl+S | Save (manual mode) |
 | F11 | Focus mode |
 | Esc | Exit focus mode / close search |
+| Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y) | Undo / redo in the editor |
 | Ctrl++ / Ctrl+- / Ctrl+0 | Interface zoom |
 | ↑/↓ + Enter/Tab | Navigate/insert in autocompletion |

@@ -1669,6 +1669,27 @@ def run() -> None:
         assert "{}" in tr("export_done") and tr("export_done").format("/tmp/x.pdf").endswith("/tmp/x.pdf")
         assert "définition" in tr("glossary_no_description_title")
 
+        # --- Ctrl+Z / Ctrl+Maj+Z / Ctrl+Y : annuler / refaire dans l'éditeur ---
+        tmpU = tempfile.TemporaryDirectory()
+        winU = MainWindow()
+        winU.show()
+        pU = Project.create(tmpU.name, "Undo", "fr")
+        nU = pU.add_node(title="Chapitre 1")
+        assert winU.open_project(tmpU.name) is True
+        winU._on_tree_clicked(winU._find_item(nU["id"]), 0)
+        winU.editor.setPlainText("")
+        QTest.keyClicks(winU.editor, "abc")
+        assert winU.editor.toPlainText() == "abc"
+        QTest.keyClick(winU.editor, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # Ctrl+Z
+        assert winU.editor.toPlainText() == ""
+        QTest.keyClick(winU.editor, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)  # Ctrl+Maj+Z
+        assert winU.editor.toPlainText() == "abc"
+        QTest.keyClick(winU.editor, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)  # retour arrière
+        QTest.keyClick(winU.editor, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)  # Ctrl+Y = refaire aussi
+        assert winU.editor.toPlainText() == "abc"
+        winU.close_project()
+        tmpU.cleanup()
+
     print("smoke OK")
 
 
