@@ -1626,8 +1626,8 @@ def run() -> None:
         assert winB.open_project(rootB) is True
         chat_idx_b = winB.side.tabs.indexOf(winB.side.chat_panel)
         assert not winB.side.tabs.isTabEnabled(chat_idx_b)  # pas de clé → grisé
-        proj_menu = next(a.menu() for a in winB.menuBar().actions() if a.text() == tr("menu_project"))
-        assert any(a.text() == tr("menu_chat_config") for a in proj_menu.actions())  # menu dédié présent
+        ai_menu = next(a.menu() for a in winB.menuBar().actions() if a.text() == tr("menu_ai"))
+        assert any(a.text() == tr("menu_chat_config") for a in ai_menu.actions())  # menu IA dédié dans la barre de menu
         with patch.object(aichat, "load_credentials", return_value={"api_key": "sk-test", "model": "mistral-small-latest"}), \
              patch.object(aichat, "list_models", return_value=["mistral-small-latest"]), \
              patch.object(AIConfigDialog, "exec", lambda self: 1):  # dialogue Chat IA validé (clé enregistrée)
