@@ -30,6 +30,8 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 ## Phase 5 — Intégration et release
 
 - Tests de non-régression, maj README/SPECIFICATION, bump de version, builds PyInstaller Linux + Windows via la CI.
+- **Compléter la doc utilisateur** (`docs/TUTO.md`) : glossaire v2 (descriptions, tooltip, termes en bleu, export dictionnaire) + chat IA une fois la Phase 4 faite.
+- **Fix plein écran + mode concentration** ✅ (fait) : Échap quitte le mode concentration mais **conserve le plein écran** si la fenêtre y était avant d'y entrer.
 
 ## Backlog / quick wins
 

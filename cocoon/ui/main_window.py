@@ -99,6 +99,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.backup_save_refused = False
         self._focus_mode = False
         self._focus_sizes: list | None = None
+        self._focus_was_fullscreen = False  # plein écran AVANT le mode concentration : à restaurer à la sortie
         self._loading_doc = False  # True pendant le setHtml d'un node (évite de décaler les commentaires au chargement)
         self._comment_color = "yellow"  # couleur utilisée pour le prochain commentaire ajouté
         self._total_words = 0  # total projet mis en cache (recalculé en debounce, pas à chaque frappe)
@@ -1127,6 +1128,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             return
         self._focus_mode = True
         self._focus_sizes = self.splitter.sizes()
+        self._focus_was_fullscreen = self.isFullScreen()
         self.menuBar().hide()
         self._sync_statusbar()
         self.left_container.hide()
@@ -1136,11 +1138,15 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.action_focus.setChecked(True)
 
     def _exit_focus(self) -> None:
-        """Quitte le mode sans distraction : restaure les widgets masqués, la fenêtre et les tailles du splitter."""
+        """Quitte le mode sans distraction : restaure les widgets masqués, la fenêtre et les tailles du splitter.
+        Si la fenêtre était déjà en plein écran avant le mode concentration, elle y reste (Échap ne quitte QUE le focus)."""
         if not self._focus_mode:
             return
         self._focus_mode = False
-        self.showNormal()
+        if self._focus_was_fullscreen:
+            self.showFullScreen()
+        else:
+            self.showNormal()
         self.menuBar().show()
         self._sync_statusbar()
         self.left_container.show()

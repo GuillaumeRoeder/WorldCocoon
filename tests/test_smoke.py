@@ -1495,6 +1495,25 @@ def run() -> None:
             assert os.path.exists(out) and check(out), kind
         winE2.close_project()
         tmpE.cleanup()
+        # --- fix plein écran : Échap quitte le mode concentration mais conserve le plein écran si la fenêtre y était ---
+        tmpF = tempfile.TemporaryDirectory()
+        winF = MainWindow()
+        winF.show()
+        pF = Project.create(tmpF.name, "Focus", "fr")
+        assert winF.open_project(pF.root) is True
+        winF.showFullScreen()
+        assert winF.isFullScreen()
+        winF._enter_focus()
+        assert winF._focus_mode and winF.isFullScreen()
+        winF._exit_focus_if_active()  # Échap en mode concentration
+        assert not winF._focus_mode and winF.isFullScreen()  # plein écran conservé
+        winF.showNormal()  # la fenêtre quitte le plein écran AVANT le mode concentration
+        assert not winF.isFullScreen()
+        winF._enter_focus()
+        winF._exit_focus_if_active()
+        assert not winF._focus_mode and not winF.isFullScreen()  # cas normal : retour fenêtré
+        winF.close_project()
+        tmpF.cleanup()
 
     print("smoke OK")
 
