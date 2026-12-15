@@ -11,8 +11,9 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 
 ## Phase 2 — Tooltip glossaire dans l'éditeur ✅ (fait)
 
-- Survol d'un terme du glossaire → tooltip avec sa description (terme multi-mots = plus long match autour du curseur).
-- **Un seul QLabel partagé avec le tooltip de commentaire** : priorité **commentaire > glossaire**, délai anti-clignotement (350 ms), masquage sur frappe / sortie du viewport / popup d'autocomplétion ouverte.
+- Survol d'un terme du glossaire → tooltip « **terme en gras** : description » (terme multi-mots = plus long match autour du curseur) ; sur zone commentée : commentaire **puis définition en dessous** dans le même tooltip.
+- **Un seul QLabel partagé avec le tooltip de commentaire**, délai anti-clignotement (350 ms), masquage sur frappe / sortie du viewport / popup d'autocomplétion ouverte.
+- **Termes du glossaire colorés en bleu dans l'éditeur** (`GlossaryHighlighter`), par autocomplétion ou non.
 
 ## Phase 3 — Export du glossaire en document dictionnaire
 

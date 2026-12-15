@@ -247,8 +247,15 @@ class Editor(QTextEdit):
                 self._pending_tip = None
                 color = COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"])
                 tip = self._comment_tooltip()
-                tip.setTextFormat(Qt.TextFormat.PlainText)
-                tip.setText(str(comment["text"]))
+                tip.setTextFormat(Qt.TextFormat.RichText)
+                entry = self.glossary_entry_at(pos)  # définition du glossaire affichée juste en dessous du commentaire
+                if entry is not None:
+                    tip.setText(
+                        f"{escape(str(comment['text']))}<br>"
+                        f"<b>{escape(str(entry.get('term') or ''))}</b> :<br>{escape(str(entry.get('description') or '').strip())}"
+                    )
+                else:
+                    tip.setText(escape(str(comment["text"])))
                 tip.setStyleSheet(
                     f"QLabel {{ background-color: {color}; color: #1a1a1a; padding: 8px; "
                     "border-radius: 4px; font-size: 12pt; }}"

@@ -55,6 +55,7 @@ from .cloud_dialog import CloudDialog
 from .comment_dialog import CommentDialog
 from . import fit_menu_to_actions
 from .editor import Editor
+from .glossary_highlighter import GlossaryHighlighter
 from .export_dialog import ExportDialog
 from .find_bar import FindBar
 from .format_bar import FormatBar
@@ -152,6 +153,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.spell_highlighter = SpellHighlighter(
             self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
         )
+        self.glossary_highlighter = GlossaryHighlighter(self.editor.document(), self._glossary_entries_for_editor)
         self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
@@ -870,8 +872,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         return self.project.get_glossary_entries() if self.project is not None else []
 
     def _refresh_glossary(self) -> None:
-        """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)."""
+        """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)
+        et recolore en bleu les termes du glossaire dans l'éditeur."""
         self.side.refresh_glossary(self.project.get_glossary_entries() if self.project is not None else [])
+        self.glossary_highlighter.rehighlight()
 
     def _on_word_add(self, word: str) -> None:
         """Ajoute un mot au glossaire du projet (onglet Mots) et rafraîchit la liste + la complétion."""

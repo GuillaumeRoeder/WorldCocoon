@@ -1432,11 +1432,20 @@ def run() -> None:
         _hover(winT, 25)
         QTest.qWait(500)
         assert not tip.isVisible()
-        # priorité commentaire : zone commentée sur « un lapin » → tooltip = texte du commentaire (immédiat)
+        # termes du glossaire colorés en bleu dans l'éditeur (tapés ou autocomplétés)
+        from cocoon.ui.glossary_highlighter import GLOSSARY_COLOR
+        winT.editor.setPlainText("Le un lapin mange une carotte")
+        winT.glossary_highlighter.rehighlight()
+        blue = [fr for fr in winT.editor.document().firstBlock().layout().formats()
+                if fr.format.foreground().color() == GLOSSARY_COLOR]
+        assert any(fr.start == 3 and fr.length == 8 for fr in blue)  # « un lapin » en bleu
+        assert not any(fr.start <= 25 < fr.start + fr.length for fr in blue)  # « carotte » reste noir
+        # zone commentée sur « un lapin » : tooltip = commentaire, puis définition du glossaire juste en dessous
         pT.set_comments(t1["id"], [{"id": "c1", "start": 3, "end": 12, "text": "note lapin", "color": "yellow"}])
         winT.editor.set_comments(pT.list_comments(t1["id"]))
         _hover(winT, 8)
-        assert tip.isVisible() and tip.text() == "note lapin"
+        assert tip.isVisible() and "note lapin" in tip.text()
+        assert "<b>un lapin</b> :" in tip.text() and "Petit mammifère" in tip.text()
         # frappe = le tooltip disparaît
         QTest.keyClick(winT.editor, Qt.Key.Key_A)
         assert not tip.isVisible()
