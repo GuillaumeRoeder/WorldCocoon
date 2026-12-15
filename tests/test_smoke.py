@@ -1777,6 +1777,25 @@ def run() -> None:
         winW.close_project()
         tmpW.cleanup()
 
+        # --- page d'accueil : les menus exigeant un projet sont masqués (Projet, IA, Exporter, Son, Cloud) ---
+        tmpM = tempfile.TemporaryDirectory()
+        winM = MainWindow()
+        winM.show()
+        hidden_on_home = ["menu_project", "menu_ai", "menu_export", "menu_sound", "menu_cloud"]
+        visible_on_home = ["menu_file", "menu_view", "menu_help"]
+        for name in hidden_on_home:
+            assert not getattr(winM, name).menuAction().isVisible(), name
+        for name in visible_on_home:
+            assert getattr(winM, name).menuAction().isVisible(), name
+        Project.create(tmpM.name, "Menus", "fr")
+        assert winM.open_project(tmpM.name) is True
+        for name in hidden_on_home:  # projet ouvert → menus réaffichés
+            assert getattr(winM, name).menuAction().isVisible(), name
+        winM.close_project()
+        for name in hidden_on_home:  # retour à l'accueil → masqués à nouveau
+            assert not getattr(winM, name).menuAction().isVisible(), name
+        tmpM.cleanup()
+
     print("smoke OK")
 
 

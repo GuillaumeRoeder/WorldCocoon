@@ -4,7 +4,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 
 ## 1. Launching Cocoon
 
-- Open Cocoon: the **home page** appears (castle button in the menu bar to get back to it anytime).
+- Open Cocoon: the **home page** appears (castle button in the menu bar to get back to it anytime). On the home page, only the menus useful without a project remain visible: **File, Language, View (themes), Help** — Project, AI, Export, Sound and Cloud appear when a project is open.
 - **Create a project**: pick a root folder first, then a name — the cocoon is created in `<root>/<name>`.
 - **Open a project**: select an existing cocoon folder (no archive needed).
 - **Recent projects**: list on the home page, with backups (▸ button) and right-click to delete a project from disk.
