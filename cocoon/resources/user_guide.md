@@ -83,7 +83,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 - Onglet **« Chat IA »** dans le panneau droit, en bas à côté du glossaire.
 - **Clé API personnelle** : renseignée dans **IA → Config…** (champ clé + choix du modèle). Elle est stockée **hors du cocon** (trousseau système, sinon `~/.config/cocoon/keys.json`) — **jamais dans `project.json`**, donc jamais versionnée avec le projet.
 - L'onglet est **grisé** si la clé est absente, invalide ou non fonctionnelle (la clé est validée à l'ouverture du projet) ; un message d'état explique pourquoi.
-- Tapez une question, **Envoyer** (ou Entrée) : la réponse s'affiche dans l'historique. **« Nouvelle session »** efface la conversation.
+- Tapez une question, **Envoyer** (ou Entrée) : votre message apparaît en **bulle bleue à droite**, un indicatif animé **« L'IA réfléchit… »** s'affiche pendant la requête (saisie bloquée), puis la réponse arrive en **bulle grise à gauche**. **« Nouvelle session »** efface la conversation.
 - L'historique est **éphémère** : en mémoire uniquement, perdu à la fermeture du projet, jamais écrit sur le disque.
 
 ## 15. Raccourcis principaux

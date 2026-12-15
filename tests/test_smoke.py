@@ -1605,11 +1605,22 @@ def run() -> None:
             winA._setup_chat()
             QTest.qWait(150)  # le thread de validation active l'onglet
             assert winA.side.tabs.isTabEnabled(chat_idx)
-            winA.side.chat_panel.input_edit.setText("question ?")
-            winA.side.chat_panel._on_send()
-            QTest.qWait(150)
-            assert "question ?" in winA.side.chat_panel.history_view.toPlainText()
-            assert "réponse IA" in winA.side.chat_panel.history_view.toPlainText()
+            import time as _time
+            def _slow_chat(*a, **k):
+                _time.sleep(0.4)
+                return "réponse IA"
+            with patch.object(aichat, "chat", side_effect=_slow_chat):
+                winA.side.chat_panel.input_edit.setText("question ?")
+                winA.side.chat_panel._on_send()
+                # pendant la requête : bulle « vous » + indicatif « L'IA réfléchit… » + saisie bloquée
+                assert "#1a5fb4" in winA.side.chat_panel.history_view.toHtml()  # bulle « vous » en bleu
+                assert tr("chat_thinking") in winA.side.chat_panel.history_view.toPlainText()
+                assert not winA.side.chat_panel.input_edit.isEnabled()
+                QTest.qWait(700)
+                plain = winA.side.chat_panel.history_view.toPlainText()
+                assert "question ?" in plain and "réponse IA" in plain
+                assert tr("chat_thinking") not in plain  # indicatif retiré à la réponse
+                assert winA.side.chat_panel.input_edit.isEnabled()
             winA.side.chat_panel.new_session()
             assert winA.side.chat_panel.history_view.toPlainText() == ""
             winA.close_project()  # fermer le projet ferme la session (éphémère)

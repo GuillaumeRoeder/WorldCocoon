@@ -1,11 +1,13 @@
 """Panneau de chat IA (Mistral) : onglet « Chat IA » du panneau droit, en bas à côté du glossaire.
 
+UX : bulles de conversation (vous à droite en bleu, IA à gauche en gris), indicatif animé
+« L'IA réfléchit… » pendant la requête (pas de streaming : réponse d'un bloc), auto-scroll en bas.
 L'historique est **éphémère** : en mémoire uniquement, « Nouvelle session » l'efface, fermer le projet le perd.
 Le panneau est grisé (désactivé) si la clé API est absente ou non fonctionnelle."""
 
 import threading
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, QTimer
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -18,18 +20,42 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import tr
 
+_USER_BG = "#1a5fb4"
+_USER_FG = "#ffffff"
+_AI_BG = "#f0f0f0"
+_AI_FG = "#1a1a1a"
+_THINKING_FG = "#666666"
+
+
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _bubble(text: str, bg: str, fg: str, align_right: bool) -> str:
+    """Une bulle de message : cellule de tableau colorée, alignée à droite (vous) ou à gauche (IA)."""
+    align = "right" if align_right else "left"
+    return (
+        f"<table width='100%'><tr><td align='{align}'><span style='background-color:{bg}; color:{fg}; "
+        f"padding:6px 10px; border-radius:10px;'>{_escape(text)}</span></td></tr></table>"
+    )
+
 
 class ChatPanel(QWidget):
-    """Onglet chat : historique en lecture seule, champ de saisie + envoi, bouton « nouvelle session », état de la clé."""
+    """Onglet chat : bulles de conversation, champ de saisie + envoi, « nouvelle session », état de la clé,
+    et indicatif « L'IA réfléchit… » animé pendant la requête (réponse non streamée, affichée d'un bloc)."""
 
     answer_received = Signal(str)  # émis depuis le thread réseau, reçu dans le thread UI (queued)
 
     def __init__(self, parent=None):
-        """Construit le panneau ; `send_handler(text, history) -> str` est appelé dans un thread (bloquant)."""
+        """Construit le panneau ; `send_handler(messages) -> str` est appelé dans un thread (bloquant)."""
         super().__init__(parent)
-        self.answer_received.connect(self._on_answer)
         self._history: list = []  # [{'role': 'user'|'assistant', 'content': str}] — éphémère, jamais persisté
         self._send_handler = None
+        self._thinking = False
+        self._dots = 0
+        self._thinking_timer = QTimer(self)  # animation des points « … » pendant la requête
+        self._thinking_timer.timeout.connect(self._tick_thinking)
+        self.answer_received.connect(self._on_answer)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         self.status_label = QLabel()
@@ -66,16 +92,18 @@ class ChatPanel(QWidget):
 
     def new_session(self) -> None:
         """Nouvelle session : efface l'historique en mémoire (rien n'est persisté)."""
+        self._stop_thinking()
         self._history = []
         self.history_view.clear()
 
     def _on_send(self) -> None:
-        """Envoie le message saisi : l'ajoute à l'historique, lance la requête en arrière-plan, affiche la réponse."""
+        """Envoie le message saisi : bulle « vous », indicatif « L'IA réfléchit… », requête en arrière-plan."""
         text = self.input_edit.text().strip()
-        if not text or self._send_handler is None:
+        if not text or self._send_handler is None or self._thinking:
             return
         self.input_edit.clear()
         self._history.append({"role": "user", "content": text})
+        self._start_thinking()
         self._render()
         self.input_edit.setEnabled(False)
         self.send_btn.setEnabled(False)
@@ -90,8 +118,24 @@ class ChatPanel(QWidget):
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _start_thinking(self) -> None:
+        """Démarre l'indicatif animé « L'IA réfléchit… » (un point de plus toutes les 400 ms)."""
+        self._thinking = True
+        self._dots = 0
+        self._thinking_timer.start(400)
+
+    def _stop_thinking(self) -> None:
+        self._thinking = False
+        self._thinking_timer.stop()
+
+    def _tick_thinking(self) -> None:
+        """Fait avancer l'animation des points de l'indicatif de chargement."""
+        self._dots = (self._dots % 3) + 1
+        self._render()
+
     def _on_answer(self, answer: str) -> None:
-        """Réception de la réponse (thread UI) : l'ajoute à l'historique et réactive la saisie."""
+        """Réception de la réponse (thread UI) : retire l'indicatif, ajoute la bulle IA et réactive la saisie."""
+        self._stop_thinking()
         self._history.append({"role": "assistant", "content": answer})
         self._render()
         self.input_edit.setEnabled(True)
@@ -99,12 +143,18 @@ class ChatPanel(QWidget):
         self.input_edit.setFocus()
 
     def _render(self) -> None:
-        """Réaffiche l'historique en mémoire dans la vue (user en gras, assistant normal)."""
+        """Réaffiche l'historique en bulles + l'indicatif de chargement, et scrolle en bas."""
         parts = []
         for msg in self._history:
-            text = msg["content"].replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
             if msg["role"] == "user":
-                parts.append(f"<p><b>{tr('chat_you')} :</b> {text}</p>")
+                parts.append(_bubble(f"{tr('chat_you')} : {msg['content']}", _USER_BG, _USER_FG, True))
             else:
-                parts.append(f"<p><b>{tr('chat_ai')} :</b> {text}</p>")
+                parts.append(_bubble(f"{tr('chat_ai')} : {msg['content']}", _AI_BG, _AI_FG, False))
+        if self._thinking:
+            dots = "." * self._dots
+            parts.append(
+                f"<table width='100%'><tr><td align='left'><i style='color:{_THINKING_FG}'>{_escape(tr('chat_thinking'))}{dots}</i></td></tr></table>"
+            )
         self.history_view.setHtml("<html><body>" + "".join(parts) + "</body></html>")
+        scrollbar = self.history_view.verticalScrollBar()
+        scrollbar.setValue(scrollbar.maximum())
