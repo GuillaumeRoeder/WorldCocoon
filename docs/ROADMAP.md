@@ -9,11 +9,10 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 - Onglet Glossaire : champ « Description du terme (optionnelle) » sous la liste, persisté à l'édition.
 - `get_glossary()` conservé (termes seuls) : autocomplétion et correcteur inchangés.
 
-## Phase 2 — Tooltip glossaire dans l'éditeur
+## Phase 2 — Tooltip glossaire dans l'éditeur ✅ (fait)
 
 - Survol d'un terme du glossaire → tooltip avec sa description (terme multi-mots = plus long match autour du curseur).
-- **Un seul QLabel partagé avec le tooltip de commentaire** : priorité **commentaire > glossaire**, délai anti-clignotement (~300-400 ms), masquage sur frappe / scroll / changement de document / popup d'autocomplétion ouverte.
-- Option : surlignage discret des termes du glossaire dans le texte (désactivable).
+- **Un seul QLabel partagé avec le tooltip de commentaire** : priorité **commentaire > glossaire**, délai anti-clignotement (350 ms), masquage sur frappe / sortie du viewport / popup d'autocomplétion ouverte.
 
 ## Phase 3 — Export du glossaire en document dictionnaire
 
@@ -33,4 +32,4 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 
 ## Backlog / quick wins
 
-- [ ] **Titres des actions des menus contextuels trop longs, coupés à la fin** : raccourcir les libellés des actions des menus clic droit (arbre, éditeur, glossaire, etc.) ou activer l'elide au milieu / widen les menus, pour que l'action reste lisible en entier.
+- [x] **Titres des actions des menus contextuels trop longs, coupés à la fin** ✅ (fait) : libellés raccourcis (« Nettoyer le texte… », « Créer un parent ») et indice du mini-correcteur tronqué à 48 caractères dans le menu clic droit de l'éditeur.

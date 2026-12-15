@@ -167,6 +167,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
         )
         self.editor.set_autocompleter(self.autocompleter)
+        self.editor.set_glossary_terms(self._glossary_entries_for_editor)
         self.editor_container = QWidget()
         self.editor_container.installEventFilter(self)
         editor_layout = QVBoxLayout(self.editor_container)
@@ -863,6 +864,10 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         words = self.project.get_glossary() + self.project.character_names()
         return sorted(set(words), key=str.lower)
 
+    def _glossary_entries_for_editor(self) -> list:
+        """Entrées du glossaire fournies à l'éditeur pour son tooltip de survol (term + description)."""
+        return self.project.get_glossary_entries() if self.project is not None else []
+
     def _refresh_glossary(self) -> None:
         """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)."""
         self.side.refresh_glossary(self.project.get_glossary_entries() if self.project is not None else [])
@@ -1218,6 +1223,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         prev_word, next_word = neighbors_at(block_text, rel_start, len(word))
         fixes = grammar_suggestions(word, prev_word, next_word)
         for suggestion, hint in fixes[:4]:
+            hint = hint if len(hint) <= 48 else hint[:45] + "…"  # indice tronqué : l'action du menu ne doit pas être coupée
             action = menu.addAction(f"{suggestion}  ({hint})")
             action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
         if fixes:

@@ -1384,6 +1384,7 @@ def run() -> None:
         winG.show()
         assert winG.open_project(rootG) is True
         assert winG.side.words_list.count() == 3
+        assert not winG.side.words_description.isEnabled()  # aucun terme sélectionné → champ grisé
         winG.side.words_list.setCurrentRow(2)  # « Tour Sombre » (tri insensible à la casse)
         assert winG.side.words_description.isEnabled()
         assert winG.side.words_description.toPlainText() == "Forteresse du nord"
@@ -1394,8 +1395,58 @@ def run() -> None:
         assert "Givre" in Project.open(rootG).get_glossary()
         winG._on_word_remove("Givre")
         assert "Givre" not in Project.open(rootG).get_glossary()
+        winG.side.words_list.setCurrentRow(-1)  # plus de sélection → champ grisé
+        assert not winG.side.words_description.isEnabled()
         winG.close_project()
         tmpG.cleanup()
+
+        # --- tooltip glossaire dans l'éditeur (survol, priorité commentaire > glossaire) + menus non tronqués ---
+        from PySide6.QtCore import QEvent as _QEvT, QPointF as _QPF
+        from PySide6.QtGui import QMouseEvent as _QME
+
+        def _hover(win, pos):
+            cur = win.editor.textCursor()
+            cur.setPosition(pos)
+            rect = win.editor.cursorRect(cur)
+            ev = _QME(_QEvT.Type.MouseMove, _QPF(rect.center()), _QPF(rect.center()),
+                      Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+            win.editor.eventFilter(win.editor.viewport(), ev)
+
+        tmpT = tempfile.TemporaryDirectory()
+        rootT = tmpT.name
+        pT = Project.create(rootT, "Tooltip", "fr")
+        t1 = pT.add_node(title="Chapitre 1")
+        pT.add_glossary_word("un lapin", "Petit mammifère aux longues oreilles")
+        winT = MainWindow()
+        winT.show()
+        assert winT.open_project(rootT) is True
+        winT._on_tree_clicked(winT._find_item(t1["id"]), 0)
+        winT.editor.setPlainText("Le un lapin mange une carotte")
+        # survol de « lapin » (index 8) : tooltip glossaire après le délai anti-clignotement
+        _hover(winT, 8)
+        QTest.qWait(500)
+        tip = winT.editor._comment_tip
+        assert tip is not None and tip.isVisible()
+        assert "un lapin" in tip.text() and "Petit mammifère" in tip.text()
+        # survol de « carotte » (hors glossaire) : aucun tooltip
+        _hover(winT, 25)
+        QTest.qWait(500)
+        assert not tip.isVisible()
+        # priorité commentaire : zone commentée sur « un lapin » → tooltip = texte du commentaire (immédiat)
+        pT.set_comments(t1["id"], [{"id": "c1", "start": 3, "end": 12, "text": "note lapin", "color": "yellow"}])
+        winT.editor.set_comments(pT.list_comments(t1["id"]))
+        _hover(winT, 8)
+        assert tip.isVisible() and tip.text() == "note lapin"
+        # frappe = le tooltip disparaît
+        QTest.keyClick(winT.editor, Qt.Key.Key_A)
+        assert not tip.isVisible()
+        # libellés des menus contextuels : assez courts pour ne pas être coupés
+        assert len(tr("editor_clean")) <= 25 and len(tr("wrap_selection")) <= 25
+        menu = winT._build_editor_context_menu(winT.editor.rect().center())
+        for a in menu.actions():
+            assert len(a.text()) <= 70, a.text()
+        winT.close_project()
+        tmpT.cleanup()
 
     print("smoke OK")
 

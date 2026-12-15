@@ -1,7 +1,7 @@
 """Éditeur WYSIWYG central (QTextEdit) : conversion live --- → — (tiret cadratin), sons de machine à écrire, compteurs,
 et option « Entrée = nouveau paragraphe avec tabulation » (retrait de première ligne façon manuscrit)."""
 
-from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt, QTimer
 from PySide6.QtGui import QColor, QKeyEvent, QTextCharFormat, QTextCursor
 from PySide6.QtWidgets import QLabel, QTextEdit
 
@@ -23,7 +23,12 @@ class Editor(QTextEdit):
         self._comments: list = []  # commentaires du document courant [{id, start, end, text, color}]
         self._comment_selections: list = []  # extra-selections des commentaires
         self._find_selections: list = []  # extra-selections de la barre de recherche (fusionnées, pas écrasées)
-        self._comment_tip: QLabel | None = None  # tooltip personnalisé (fond = couleur du commentaire)
+        self._comment_tip: QLabel | None = None  # tooltip personnalisé unique (commentaire OU glossaire)
+        self._glossary_getter = None  # callable -> entrées du glossaire [{'term', 'description'}]
+        self._tip_timer = QTimer(self)  # délai anti-clignotement du tooltip glossaire
+        self._tip_timer.setSingleShot(True)
+        self._tip_timer.timeout.connect(self._show_pending_glossary_tip)
+        self._pending_tip: tuple | None = None  # (entry, QPoint global) en attente d'affichage
         self.viewport().installEventFilter(self)
 
     def set_enter_indent(self, enabled: bool) -> None:
@@ -33,6 +38,38 @@ class Editor(QTextEdit):
     def set_autocompleter(self, completer) -> None:
         """Attache un WordAutocompleter (popup de suggestions de mots) à l'éditeur."""
         self._autocompleter = completer
+
+    def set_glossary_terms(self, getter) -> None:
+        """Attache un callable retournant les entrées du glossaire [{'term', 'description'}] pour le tooltip de survol."""
+        self._glossary_getter = getter
+
+    def glossary_entry_at(self, pos: int) -> dict | None:
+        """Retourne l'entrée du glossaire dont le terme (insensible à la casse, multi-mots accepté) couvre la
+        position pos — le plus long match gagne — avec une description non vide ; None sinon."""
+        if self._glossary_getter is None:
+            return None
+        doc = self.document()
+        cursor = QTextCursor(doc)
+        cursor.setPosition(max(0, min(pos, doc.characterCount() - 1)))
+        block = cursor.block()
+        text = block.text()
+        rel = max(0, min(pos - block.position(), len(text)))
+        low = text.lower()
+        best = None
+        for entry in self._glossary_getter() or []:
+            term = str(entry.get("term") or "").strip()
+            if not term or not str(entry.get("description") or "").strip():
+                continue
+            start = 0
+            while True:
+                idx = low.find(term.lower(), start)
+                if idx == -1:
+                    break
+                if idx <= rel < idx + len(term):
+                    if best is None or len(term) > len(best["term"]):
+                        best = entry
+                start = idx + 1
+        return best
 
     def insertFromMimeData(self, source) -> None:
         """Colle en nettoyant le texte brut selon les réglages (retrait tab, lignes vides collapsées)."""
@@ -49,6 +86,7 @@ class Editor(QTextEdit):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         """Gère la frappe : popup de complétion (↑/↓/Entrée/Échap), --- → — (tiret cadratin), tab en début de paragraphe sur Entrée, son éventuel."""
+        self._cancel_pending_tip()  # tout tooltip de survol disparaît dès qu'on tape
         # Ctrl++/Ctrl+-/Ctrl+0 = zoom de l'UI : on ignore la touche ici pour laisser le raccourci fenêtre agir
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier and event.key() in (
             Qt.Key.Key_Plus, Qt.Key.Key_Equal, Qt.Key.Key_Minus, Qt.Key.Key_0,
@@ -163,13 +201,47 @@ class Editor(QTextEdit):
         if self._comment_tip is not None:
             self._comment_tip.hide()
 
+    def _schedule_glossary_tip(self, entry: dict, global_pos: QPoint) -> None:
+        """Programme l'affichage différé du tooltip glossaire (délai anti-clignotement) pour l'entrée donnée."""
+        self._pending_tip = (entry, global_pos)
+        self._tip_timer.start(350)
+
+    def _show_pending_glossary_tip(self) -> None:
+        """Affiche le tooltip glossaire en attente (terme + description) dans le label partagé,
+        sauf si la popup d'autocomplétion est ouverte."""
+        if self._pending_tip is None:
+            return
+        if self._autocompleter is not None and self._autocompleter.popup.isVisible():
+            return
+        entry, global_pos = self._pending_tip
+        self._pending_tip = None
+        term = str(entry.get("term") or "")
+        description = str(entry.get("description") or "").strip()
+        tip = self._comment_tooltip()
+        tip.setText(f"{term}\n{description}")
+        tip.setStyleSheet(
+            "QLabel { background-color: #fff8dc; color: #1a1a1a; padding: 8px; "
+            "border: 1px solid #c9b458; border-radius: 4px; font-size: 11pt; }"
+        )
+        tip.adjustSize()
+        tip.move(global_pos + QPoint(12, 12))
+        tip.show()
+
+    def _cancel_pending_tip(self) -> None:
+        """Annule un tooltip glossaire en attente et masque le tooltip affiché."""
+        self._tip_timer.stop()
+        self._pending_tip = None
+        self._hide_comment_tooltip()
+
     def eventFilter(self, obj, event):
-        """Au survol d'une zone commentée, affiche le commentaire dans un grand tooltip à côté du curseur,
-        sur fond de la couleur du commentaire (QToolTip système ne permet pas ce style : label personnalisé)."""
+        """Au survol : tooltip de commentaire (prioritaire, immédiat) sur une zone commentée, sinon tooltip
+        glossaire (différé) sur un terme du glossaire — même label partagé, jamais les deux en même temps."""
         if obj is self.viewport() and event.type() == QEvent.Type.MouseMove:
             pos = self.cursorForPosition(event.position().toPoint()).position()
             comment = self.comment_at(pos)
             if comment is not None and comment.get("text"):
+                self._tip_timer.stop()
+                self._pending_tip = None
                 color = COMMENT_COLORS.get(comment.get("color"), COMMENT_COLORS["yellow"])
                 tip = self._comment_tooltip()
                 tip.setText(str(comment["text"]))
@@ -181,9 +253,13 @@ class Editor(QTextEdit):
                 tip.move(event.globalPosition().toPoint() + QPoint(12, 12))
                 tip.show()
             else:
-                self._hide_comment_tooltip()
+                entry = self.glossary_entry_at(pos)
+                if entry is not None:
+                    self._schedule_glossary_tip(entry, event.globalPosition().toPoint())
+                else:
+                    self._cancel_pending_tip()
         elif obj is self.viewport() and event.type() == QEvent.Type.Leave:
-            self._hide_comment_tooltip()
+            self._cancel_pending_tip()
         return super().eventFilter(obj, event)
 
     def word_count(self) -> int:
