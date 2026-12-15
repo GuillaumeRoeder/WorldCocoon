@@ -20,11 +20,14 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.i18n import tr
+from .help_dialog import markdown_to_html
 
 _USER_BG = "#1a5fb4"
 _USER_FG = "#ffffff"
+_USER_BORDER = "#174a8f"
 _AI_BG = "#f0f0f0"
 _AI_FG = "#1a1a1a"
+_AI_BORDER = "#c8c8c8"
 _THINKING_FG = "#666666"
 
 
@@ -32,12 +35,17 @@ def _escape(text: str) -> str:
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _bubble(text: str, bg: str, fg: str, align_right: bool) -> str:
-    """Une bulle de message : cellule de tableau colorée, alignée à droite (vous) ou à gauche (IA)."""
+def _bubble(label: str, content_html: str, bg: str, fg: str, border: str, align_right: bool) -> str:
+    """Une bulle façon messagerie : encadré coloré à coins arrondis (80 % de large max), aligné à droite
+    (vous) ou à gauche (IA), avec le nom du locuteur en petit au-dessus du contenu."""
     align = "right" if align_right else "left"
+    label_html = f"<div style='font-size:8pt; font-weight:bold; margin-bottom:2px;'>{_escape(label)}</div>"
     return (
-        f"<table width='100%'><tr><td align='{align}'><span style='background-color:{bg}; color:{fg}; "
-        f"padding:6px 10px; border-radius:10px;'>{_escape(text)}</span></td></tr></table>"
+        f"<table width='100%' cellpadding='0' cellspacing='0'><tr><td align='{align}'>"
+        f"<table width='80%' cellpadding='0' cellspacing='0'><tr>"
+        f"<td style='background-color:{bg}; color:{fg}; border:1px solid {border}; "
+        f"border-radius:12px; padding:8px 12px;'>{label_html}{content_html}</td>"
+        f"</tr></table></td></tr></table><div style='margin-bottom:8px;'></div>"
     )
 
 
@@ -159,14 +167,14 @@ class ChatPanel(QWidget):
         parts = []
         for msg in self._history:
             if msg["role"] == "user":
-                parts.append(_bubble(f"{tr('chat_you')} : {msg['content']}", _USER_BG, _USER_FG, True))
+                # message de l'utilisateur : texte brut échappé (jamais interprété comme du Markdown/HTML)
+                parts.append(_bubble(tr("chat_you"), f"<p style='margin:0;'>{_escape(msg['content'])}</p>", _USER_BG, _USER_FG, _USER_BORDER, True))
             else:
-                parts.append(_bubble(f"{tr('chat_ai')} : {msg['content']}", _AI_BG, _AI_FG, False))
+                # réponse de l'IA : Markdown interprété (gras, titres, listes, tableaux) pour un rendu lisible
+                parts.append(_bubble(tr("chat_ai"), markdown_to_html(msg["content"], fragment=True), _AI_BG, _AI_FG, _AI_BORDER, False))
         if self._thinking:
             dots = "." * self._dots
-            parts.append(
-                f"<table width='100%'><tr><td align='left'><i style='color:{_THINKING_FG}'>{_escape(tr('chat_thinking'))}{dots}</i></td></tr></table>"
-            )
+            parts.append(_bubble(tr("chat_ai"), f"<i>{_escape(tr('chat_thinking'))}{dots}</i>", _AI_BG, _THINKING_FG, _AI_BORDER, False))
         self.history_view.setHtml("<html><body>" + "".join(parts) + "</body></html>")
         scrollbar = self.history_view.verticalScrollBar()
         scrollbar.setValue(scrollbar.maximum())

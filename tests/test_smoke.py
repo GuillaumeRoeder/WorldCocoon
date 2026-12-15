@@ -1608,23 +1608,30 @@ def run() -> None:
             import time as _time
             def _slow_chat(*a, **k):
                 _time.sleep(0.4)
-                return "réponse IA"
+                return "réponse **en gras** avec ### titre"
             with patch.object(aichat, "chat", side_effect=_slow_chat):
-                winA.side.chat_panel.input_edit.setText("question ?")
+                winA.side.chat_panel.input_edit.setText("question **brut** ?")
                 winA.side.chat_panel._on_send()
-                # pendant la requête : bulle « vous » + indicatif « L'IA réfléchit… » + saisie bloquée
-                assert "#1a5fb4" in winA.side.chat_panel.history_view.toHtml()  # bulle « vous » en bleu
+                # pendant la requête : bulle « vous » encadrée + indicatif « L'IA réfléchit… » + saisie bloquée
+                assert "#1a5fb4" in winA.side.chat_panel.history_view.toHtml()  # bulle « vous » bleue
+                from cocoon.ui.chat_panel import _bubble
+                bulle = _bubble("Vous", "<p>x</p>", "#1a5fb4", "#ffffff", "#174a8f", True)
+                assert "border-radius:12px" in bulle and "border:1px solid" in bulle  # encadré coloré façon messagerie
                 assert tr("chat_thinking") in winA.side.chat_panel.history_view.toPlainText()
                 assert not winA.side.chat_panel.input_edit.isEnabled()
                 QTest.qWait(700)
+                html = winA.side.chat_panel.history_view.toHtml()
                 plain = winA.side.chat_panel.history_view.toPlainText()
-                assert "question ?" in plain and "réponse IA" in plain
+                assert "question" in plain and "en gras" in plain and "titre" in plain
+                assert "font-weight" in html  # Markdown de l'IA interprété (gras rendu, plus de **)
+                assert "**en gras**" not in html
+                assert "**brut**" in html  # le message de l'utilisateur reste du texte brut (échappé)
                 assert tr("chat_thinking") not in plain  # indicatif retiré à la réponse
                 assert winA.side.chat_panel.input_edit.isEnabled()
             # « Nouvelle session » demande confirmation : non = conservé, oui = effacé
             with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
                 winA.side.chat_panel._ask_new_session()
-                assert "réponse IA" in winA.side.chat_panel.history_view.toPlainText()
+                assert "en gras" in winA.side.chat_panel.history_view.toPlainText()  # non confirmé → conservé
             with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
                 winA.side.chat_panel._ask_new_session()
                 assert winA.side.chat_panel.history_view.toPlainText() == ""
