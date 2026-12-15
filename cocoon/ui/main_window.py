@@ -53,7 +53,9 @@ from .backup_dialog import BackupDialog
 from .character_panel import CharacterPanel
 from .cloud_dialog import CloudDialog
 from .comment_dialog import CommentDialog
+from . import fit_menu_to_actions
 from .editor import Editor
+from .glossary_highlighter import GlossaryHighlighter
 from .export_dialog import ExportDialog
 from .find_bar import FindBar
 from .format_bar import FormatBar
@@ -151,6 +153,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.spell_highlighter = SpellHighlighter(
             self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
         )
+        self.glossary_highlighter = GlossaryHighlighter(self.editor.document(), self._glossary_entries_for_editor)
         self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
@@ -162,10 +165,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.vrac_edit.textChanged.connect(self._on_vrac_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
+        self.side.wordDescriptionChangedRequested.connect(self._on_word_description_changed)
         self.autocompleter = WordAutocompleter(
             self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
         )
         self.editor.set_autocompleter(self.autocompleter)
+        self.editor.set_glossary_terms(self._glossary_entries_for_editor)
         self.editor_container = QWidget()
         self.editor_container.installEventFilter(self)
         editor_layout = QVBoxLayout(self.editor_container)
@@ -862,9 +867,15 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         words = self.project.get_glossary() + self.project.character_names()
         return sorted(set(words), key=str.lower)
 
+    def _glossary_entries_for_editor(self) -> list:
+        """Entrées du glossaire fournies à l'éditeur pour son tooltip de survol (term + description)."""
+        return self.project.get_glossary_entries() if self.project is not None else []
+
     def _refresh_glossary(self) -> None:
-        """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)."""
-        self.side.refresh_glossary(self.project.get_glossary() if self.project is not None else [])
+        """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)
+        et recolore en bleu les termes du glossaire dans l'éditeur."""
+        self.side.refresh_glossary(self.project.get_glossary_entries() if self.project is not None else [])
+        self.glossary_highlighter.rehighlight()
 
     def _on_word_add(self, word: str) -> None:
         """Ajoute un mot au glossaire du projet (onglet Mots) et rafraîchit la liste + la complétion."""
@@ -878,6 +889,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.project.remove_glossary_word(word)
             self._refresh_glossary()
             self._refresh_spell_checker()
+
+    def _on_word_description_changed(self, term: str, description: str) -> None:
+        """Persiste la description du terme du glossaire (champ sous la liste de l'onglet Mots)."""
+        if self.project is not None:
+            self.project.set_glossary_description(term, description)
 
     def _editing_enabled(self) -> bool:
         """True si un node du projet est actuellement ouvert (sélectionné et hors corbeille) : seul cas où l'on peut écrire."""
@@ -1250,6 +1266,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 action_del.triggered.connect(lambda checked=False, p=cursor_pos: self._remove_comment_at(p))
         standard = self.editor.createStandardContextMenu()
         menu.addActions(standard.actions())
+        fit_menu_to_actions(menu)  # largeur adaptée aux libellés : aucun titre coupé
         return menu
 
     def _request_suggestions_async(self, word: str, menu: QMenu, cursor) -> None:
@@ -1272,6 +1289,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                         action.triggered.connect(lambda checked=False, s=suggestion, c=cursor: self._replace_word(c, s))
                         if first is not None:
                             menu.insertAction(first, action)
+                    fit_menu_to_actions(menu)  # suggestions arrivées en retard : on réajuste la largeur
 
             QTimer.singleShot(0, insert)
 
@@ -1417,6 +1435,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if item is not None and self.tree.is_in_trash(item):
             menu = QMenu(self)
             action_empty = menu.addAction(tr("empty_trash"))
+            fit_menu_to_actions(menu)
             chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
             if chosen == action_empty:
                 self.project.empty_trash()
@@ -1429,6 +1448,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 menu = QMenu(self)
                 action_child = menu.addAction(tr("add_child_node"))
                 action_rename = menu.addAction(tr("rename"))
+                fit_menu_to_actions(menu)
                 chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
                 if chosen == action_child:
                     self._ask_add_node(item.data(0, ROLE_ID))
@@ -1471,6 +1491,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
+        fit_menu_to_actions(menu)
         chosen = menu.exec(self.tree.viewport().mapToGlobal(pos))
         if chosen is None:
             return
@@ -1551,6 +1572,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if item is not None and self.side.vrac_tree.is_in_trash(item):
             menu = QMenu(self)
             action_empty = menu.addAction(tr("empty_trash"))
+            fit_menu_to_actions(menu)
             chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
             if chosen == action_empty:
                 self.project.empty_vrac_trash()
@@ -1563,6 +1585,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 menu = QMenu(self)
                 action_child = menu.addAction(tr("wikinode_child"))
                 action_rename = menu.addAction(tr("rename"))
+                fit_menu_to_actions(menu)
                 chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
                 if chosen == action_child:
                     self._ask_add_vracnode(item.data(0, ROLE_ID))
@@ -1584,6 +1607,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             menu.addSeparator()
             action_rename = menu.addAction(tr("rename"))
             action_delete = menu.addAction(tr("delete"))
+        fit_menu_to_actions(menu)
         chosen = menu.exec(self.side.vrac_tree.viewport().mapToGlobal(pos))
         if chosen is None:
             return

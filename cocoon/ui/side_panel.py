@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QMenu,
+    QPlainTextEdit,
     QPushButton,
     QSplitter,
     QTabWidget,
@@ -19,6 +20,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QTextCharFormat
 
 from ..core.i18n import tr
+from . import fit_menu_to_actions
 from .format_bar import FormatBar
 from .tree_widget import VracTree
 
@@ -43,6 +45,7 @@ class SidePanel(QWidget):
 
     wordAddRequested = Signal(str)
     wordRemoveRequested = Signal(str)
+    wordDescriptionChangedRequested = Signal(str, str)
 
     def __init__(self, parent=None):
         """Construit le panneau : conteneur Notes (en-tête + éditeur rich text) en haut, puis le QTabWidget Wiki / Glossaire en dessous."""
@@ -120,11 +123,20 @@ class SidePanel(QWidget):
         self.words_list = QListWidget()
         self.words_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.words_list.customContextMenuRequested.connect(self._on_words_context_menu)
+        self.words_list.currentItemChanged.connect(self._on_word_selected)
         words_layout.addWidget(self.words_list)
+        self.words_description = QPlainTextEdit()
+        self.words_description.setPlaceholderText(tr("glossary_description_placeholder"))
+        self.words_description.setMaximumHeight(64)
+        self.words_description.setEnabled(False)
+        self.words_description.textChanged.connect(self._emit_description)
+        words_layout.addWidget(self.words_description)
         self.tabs.addTab(words_widget, tr("tab_glossary"))
         self.project = None
         self.current_doc_id: str | None = None  # node dont on affiche les notes
-        self._all_words: list = []  # mots complets du glossaire (avant filtre de recherche)
+        self._all_entries: list = []  # entrées complètes du glossaire {'term', 'description'} (avant filtre de recherche)
+        self._descriptions: dict = {}  # terme (minuscule) -> description
+        self._loading_word = False  # garde-fou : ne pas réémettre la description pendant son chargement
         self._note_editors = {}  # tab_id -> QTextEdit
         self._reloading_tabs = False
 
@@ -156,15 +168,43 @@ class SidePanel(QWidget):
             return
         menu = QMenu(self)
         action_delete = menu.addAction(tr("words_delete"))
+        fit_menu_to_actions(menu)
         if menu.exec(self.words_list.viewport().mapToGlobal(pos)) == action_delete:
             self.wordRemoveRequested.emit(item.text())
 
-    def refresh_glossary(self, words: list) -> None:
-        """Recrée la liste du glossaire « Mots » et réapplique le filtre de recherche en cours."""
-        self._all_words = [str(w) for w in words]
+    def refresh_glossary(self, entries: list) -> None:
+        """Recrée la liste du glossaire « Mots » depuis les entrées {'term', 'description'} du projet
+        et réapplique le filtre de recherche en cours."""
+        self._all_entries = [dict(e) for e in entries]
+        self._descriptions = {str(e.get("term", "")).lower(): str(e.get("description") or "") for e in self._all_entries}
         self.words_list.clear()
-        self.words_list.addItems(self._all_words)
+        self.words_list.addItems([str(e["term"]) for e in self._all_entries])
         self._filter_words(self.words_search.text())
+        self._load_selected_description()
+
+    def _on_word_selected(self, current, previous) -> None:
+        """Charge la description du terme sélectionné dans le champ dédié."""
+        self._load_selected_description()
+
+    def _load_selected_description(self) -> None:
+        """Affiche la description du terme sélectionné (champ désactivé s'il n'y a aucune sélection)."""
+        item = self.words_list.currentItem()
+        term = item.text() if item is not None else ""
+        self._loading_word = True
+        self.words_description.setPlainText(self._descriptions.get(term.lower(), "") if term else "")
+        self.words_description.setEnabled(bool(term))
+        self._loading_word = False
+
+    def _emit_description(self) -> None:
+        """Émet wordDescriptionChangedRequested avec le terme sélectionné et sa description (optionnelle)."""
+        if self._loading_word:
+            return
+        item = self.words_list.currentItem()
+        if item is None:
+            return
+        text = self.words_description.toPlainText().strip()
+        self._descriptions[item.text().lower()] = text
+        self.wordDescriptionChangedRequested.emit(item.text(), text)
 
     def _filter_words(self, text: str) -> None:
         """Filtre en direct les mots affichés selon la recherche (sous-chaîne, insensible à la casse)."""

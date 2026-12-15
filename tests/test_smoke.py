@@ -1358,6 +1358,106 @@ def run() -> None:
         assert clean_text_for_editor(raw, enter_indent=True) == "Para un.\n\n\tPara deux.\n"
         assert clean_text_for_editor(raw, enter_indent=False) == "Para un.\n\nPara deux.\n"
 
+        # --- glossaire v2 : entrées {'term', 'description'}, termes multi-mots, migration de l'ancien format ---
+        tmpG = tempfile.TemporaryDirectory()
+        rootG = tmpG.name
+        pG = Project.create(rootG, "GlossaireV2", "fr")
+        pG.data["glossary"] = ["Aeliana", "Tour Sombre"]  # ancien format (liste de chaînes)
+        assert pG.get_glossary() == ["Aeliana", "Tour Sombre"]
+        entries = pG.get_glossary_entries()
+        assert [e["term"] for e in entries] == ["Aeliana", "Tour Sombre"]
+        assert all(e["description"] == "" for e in entries)
+        assert pG.add_glossary_word("L'épée de cristal", "Artefact légendaire") is True
+        assert pG.add_glossary_word("aeliana") is False  # doublon insensible à la casse
+        assert pG.set_glossary_description("Tour Sombre", "Forteresse du nord") is True
+        assert pG.set_glossary_description("Inconnu", "x") is False
+        entries2 = Project.open(rootG).get_glossary_entries()
+        assert [e["term"] for e in entries2] == ["Aeliana", "L'épée de cristal", "Tour Sombre"]
+        descs = {e["term"]: e["description"] for e in entries2}
+        assert descs["L'épée de cristal"] == "Artefact légendaire"
+        assert descs["Tour Sombre"] == "Forteresse du nord"
+        assert descs["Aeliana"] == ""
+        raw_glossary = storage.load_project(rootG)["glossary"]  # forme normalisée persistée sur le disque
+        assert all(isinstance(e, dict) and set(e) == {"term", "description"} for e in raw_glossary)
+
+        winG = MainWindow()
+        winG.show()
+        assert winG.open_project(rootG) is True
+        assert winG.side.words_list.count() == 3
+        assert not winG.side.words_description.isEnabled()  # aucun terme sélectionné → champ grisé
+        winG.side.words_list.setCurrentRow(2)  # « Tour Sombre » (tri insensible à la casse)
+        assert winG.side.words_description.isEnabled()
+        assert winG.side.words_description.toPlainText() == "Forteresse du nord"
+        winG.side.words_description.setPlainText("Forteresse du nord, assiégée")  # édition → signal → persistance
+        assert {e["term"]: e["description"] for e in Project.open(rootG).get_glossary_entries()}["Tour Sombre"] == "Forteresse du nord, assiégée"
+        winG.side.words_edit.setText("Givre")
+        winG.side.words_add_btn.click()
+        assert "Givre" in Project.open(rootG).get_glossary()
+        winG._on_word_remove("Givre")
+        assert "Givre" not in Project.open(rootG).get_glossary()
+        winG.side.words_list.setCurrentRow(-1)  # plus de sélection → champ grisé
+        assert not winG.side.words_description.isEnabled()
+        winG.close_project()
+        tmpG.cleanup()
+
+        # --- tooltip glossaire dans l'éditeur (survol, priorité commentaire > glossaire) + menus non tronqués ---
+        from PySide6.QtCore import QEvent as _QEvT, QPointF as _QPF
+        from PySide6.QtGui import QMouseEvent as _QME
+
+        def _hover(win, pos):
+            cur = win.editor.textCursor()
+            cur.setPosition(pos)
+            rect = win.editor.cursorRect(cur)
+            ev = _QME(_QEvT.Type.MouseMove, _QPF(rect.center()), _QPF(rect.center()),
+                      Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+            win.editor.eventFilter(win.editor.viewport(), ev)
+
+        tmpT = tempfile.TemporaryDirectory()
+        rootT = tmpT.name
+        pT = Project.create(rootT, "Tooltip", "fr")
+        t1 = pT.add_node(title="Chapitre 1")
+        pT.add_glossary_word("un lapin", "Petit mammifère aux longues oreilles")
+        winT = MainWindow()
+        winT.show()
+        assert winT.open_project(rootT) is True
+        winT._on_tree_clicked(winT._find_item(t1["id"]), 0)
+        winT.editor.setPlainText("Le un lapin mange une carotte")
+        # survol de « lapin » (index 8) : tooltip glossaire après le délai anti-clignotement
+        _hover(winT, 8)
+        QTest.qWait(500)
+        tip = winT.editor._comment_tip
+        assert tip is not None and tip.isVisible()
+        assert "<b>un lapin</b> :" in tip.text() and "Petit mammifère" in tip.text()  # terme en gras, « : », description dessous
+        # survol de « carotte » (hors glossaire) : aucun tooltip
+        _hover(winT, 25)
+        QTest.qWait(500)
+        assert not tip.isVisible()
+        # termes du glossaire colorés en bleu dans l'éditeur (tapés ou autocomplétés)
+        from cocoon.ui.glossary_highlighter import GLOSSARY_COLOR
+        winT.editor.setPlainText("Le un lapin mange une carotte")
+        winT.glossary_highlighter.rehighlight()
+        blue = [fr for fr in winT.editor.document().firstBlock().layout().formats()
+                if fr.format.foreground().color() == GLOSSARY_COLOR]
+        assert any(fr.start == 3 and fr.length == 8 for fr in blue)  # « un lapin » en bleu
+        assert not any(fr.start <= 25 < fr.start + fr.length for fr in blue)  # « carotte » reste noir
+        # zone commentée sur « un lapin » : tooltip = commentaire, puis définition du glossaire juste en dessous
+        pT.set_comments(t1["id"], [{"id": "c1", "start": 3, "end": 12, "text": "note lapin", "color": "yellow"}])
+        winT.editor.set_comments(pT.list_comments(t1["id"]))
+        _hover(winT, 8)
+        assert tip.isVisible() and "note lapin" in tip.text()
+        assert "<b>un lapin</b> :" in tip.text() and "Petit mammifère" in tip.text()
+        # frappe = le tooltip disparaît
+        QTest.keyClick(winT.editor, Qt.Key.Key_A)
+        assert not tip.isVisible()
+        # libellés des menus contextuels raccourcis + menu élargi à la longueur des titres (rien de coupé)
+        assert len(tr("editor_clean")) <= 25 and len(tr("wrap_selection")) <= 25
+        menu = winT._build_editor_context_menu(winT.editor.rect().center())
+        fm = menu.fontMetrics()
+        longest = max((fm.horizontalAdvance(a.text()) for a in menu.actions() if not a.isSeparator()), default=0)
+        assert menu.minimumWidth() >= longest  # largeur minimale adaptée au plus long libellé
+        winT.close_project()
+        tmpT.cleanup()
+
     print("smoke OK")
 
 
