@@ -1475,6 +1475,10 @@ def run() -> None:
         runs_l = block_runs(blocks[2])  # « un lapin » en gras, puis « : description »
         assert runs_l[0][0] == "un lapin" and runs_l[0][1].font().bold()
         assert runs_l[1][0] == " : Petit mammifère aux longues oreilles" and not runs_l[1][1].font().bold()
+        # section finale « sans définition » listant les termes sans description (« Aeliana »)
+        assert blocks[-2].text() == tr("glossary_no_description_title")
+        assert blocks[-2].blockFormat().headingLevel() == 2
+        assert blocks[-1].text() == "• Aeliana"
 
         winE2 = MainWindow()
         winE2.show()
