@@ -12,7 +12,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 ## 2. L'arborescence du manuscrit
 
 - Racine **« Livre »** (parent de tous les nodes, non supprimable) + **corbeille 🗑** toujours visible.
-- Ajoutez des nodes (racine, enfant, au-dessus/en-dessous), créez un **parent pour une sélection**, réorganisez par **glisser-déposer**.
+- Ajoutez des nodes (racine, enfant, au-dessus/en-dessous), créez un **parent pour une sélection**, réorganisez par **glisser-déposer**. **Double-clic ou F2** sur un node = renommage en ligne directement dans l'arbre.
 - Clic droit : renommer, supprimer (vers la corbeille), poser une **pastille** de couleur.
 - Un nouveau projet démarre avec un node « Première note ».
 
@@ -70,7 +70,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 
 ## 12. Exporter
 
-- **Manuscrit** : menu Exporter → « Exporter le manuscrit… » → PDF, ODT ou DOCX (délimiteur entre nodes, police/alignement uniformes en option).
+- **Manuscrit** : menu Exporter → « Exporter le manuscrit… » → **« Aperçu… »** pour prévisualiser le rendu avec les réglages choisis, puis PDF, ODT ou DOCX (délimiteur entre nodes, police/alignement uniformes en option).
 - **Glossaire** : « Exporter le glossaire… » (voir §7).
 
 ## 13. Transférer un projet / confidentialité
@@ -83,7 +83,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 - Onglet **« Chat IA »** dans le panneau droit, en bas à côté du glossaire.
 - **Clé API personnelle** : renseignée dans **IA → Config…** (champ clé + choix du modèle). Elle est stockée **hors du cocon** (trousseau système, sinon `~/.config/cocoon/keys.json`) — **jamais dans `project.json`**, donc jamais versionnée avec le projet.
 - L'onglet est **grisé** si la clé est absente, invalide ou non fonctionnelle (la clé est validée à l'ouverture du projet) ; un message d'état explique pourquoi.
-- Tapez une question, **Envoyer** (ou Entrée) : votre message apparaît en **bulle bleue à droite**, un indicatif animé **« L'IA réfléchit… »** s'affiche pendant la requête (saisie bloquée), puis la réponse arrive en **bulle grise à gauche**, avec son **Markdown interprété** (gras, titres, listes, tableaux lisibles). Vos messages restent en texte brut. **« Nouvelle session »** efface la conversation **après confirmation** (l'historique est éphémère).
+- Tapez une question, **Envoyer** (ou Entrée) : votre message apparaît en **bulle bleue à droite**, un indicatif animé **« L'IA réfléchit… »** s'affiche pendant la requête (saisie bloquée), puis la réponse arrive en **bulle grise à gauche**, avec son **Markdown interprété** (gras, titres, listes, tableaux lisibles) et un lien **« Copier »** dans la bulle pour la mettre dans le presse-papiers. Vos messages restent en texte brut. **« Nouvelle session »** efface la conversation **après confirmation** (l'historique est éphémère).
 - L'historique est **éphémère** : en mémoire uniquement, perdu à la fermeture du projet, jamais écrit sur le disque.
 
 ## 15. Raccourcis principaux

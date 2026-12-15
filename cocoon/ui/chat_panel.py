@@ -7,7 +7,8 @@ Le panneau est grisé (désactivé) si la clé API est absente ou non fonctionne
 
 import threading
 
-from PySide6.QtCore import Signal, QTimer
+from PySide6.QtCore import Signal, QTimer, QUrl
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -72,6 +73,7 @@ class ChatPanel(QWidget):
         layout.addWidget(self.status_label)
         self.history_view = QTextBrowser()
         self.history_view.setOpenLinks(False)
+        self.history_view.anchorClicked.connect(self._on_anchor_clicked)  # liens « Copier » des bulles IA
         layout.addWidget(self.history_view)
         row = QHBoxLayout()
         self.input_edit = QLineEdit()
@@ -138,6 +140,16 @@ class ChatPanel(QWidget):
 
         threading.Thread(target=work, daemon=True).start()
 
+    def _on_anchor_clicked(self, url: QUrl) -> None:
+        """Clic sur le lien « Copier » d'une bulle IA : copie le texte brut de cette réponse dans le presse-papiers."""
+        if url.scheme() == "copy":
+            try:
+                index = int(url.path())
+                text = self._history[index]["content"]
+            except (ValueError, IndexError):
+                return
+            QGuiApplication.clipboard().setText(text)
+
     def _start_thinking(self) -> None:
         """Démarre l'indicatif animé « L'IA réfléchit… » (un point de plus toutes les 400 ms)."""
         self._thinking = True
@@ -165,13 +177,15 @@ class ChatPanel(QWidget):
     def _render(self) -> None:
         """Réaffiche l'historique en bulles + l'indicatif de chargement, et scrolle en bas."""
         parts = []
-        for msg in self._history:
+        for i, msg in enumerate(self._history):
             if msg["role"] == "user":
                 # message de l'utilisateur : texte brut échappé (jamais interprété comme du Markdown/HTML)
                 parts.append(_bubble(tr("chat_you"), f"<p style='margin:0;'>{_escape(msg['content'])}</p>", _USER_BG, _USER_FG, _USER_BORDER, True))
             else:
-                # réponse de l'IA : Markdown interprété (gras, titres, listes, tableaux) pour un rendu lisible
-                parts.append(_bubble(tr("chat_ai"), markdown_to_html(msg["content"], fragment=True), _AI_BG, _AI_FG, _AI_BORDER, False))
+                # réponse de l'IA : Markdown interprété (gras, titres, listes, tableaux) + lien « Copier » de la bulle
+                content = markdown_to_html(msg["content"], fragment=True)
+                copy_link = f"<div style='text-align:right; font-size:8pt;'><a href='copy:{i}' style='color:{_AI_FG};'>{_escape(tr('chat_copy'))}</a></div>"
+                parts.append(_bubble(tr("chat_ai"), content + copy_link, _AI_BG, _AI_FG, _AI_BORDER, False))
         if self._thinking:
             dots = "." * self._dots
             parts.append(_bubble(tr("chat_ai"), f"<i>{_escape(tr('chat_thinking'))}{dots}</i>", _AI_BG, _THINKING_FG, _AI_BORDER, False))

@@ -1731,6 +1731,52 @@ def run() -> None:
         winC.close_project()
         tmpC.cleanup()
 
+        # --- UX trio : aperçu avant export, F2 renommage inline, « Copier » sur bulle IA ---
+        from PySide6.QtCore import QUrl as _QUrl
+        from PySide6.QtGui import QGuiApplication as _QGuiApp
+        from cocoon.ui.export_dialog import ExportDialog, PreviewDialog
+        tmpW = tempfile.TemporaryDirectory()
+        rootW = tmpW.name
+        pW = Project.create(rootW, "UX", "fr")
+        nW = pW.add_node(title="Chapitre 1")
+        storage.write_document(rootW, nW["id"], "<p>Il était une fois</p>")
+        winW = MainWindow()
+        winW.show()
+        assert winW.open_project(rootW) is True
+        winW._on_tree_clicked(winW._find_item(nW["id"]), 0)
+        # aperçu avant export : le bouton « Aperçu… » construit le manuscrit et l'affiche
+        dlgW = ExportDialog(winW, preview_handler=lambda: winW._build_preview(dlgW))
+        assert dlgW.preview_btn.isEnabled()
+        with patch.object(PreviewDialog, "exec", return_value=1) as _prev_exec:
+            dlgW._show_preview()
+        assert _prev_exec.called
+        # F2 = renommage inline du node sélectionné (comme le double-clic)
+        winW.tree.setCurrentItem(winW._find_item(nW["id"]))
+        winW._on_tree_double_clicked(winW.tree.currentItem(), 0)
+        assert winW._inline_edit_id == nW["id"]
+        item = winW._find_item(nW["id"])
+        item.setText(0, "Prologue")
+        winW._on_tree_item_changed(item, 0)
+        assert winW.project.find(nW["id"])["title"] == "Prologue"
+        assert Project.open(rootW).find(nW["id"])["title"] == "Prologue"  # persisté sur disque
+        # « Copier » sur une bulle IA : lien copy:N dans le HTML, clic → presse-papiers
+        from cocoon.core import aichat as _aichat
+        with patch.object(_aichat, "load_credentials", return_value={"api_key": "sk", "model": "m"}), \
+             patch.object(_aichat, "list_models", return_value=["m"]), \
+             patch.object(_aichat, "chat", return_value="réponse à copier"):
+            winW._setup_chat()
+            QTest.qWait(150)
+            winW.side.chat_panel.input_edit.setText("q")
+            winW.side.chat_panel._on_send()
+            QTest.qWait(150)
+            html = winW.side.chat_panel.history_view.toHtml()
+            assert "copy:1" in html and tr("chat_copy") in html
+            _QGuiApp.clipboard().setText("")
+            winW.side.chat_panel._on_anchor_clicked(_QUrl("copy:1"))
+            assert _QGuiApp.clipboard().text() == "réponse à copier"
+        winW.close_project()
+        tmpW.cleanup()
+
     print("smoke OK")
 
 
