@@ -1358,6 +1358,45 @@ def run() -> None:
         assert clean_text_for_editor(raw, enter_indent=True) == "Para un.\n\n\tPara deux.\n"
         assert clean_text_for_editor(raw, enter_indent=False) == "Para un.\n\nPara deux.\n"
 
+        # --- glossaire v2 : entrées {'term', 'description'}, termes multi-mots, migration de l'ancien format ---
+        tmpG = tempfile.TemporaryDirectory()
+        rootG = tmpG.name
+        pG = Project.create(rootG, "GlossaireV2", "fr")
+        pG.data["glossary"] = ["Aeliana", "Tour Sombre"]  # ancien format (liste de chaînes)
+        assert pG.get_glossary() == ["Aeliana", "Tour Sombre"]
+        entries = pG.get_glossary_entries()
+        assert [e["term"] for e in entries] == ["Aeliana", "Tour Sombre"]
+        assert all(e["description"] == "" for e in entries)
+        assert pG.add_glossary_word("L'épée de cristal", "Artefact légendaire") is True
+        assert pG.add_glossary_word("aeliana") is False  # doublon insensible à la casse
+        assert pG.set_glossary_description("Tour Sombre", "Forteresse du nord") is True
+        assert pG.set_glossary_description("Inconnu", "x") is False
+        entries2 = Project.open(rootG).get_glossary_entries()
+        assert [e["term"] for e in entries2] == ["Aeliana", "L'épée de cristal", "Tour Sombre"]
+        descs = {e["term"]: e["description"] for e in entries2}
+        assert descs["L'épée de cristal"] == "Artefact légendaire"
+        assert descs["Tour Sombre"] == "Forteresse du nord"
+        assert descs["Aeliana"] == ""
+        raw_glossary = storage.load_project(rootG)["glossary"]  # forme normalisée persistée sur le disque
+        assert all(isinstance(e, dict) and set(e) == {"term", "description"} for e in raw_glossary)
+
+        winG = MainWindow()
+        winG.show()
+        assert winG.open_project(rootG) is True
+        assert winG.side.words_list.count() == 3
+        winG.side.words_list.setCurrentRow(2)  # « Tour Sombre » (tri insensible à la casse)
+        assert winG.side.words_description.isEnabled()
+        assert winG.side.words_description.toPlainText() == "Forteresse du nord"
+        winG.side.words_description.setPlainText("Forteresse du nord, assiégée")  # édition → signal → persistance
+        assert {e["term"]: e["description"] for e in Project.open(rootG).get_glossary_entries()}["Tour Sombre"] == "Forteresse du nord, assiégée"
+        winG.side.words_edit.setText("Givre")
+        winG.side.words_add_btn.click()
+        assert "Givre" in Project.open(rootG).get_glossary()
+        winG._on_word_remove("Givre")
+        assert "Givre" not in Project.open(rootG).get_glossary()
+        winG.close_project()
+        tmpG.cleanup()
+
     print("smoke OK")
 
 

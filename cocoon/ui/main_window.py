@@ -162,6 +162,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.side.vrac_edit.textChanged.connect(self._on_vrac_note_changed)
         self.side.wordAddRequested.connect(self._on_word_add)
         self.side.wordRemoveRequested.connect(self._on_word_remove)
+        self.side.wordDescriptionChangedRequested.connect(self._on_word_description_changed)
         self.autocompleter = WordAutocompleter(
             self.editor, self._autocomplete_words, prefs.ac_enabled, prefs.ac_min_chars
         )
@@ -864,7 +865,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
 
     def _refresh_glossary(self) -> None:
         """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)."""
-        self.side.refresh_glossary(self.project.get_glossary() if self.project is not None else [])
+        self.side.refresh_glossary(self.project.get_glossary_entries() if self.project is not None else [])
 
     def _on_word_add(self, word: str) -> None:
         """Ajoute un mot au glossaire du projet (onglet Mots) et rafraîchit la liste + la complétion."""
@@ -878,6 +879,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self.project.remove_glossary_word(word)
             self._refresh_glossary()
             self._refresh_spell_checker()
+
+    def _on_word_description_changed(self, term: str, description: str) -> None:
+        """Persiste la description du terme du glossaire (champ sous la liste de l'onglet Mots)."""
+        if self.project is not None:
+            self.project.set_glossary_description(term, description)
 
     def _editing_enabled(self) -> bool:
         """True si un node du projet est actuellement ouvert (sélectionné et hors corbeille) : seul cas où l'on peut écrire."""

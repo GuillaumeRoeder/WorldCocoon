@@ -237,10 +237,38 @@ class Project:
         self.data["tab_stop_cm"] = round(cm, 2)
         self.save()
 
+    def _glossary_entries_raw(self) -> list:
+        """Entrées brutes du glossaire normalisées en {'term', 'description'} : migre à la volée l'ancien
+        format (liste de chaînes) sans réécrire le disque — la forme normalisée est persistée à la
+        prochaine modification du glossaire."""
+        entries = []
+        for item in self.data.get("glossary", []):
+            if isinstance(item, dict):
+                term = str(item.get("term") or "").strip()
+                description = str(item.get("description") or "")
+            else:
+                term, description = str(item or "").strip(), ""
+            if term:
+                entries.append({"term": term, "description": description})
+        return entries
+
+    def get_glossary_entries(self) -> list:
+        """Entrées du glossaire triées (insensible à la casse, doublons supprimés) : liste de
+        {'term': str, 'description': str}. Le terme peut être une expression de plusieurs mots ;
+        la description est optionnelle (vide par défaut)."""
+        seen = set()
+        unique = []
+        for entry in self._glossary_entries_raw():
+            key = entry["term"].lower()
+            if key not in seen:
+                seen.add(key)
+                unique.append(entry)
+        return sorted(unique, key=lambda e: e["term"].lower())
+
     def get_glossary(self) -> list:
-        """Retourne le glossaire « Mots » du projet (liste triée de mots uniques, insensible à la casse)."""
-        words = [str(w) for w in self.data.get("glossary", []) if str(w).strip()]
-        return sorted(set(words), key=str.lower)
+        """Termes du glossaire « Mots » du projet (liste triée de chaînes uniques, insensible à la casse) :
+        source de l'autocomplétion et du correcteur."""
+        return [entry["term"] for entry in self.get_glossary_entries()]
 
     def character_names(self) -> list:
         """Noms des personnages du projet (fond) : automatiquement connus du glossaire fonctionnel
@@ -248,24 +276,36 @@ class Project:
         names = [str(c.get("name") or "").strip() for c in self.list_characters()]
         return sorted({n for n in names if n}, key=str.lower)
 
-    def add_glossary_word(self, word: str) -> bool:
-        """Ajoute un mot au glossaire (persisté dans project.json) ; retourne False si vide ou déjà présent."""
+    def add_glossary_word(self, word: str, description: str = "") -> bool:
+        """Ajoute un terme au glossaire (persisté dans project.json) ; retourne False si vide ou déjà présent.
+        Le terme peut être une expression de plusieurs mots ; la description est optionnelle."""
         word = (word or "").strip()
         if not word:
             return False
-        glossary = self.get_glossary()
-        if word.lower() in {w.lower() for w in glossary}:
+        entries = self.get_glossary_entries()
+        if word.lower() in {e["term"].lower() for e in entries}:
             return False
-        glossary.append(word)
-        glossary.sort(key=str.lower)
-        self.data["glossary"] = glossary
+        entries.append({"term": word, "description": (description or "").strip()})
+        entries.sort(key=lambda e: e["term"].lower())
+        self.data["glossary"] = entries
         self.save()
         return True
 
+    def set_glossary_description(self, term: str, description: str) -> bool:
+        """Persiste la description d'un terme du glossaire ; retourne False si le terme est absent."""
+        entries = self.get_glossary_entries()
+        for entry in entries:
+            if entry["term"].lower() == (term or "").lower():
+                entry["description"] = (description or "").strip()
+                self.data["glossary"] = entries
+                self.save()
+                return True
+        return False
+
     def remove_glossary_word(self, word: str) -> None:
-        """Retire un mot du glossaire (persisté)."""
-        glossary = [w for w in self.get_glossary() if w.lower() != (word or "").lower()]
-        self.data["glossary"] = glossary
+        """Retire un terme du glossaire (persisté)."""
+        entries = [e for e in self.get_glossary_entries() if e["term"].lower() != (word or "").lower()]
+        self.data["glossary"] = entries
         self.save()
 
     def list_node_notes(self, doc_id: str) -> list:
