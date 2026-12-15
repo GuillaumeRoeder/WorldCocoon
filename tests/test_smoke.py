@@ -1690,6 +1690,17 @@ def run() -> None:
         winU.close_project()
         tmpU.cleanup()
 
+        # --- vrac : l'arborescence démarre plus fine que la zone de texte ---
+        tmpV = tempfile.TemporaryDirectory()
+        winV = MainWindow()
+        winV.show()
+        Project.create(tmpV.name, "Vrac", "fr")
+        assert winV.open_project(tmpV.name) is True
+        sizes = winV.side.vrac_splitter.sizes()
+        assert sizes[0] < sizes[1]  # arbre (gauche) plus étroit que l'éditeur (droite)
+        winV.close_project()
+        tmpV.cleanup()
+
     print("smoke OK")
 
 
