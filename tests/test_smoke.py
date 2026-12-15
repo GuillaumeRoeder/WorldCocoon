@@ -1701,6 +1701,36 @@ def run() -> None:
         winV.close_project()
         tmpV.cleanup()
 
+        # --- tooltip fiche personnage au survol du nom dans l'éditeur ---
+        tmpC = tempfile.TemporaryDirectory()
+        rootC = tmpC.name
+        pC = Project.create(rootC, "Perso", "fr")
+        nC = pC.add_node(title="Chapitre 1")
+        pC.add_character(name="Aeliana", age="32", description="Chevalière errante du nord")
+        winC = MainWindow()
+        winC.show()
+        assert winC.open_project(rootC) is True
+        winC._on_tree_clicked(winC._find_item(nC["id"]), 0)
+        winC.editor.setPlainText("Aeliana arrive au camp")
+        cur = winC.editor.textCursor()
+        cur.setPosition(3)  # sur « Aeliana »
+        rect = winC.editor.cursorRect(cur)
+        ev = _QME(_QEvT.Type.MouseMove, _QPF(rect.center()), _QPF(rect.center()),
+                  Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier)
+        winC.editor.eventFilter(winC.editor.viewport(), ev)
+        QTest.qWait(500)
+        tip = winC.editor._comment_tip
+        assert tip is not None and tip.isVisible()
+        assert "<b>Aeliana</b> :" in tip.text() and "Chevalière errante du nord" in tip.text() and "32" in tip.text()
+        # les noms de personnages sont connus du glossaire fonctionnel : ils sont aussi surlignés en bleu
+        from cocoon.ui.glossary_highlighter import GLOSSARY_COLOR
+        winC.glossary_highlighter.rehighlight()
+        blue = [fr for fr in winC.editor.document().firstBlock().layout().formats()
+                if fr.format.foreground().color() == GLOSSARY_COLOR]
+        assert any(fr.start <= 3 < fr.start + fr.length for fr in blue)  # « Aeliana » en bleu
+        winC.close_project()
+        tmpC.cleanup()
+
     print("smoke OK")
 
 

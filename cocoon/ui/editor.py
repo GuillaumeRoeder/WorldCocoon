@@ -26,7 +26,7 @@ class Editor(QTextEdit):
         self._comment_selections: list = []  # extra-selections des commentaires
         self._find_selections: list = []  # extra-selections de la barre de recherche (fusionnées, pas écrasées)
         self._comment_tip: QLabel | None = None  # tooltip personnalisé unique (commentaire OU glossaire)
-        self._glossary_getter = None  # callable -> entrées du glossaire [{'term', 'description'}]
+        self._glossary_getter = None  # callable -> entrées « termes » [{'term', 'description'}] (glossaire + personnages)
         self._tip_timer = QTimer(self)  # délai anti-clignotement du tooltip glossaire
         self._tip_timer.setSingleShot(True)
         self._tip_timer.timeout.connect(self._show_pending_glossary_tip)
@@ -42,13 +42,14 @@ class Editor(QTextEdit):
         self._autocompleter = completer
 
     def set_glossary_terms(self, getter) -> None:
-        """Attache un callable retournant les entrées du glossaire [{'term', 'description'}] pour le tooltip de survol."""
+        """Attache un callable retournant les entrées « termes » [{'term', 'description'}] pour le tooltip de survol
+        et le surlignage bleu : glossaire + noms de personnages (déjà connus du glossaire fonctionnel)."""
         self._glossary_getter = getter
 
-    def glossary_entry_at(self, pos: int) -> dict | None:
-        """Retourne l'entrée du glossaire dont le terme (insensible à la casse, multi-mots accepté) couvre la
-        position pos — le plus long match gagne — avec une description non vide ; None sinon."""
-        if self._glossary_getter is None:
+    def _entry_at(self, pos: int, getter) -> dict | None:
+        """Retourne l'entrée dont le terme (insensible à la casse, multi-mots accepté) couvre la position pos —
+        le plus long match gagne — avec un texte non vide ; None sinon."""
+        if getter is None:
             return None
         doc = self.document()
         cursor = QTextCursor(doc)
@@ -58,7 +59,7 @@ class Editor(QTextEdit):
         rel = max(0, min(pos - block.position(), len(text)))
         low = text.lower()
         best = None
-        for entry in self._glossary_getter() or []:
+        for entry in getter() or []:
             term = str(entry.get("term") or "").strip()
             if not term or not str(entry.get("description") or "").strip():
                 continue
@@ -72,6 +73,10 @@ class Editor(QTextEdit):
                         best = entry
                 start = idx + 1
         return best
+
+    def glossary_entry_at(self, pos: int) -> dict | None:
+        """Entrée « terme » (glossaire + personnages) à la position pos (voir _entry_at)."""
+        return self._entry_at(pos, self._glossary_getter)
 
     def insertFromMimeData(self, source) -> None:
         """Colle en nettoyant le texte brut selon les réglages (retrait tab, lignes vides collapsées)."""

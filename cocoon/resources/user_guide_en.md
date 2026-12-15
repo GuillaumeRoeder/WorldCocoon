@@ -33,7 +33,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 ## 5. Characters
 
 - « Characters » panel under the tree: add a sheet (name, age, description, sticker), open with ▸, delete with ✕ (confirmation).
-- Character names feed the autocompletion and spell checker in the background.
+- Character names are **known to the functional glossary**: autocompletion, spell checker, **blue highlight in the editor**, and on **hovering the name**, the tooltip shows the **sheet** (« Age: … — description »).
 
 ## 6. Notes and Wiki (vrac)
 

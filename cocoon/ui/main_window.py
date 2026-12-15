@@ -930,8 +930,24 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         return sorted(set(words), key=str.lower)
 
     def _glossary_entries_for_editor(self) -> list:
-        """Entrées du glossaire fournies à l'éditeur pour son tooltip de survol (term + description)."""
-        return self.project.get_glossary_entries() if self.project is not None else []
+        """Entrées « termes » fournies à l'éditeur (tooltip de survol + surlignage bleu) : le glossaire
+        + les noms de personnages, déjà connus du glossaire fonctionnel — au survol d'un nom de personnage,
+        c'est la description de sa fiche (âge + description) qui s'affiche."""
+        if self.project is None:
+            return []
+        entries = [dict(e) for e in self.project.get_glossary_entries()]
+        for c in self.project.list_characters():
+            name = str(c.get("name") or "").strip()
+            if not name:
+                continue
+            parts = []
+            if str(c.get("age") or "").strip():
+                parts.append(f"{tr('char_age')} {str(c['age']).strip()}")
+            if str(c.get("description") or "").strip():
+                parts.append(str(c["description"]).strip())
+            if parts:
+                entries.append({"term": name, "description": " — ".join(parts)})
+        return sorted(entries, key=lambda e: str(e["term"]).lower())
 
     def _refresh_glossary(self) -> None:
         """Recharge l'onglet Mots depuis le glossaire du projet (source unique de l'autocomplétion)

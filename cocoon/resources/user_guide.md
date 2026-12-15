@@ -33,7 +33,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 ## 5. Personnages
 
 - Panneau « Personnages » sous l'arbre : ajouter une fiche (nom, âge, description, pastille), ouvrir avec ▸, supprimer avec ✕ (confirmation).
-- Les noms des personnages alimentent l'autocomplétion et le correcteur en fond.
+- Les noms des personnages sont **connus du glossaire fonctionnel** : autocomplétion, correcteur, **surlignage bleu dans l'éditeur**, et au **survol du nom**, la tooltip affiche la **fiche** (« Âge : … — description »).
 
 ## 6. Notes et Wiki (vrac)
 
