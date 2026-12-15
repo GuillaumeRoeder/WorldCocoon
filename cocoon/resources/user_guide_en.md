@@ -83,7 +83,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 - **« AI chat »** tab in the right panel, at the bottom next to the glossary.
 - **Personal API key**: entered in **AI → Config…** (key field + model choice). It is stored **outside the cocoon** (system keyring, else `~/.config/cocoon/keys.json`) — **never in `project.json`**, so never versioned with the project.
 - The tab is **greyed out** if the key is missing, invalid or unreachable (the key is validated when the project opens); a status message explains why.
-- Type a question, **Send** (or Enter): your message appears as a **blue bubble on the right**, an animated **« AI is thinking… »** indicator shows while waiting (input locked), then the answer arrives as a **grey bubble on the left**. **« New session »** clears the conversation.
+- Type a question, **Send** (or Enter): your message appears as a **blue bubble on the right**, an animated **« AI is thinking… »** indicator shows while waiting (input locked), then the answer arrives as a **grey bubble on the left**. **« New session »** clears the conversation **after confirmation** (history is ephemeral).
 - The history is **ephemeral**: memory only, lost when the project closes, never written to disk.
 
 ## 15. Main shortcuts

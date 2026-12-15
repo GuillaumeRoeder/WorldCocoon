@@ -1621,6 +1621,13 @@ def run() -> None:
                 assert "question ?" in plain and "réponse IA" in plain
                 assert tr("chat_thinking") not in plain  # indicatif retiré à la réponse
                 assert winA.side.chat_panel.input_edit.isEnabled()
+            # « Nouvelle session » demande confirmation : non = conservé, oui = effacé
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+                winA.side.chat_panel._ask_new_session()
+                assert "réponse IA" in winA.side.chat_panel.history_view.toPlainText()
+            with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+                winA.side.chat_panel._ask_new_session()
+                assert winA.side.chat_panel.history_view.toPlainText() == ""
             winA.side.chat_panel.new_session()
             assert winA.side.chat_panel.history_view.toPlainText() == ""
             winA.close_project()  # fermer le projet ferme la session (éphémère)

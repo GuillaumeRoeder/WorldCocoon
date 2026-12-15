@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QTextBrowser,
     QVBoxLayout,
@@ -74,7 +75,7 @@ class ChatPanel(QWidget):
         row.addWidget(self.send_btn)
         layout.addLayout(row)
         self.new_session_btn = QPushButton(tr("chat_new_session"))
-        self.new_session_btn.clicked.connect(self.new_session)
+        self.new_session_btn.clicked.connect(self._ask_new_session)
         layout.addWidget(self.new_session_btn)
         self.set_chat_available(False, tr("chat_no_key"))
 
@@ -88,6 +89,17 @@ class ChatPanel(QWidget):
         for w in (self.input_edit, self.send_btn, self.new_session_btn):
             w.setEnabled(available)
         if not available:
+            self.new_session()
+
+    def _ask_new_session(self) -> None:
+        """Bouton « Nouvelle session » : demande confirmation avant d'effacer la conversation en cours."""
+        if not self._history:
+            return
+        answer = QMessageBox.question(
+            self, tr("chat_new_session"), tr("chat_confirm_new_session"),
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
             self.new_session()
 
     def new_session(self) -> None:
