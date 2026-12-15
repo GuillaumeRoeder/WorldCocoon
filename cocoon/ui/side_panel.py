@@ -99,6 +99,8 @@ class SidePanel(QWidget):
         self.vrac_splitter.setStretchFactor(0, 0)
         self.vrac_splitter.setStretchFactor(1, 1)
         layout.addWidget(self.vrac_splitter)
+        # au démarrage, l'arbre du vrac démarre FIN (colonne étroite) pour laisser la place à l'éditeur de texte
+        self.vrac_splitter.setSizes([170, 630])
         self.tabs.addTab(vrac_widget, tr("tab_wiki"))
         self._vrac_tree_visible = True
         self._vrac_sizes = None
