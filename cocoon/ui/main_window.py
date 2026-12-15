@@ -83,6 +83,15 @@ def _menu_label(text: str, limit: int = MENU_LABEL_MAX) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
+EXPORT_EXTENSIONS = {"pdf": ".pdf", "odt": ".odt", "docx": ".docx"}
+
+
+def _with_export_extension(path: str, kind: str) -> str:
+    """Ajoute l'extension du format si le chemin saisi ne la comporte pas (« glossaire » → « glossaire.odt »)."""
+    ext = EXPORT_EXTENSIONS.get(kind, "")
+    return path if not ext or path.lower().endswith(ext) else path + ext
+
+
 class MainWindow(QMainWindow, SearchMixin, BoardMixin):
     """Fenêtre principale : page d'accueil ou éditeur (arbre de nodes + éditeur WYSIWYG + panneau latéral)."""
 
@@ -1719,6 +1728,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export"), default_name, filters[kind], options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
+        path = _with_export_extension(path, kind)
         manuscript = build_manuscript(self.project, self.pending_docs, delimiter)
         if uniform:
             apply_uniform_format(manuscript, uniform.get("family"), uniform.get("point_size"), uniform.get("alignment"))
@@ -1750,6 +1760,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         path, _selected = QFileDialog.getSaveFileName(self, tr("menu_export_glossary"), default_name, filters[kind], options=QFileDialog.Option.DontUseNativeDialog)
         if not path:
             return
+        path = _with_export_extension(path, kind)
         glossary_doc = build_glossary_document(self.project.get_glossary_entries())
         try:
             if kind == "pdf":
