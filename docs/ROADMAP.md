@@ -15,10 +15,10 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 - **Un seul QLabel partagé avec le tooltip de commentaire**, délai anti-clignotement (350 ms), masquage sur frappe / sortie du viewport / popup d'autocomplétion ouverte.
 - **Termes du glossaire colorés en bleu dans l'éditeur** (`GlossaryHighlighter`), par autocomplétion ou non.
 
-## Phase 3 — Export du glossaire en document dictionnaire
+## Phase 3 — Export du glossaire en document dictionnaire ✅ (fait)
 
-- `core/exporters.py` : `export_glossary_pdf/docx/odt` (réutilise la pipeline existante) — entrées triées alphabétiquement (insensible à la casse), terme en vedette, description en dessous, termes sans description affichés seuls.
-- Menu « Exporter le glossaire… » à côté de l'export manuscrit, sélecteur de format.
+- `core/exporters.py` : `build_glossary_document(entries)` (titre « Glossaire » en vedette, terme en gras par entrée, « : description » si présente) réutilisé par les trois exporteurs PDF/DOCX/ODT existants.
+- Menu **Exporter → « Exporter le glossaire… »** avec sélecteur de format ; entrées triées alphabétiquement (insensible à la casse).
 
 ## Phase 4 — Chat IA intégré (Mistral)
 
@@ -30,7 +30,11 @@ Fonctionnalités prévues après la v1.9.2, découpées en phases. Phase 1 réal
 ## Phase 5 — Intégration et release
 
 - Tests de non-régression, maj README/SPECIFICATION, bump de version, builds PyInstaller Linux + Windows via la CI.
+- **Doc utilisateur complète et embarquée** ✅ (fait) : `cocoon/resources/user_guide.md` (FR) / `user_guide_en.md` (EN), 15 sections, accessible dans l'app via **Aide → Manuel utilisateur… (F1)** ; `docs/TUTO.md` pointe vers ces fichiers. À compléter avec le chat IA quand la Phase 4 sera faite.
+- **Règle de process** : le manuel (`user_guide.md` / `user_guide_en.md`) est **toujours mis à jour dans la même branche/PR qui part sur `main` avec la release** — aucune fonctionnalité ne merge sans sa section dans le guide (FR + EN).
+- **Fix plein écran + mode concentration** ✅ (fait) : Échap quitte le mode concentration mais **conserve le plein écran** si la fenêtre y était avant d'y entrer.
 
 ## Backlog / quick wins
 
 - [x] **Titres des actions des menus contextuels trop longs, coupés à la fin** ✅ (fait) : libellés raccourcis (« Nettoyer le texte… », « Créer un parent ») **et** `fit_menu_to_actions()` élargit chaque menu contextuel (éditeur, arbre, vrac, glossaire) à la longueur de son plus long titre d'action.
+- [ ] **Vrac : arborescence trop large qui écrase la zone de texte** : au démarrage, l'arbre du vrac (`vrac_splitter`) devrait occuper une colonne **plus fine** pour laisser plus de place à l'éditeur de droite.

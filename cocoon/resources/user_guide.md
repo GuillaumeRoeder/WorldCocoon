@@ -1,0 +1,93 @@
+# Manuel utilisateur — Cocoon
+
+Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : chaque projet est un simple dossier (le « cocon ») que vous possédez entièrement — copiable, versionnable, sans cloud ni abonnement. Disponible sur **Linux et Windows**.
+
+## 1. Lancer Cocoon
+
+- Ouvrez Cocoon : la **page d'accueil** s'affiche (bouton château dans la barre de menu pour y revenir à tout moment).
+- **Créer un projet** : choisissez d'abord un dossier racine, puis un nom — le cocon est créé dans `<racine>/<nom>`.
+- **Ouvrir un projet** : sélectionnez le dossier d'un cocon existant (aucune archive nécessaire).
+- **Projets récents** : liste en page d'accueil, avec backups (bouton ▸) et clic droit pour supprimer un projet du disque.
+
+## 2. L'arborescence du manuscrit
+
+- Racine **« Livre »** (parent de tous les nodes, non supprimable) + **corbeille 🗑** toujours visible.
+- Ajoutez des nodes (racine, enfant, au-dessus/en-dessous), créez un **parent pour une sélection**, réorganisez par **glisser-déposer**.
+- Clic droit : renommer, supprimer (vers la corbeille), poser une **pastille** de couleur.
+- Un nouveau projet démarre avec un node « Première note ».
+
+## 3. Écrire
+
+- Éditeur **WYSIWYG** : gras, italique, souligné, alignements, police et taille, vrais paragraphes.
+- Raccourcis d'écrivain : `---` devient un tiret cadratin (—) ; Entrée crée un nouveau paragraphe (tabulation de retrait façon manuscrit, réglable).
+- Compteurs de mots/caractères en barre de statut (document courant + projet entier).
+- **Mode concentration** (F11 ou menu Affichage) : plein écran, seul l'éditeur reste visible. **Échap en quitte** — et si la fenêtre était déjà en plein écran, elle **y reste**.
+- Sons de machine à écrire optionnels (menu Affichage).
+
+## 4. Commentaires
+
+- Clic droit sur une **sélection** → « Ajouter un commentaire… » (texte + couleur, jaune par défaut) : le texte est surligné.
+- **Survol** d'une zone commentée : le commentaire s'affiche en tooltip. S'il contient aussi un **terme du glossaire**, sa définition s'affiche juste en dessous.
+- Clic droit sur la zone → « Supprimer ce commentaire ». Persistés par node, leurs positions suivent les éditions du texte.
+
+## 5. Personnages
+
+- Panneau « Personnages » sous l'arbre : ajouter une fiche (nom, âge, description, pastille), ouvrir avec ▸, supprimer avec ✕ (confirmation).
+- Les noms des personnages alimentent l'autocomplétion et le correcteur en fond.
+
+## 6. Notes et Wiki (vrac)
+
+- Bloc **Notes du node courant** en haut du panneau droit (onglets nommés, « + » pour ajouter).
+- Onglet **Wiki** : mini-arborescence de wikinodes (vrac) avec son propre éditeur, clics droits pour créer/renommer/supprimer.
+
+## 7. Glossaire
+
+- Onglet **Glossaire** (panneau droit) : champ + « Ajouter » pour un nouveau **terme** (mot ou expression multi-mots, ex. « un lapin ») ; clic droit → « Supprimer ce mot ».
+- **Description optionnelle** : sélectionnez un terme, remplissez le champ en dessous — persisté dans le projet (champ grisé tant qu'aucun terme n'est sélectionné).
+- **Dans l'éditeur** : les termes du glossaire apparaissent **en bleu** (tapés ou autocomplétés) ; au **survol**, un tooltip affiche « **terme** : description ».
+- **Autocomplétion** façon éditeur de code : dès 2 lettres, popup de propositions (glossaire uniquement) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer.
+- **Export dictionnaire** : menu **Exporter → « Exporter le glossaire… »** → PDF, ODT ou DOCX (titre en vedette, entrées triées, terme en gras, description en dessous).
+- Le glossaire est **ignoré par le correcteur** (pas de soulignement rouge).
+
+## 8. Correcteur orthographique (100 % local)
+
+- Fautes soulignées en rouge ; **clic droit** sur un mot : suggestions en tête, puis « Ajouter au dictionnaire » (dictionnaire personnel du projet).
+- Mini-correcteur de confusions fréquentes (a/à, sa/ça, ou/où, peu/peut…) avec indice contextuel.
+- Langue du correcteur choisie par projet (menu Affichage → Langue du correcteur ▸ : FR par défaut, EN…).
+
+## 9. Recherche
+
+- Barre de recherche dans l'éditeur (menu Affichage) + recherche dans tout le projet.
+
+## 10. Statistiques
+
+- Menu Affichage → Statistiques… : mots, caractères, phrases, richesse lexicale, indice de lisibilité (français), dialogues, répartition par pastille ; historique horodaté dans le cocon.
+
+## 11. Sauvegardes et backups
+
+- **Sauvegarde dynamique** (à chaque changement, par défaut) ou **contrôlée** (Ctrl+S) — mode mémorisé par projet.
+- **Backups** : bouton « Backup » fige le projet dans `backups/` ; rouvrir un backup le charge en mémoire sans toucher au disque tant que vous ne sauvegardez pas.
+
+## 12. Exporter
+
+- **Manuscrit** : menu Exporter → « Exporter le manuscrit… » → PDF, ODT ou DOCX (délimiteur entre nodes, police/alignement uniformes en option).
+- **Glossaire** : « Exporter le glossaire… » (voir §7).
+
+## 13. Transférer un projet / confidentialité
+
+- Un cocon est un dossier : copiez-le pour le transférer sur une autre machine, puis « Ouvrir un projet… ».
+- **Aucune donnée ne quitte votre machine** (hors chat IA si vous y collez volontairement du texte — voir §14).
+
+## 14. Chat IA (à venir)
+
+- Un panneau de chat IA (Mistral, clé API personnelle renseignée dans les options du projet) sera disponible en bas à droite, à côté du glossaire. L'historique de la conversation sera **éphémère** (perdu à la fermeture du projet). Cette fonctionnalité n'est pas encore disponible dans cette version.
+
+## 15. Raccourcis principaux
+
+| Raccourci | Action |
+|---|---|
+| Ctrl+S | Sauvegarder (mode manuel) |
+| F11 | Mode concentration |
+| Échap | Quitter le mode concentration / fermer la recherche |
+| Ctrl++ / Ctrl+- / Ctrl+0 | Zoom de l'interface |
+| ↑/↓ + Entrée/Tab | Naviguer/insérer dans l'autocomplétion |
