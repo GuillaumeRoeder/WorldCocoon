@@ -1470,15 +1470,18 @@ def run() -> None:
         gdoc = build_glossary_document(pE.get_glossary_entries())
         blocks = list(iter_blocks(gdoc))
         assert blocks[0].text() == tr("tab_glossary") and blocks[0].blockFormat().headingLevel() == 1
-        runs_a = block_runs(blocks[1])  # « Aeliana » trié avant « un lapin », en gras, sans description
-        assert runs_a[0][0] == "Aeliana" and runs_a[0][1].font().bold() and len(runs_a) == 1
-        runs_l = block_runs(blocks[2])  # « un lapin » en gras, puis « : description »
+        # liste des définitions : seuls les termes AVEC description (« un lapin »), terme en gras
+        assert blocks[1].text() == "un lapin : Petit mammifère aux longues oreilles"
+        runs_l = block_runs(blocks[1])
         assert runs_l[0][0] == "un lapin" and runs_l[0][1].font().bold()
         assert runs_l[1][0] == " : Petit mammifère aux longues oreilles" and not runs_l[1][1].font().bold()
-        # section finale « sans définition » listant les termes sans description (« Aeliana »)
-        assert blocks[-2].text() == tr("glossary_no_description_title")
-        assert blocks[-2].blockFormat().headingLevel() == 2
-        assert blocks[-1].text() == "• Aeliana"
+        # « Aeliana » (sans description) n'est PAS dans la liste des définitions
+        assert all("Aeliana" not in b.text() for b in blocks[1:3])
+        # séparation d'une ligne vide, puis section « sans définition » à part
+        assert blocks[2].text() == ""
+        assert blocks[3].text() == tr("glossary_no_description_title")
+        assert blocks[3].blockFormat().headingLevel() == 2
+        assert blocks[4].text() == "• Aeliana"
 
         winE2 = MainWindow()
         winE2.show()

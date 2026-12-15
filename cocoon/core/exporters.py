@@ -27,30 +27,32 @@ def build_glossary_document(entries: list) -> QTextDocument:
     term_char = QTextCharFormat()
     term_char.setFontWeight(QFont.Weight.Bold)
     plain_char = QTextCharFormat()
+    avec_description = []
+    sans_description = []
     for entry in entries:
         term = str(entry.get("term") or "").strip()
         if not term:
             continue
         description = str(entry.get("description") or "").strip()
+        (avec_description if description else sans_description).append((term, description))
+    for term, description in avec_description:  # liste des définitions
         cursor.insertBlock()
         block_format = cursor.blockFormat()
         block_format.setHeadingLevel(0)  # seul le titre est une vedette de niveau 1
         cursor.setBlockFormat(block_format)
         cursor.setCharFormat(plain_char)
         cursor.insertText(term, term_char)
-        if description:
-            cursor.setCharFormat(plain_char)
-            cursor.insertText(f" : {description}")
-    sans_description = [str(e.get("term") or "").strip() for e in entries if not str(e.get("description") or "").strip()]
-    sans_description = [t for t in sans_description if t]
-    if sans_description:
+        cursor.setCharFormat(plain_char)
+        cursor.insertText(f" : {description}")
+    if sans_description:  # séparés : une ligne vide, puis la liste des termes sans définition
+        cursor.insertBlock()  # ligne vide de séparation
         cursor.insertBlock()
         section_format = cursor.blockFormat()
         section_format.setHeadingLevel(2)
         cursor.setBlockFormat(section_format)
         cursor.setCharFormat(term_char)
         cursor.insertText(tr("glossary_no_description_title"))
-        for term in sans_description:
+        for term, _description in sans_description:
             cursor.insertBlock()
             block_format = cursor.blockFormat()
             block_format.setHeadingLevel(0)

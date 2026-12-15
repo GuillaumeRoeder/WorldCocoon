@@ -46,7 +46,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 - **Description optionnelle** : sélectionnez un terme, remplissez le champ en dessous — persisté dans le projet (champ grisé tant qu'aucun terme n'est sélectionné).
 - **Dans l'éditeur** : les termes du glossaire apparaissent **en bleu** (tapés ou autocomplétés) ; au **survol**, un tooltip affiche « **terme** : description ».
 - **Autocomplétion** façon éditeur de code : dès 2 lettres, popup de propositions (glossaire uniquement) ; ↑/↓ + Entrée/Tab pour insérer, Échap pour fermer.
-- **Export dictionnaire** : menu **Exporter → « Exporter le glossaire… »** → PDF, ODT ou DOCX (titre en vedette, entrées triées, terme en gras, description en dessous).
+- **Export dictionnaire** : menu **Exporter → « Exporter le glossaire… »** → PDF, ODT ou DOCX : titre en vedette, **liste des définitions** (termes triés, en gras, « : description »), puis **une ligne vide de séparation** et la section **« Termes sans définition »** listant à part les termes qui n'en ont pas.
 - Le glossaire est **ignoré par le correcteur** (pas de soulignement rouge).
 
 ## 8. Correcteur orthographique (100 % local)

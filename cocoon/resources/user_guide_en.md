@@ -46,7 +46,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 - **Optional description**: select a term, fill the field below — saved in the project (field greyed out while no term is selected).
 - **In the editor**: glossary terms appear **in blue** (typed or autocompleted); on **hover**, a tooltip shows « **term** : description ».
 - **Autocompletion** like a code editor: from 2 letters, a suggestions popup (glossary only); ↑/↓ + Enter/Tab to insert, Esc to close.
-- **Dictionary export**: menu **Export → « Export the glossary… »** → PDF, ODT or DOCX (heading title, sorted entries, bold term, description below).
+- **Dictionary export**: menu **Export → « Export the glossary… »** → PDF, ODT or DOCX: heading title, **definitions list** (sorted terms, bold, « : description »), then a **blank separating line** and the **« Terms without definition »** section listing separately the terms that have none.
 - The glossary is **ignored by the spell checker** (no red underline).
 
 ## 8. Spell checker (100 % local)
