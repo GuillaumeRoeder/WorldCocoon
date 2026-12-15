@@ -46,6 +46,16 @@ Deux couches : **`core/` = backend sans widgets** (testable hors UI : projet, st
 - Sauvegarde **dynamique** (par défaut pour tout nouveau projet, à chaque changement) ou **contrôlée** (Ctrl+S manuel) — radios en barre de statut, mode **mémorisé par projet** dans `project.json`, indicateur « non sauvegardé »
 - **Backups** = freezes dans `backups/` : bouton « Backup » fige le projet ; l'ouvrir (menu Fichier ou bouton ▸ sur la ligne du projet à l'accueil) le **charge en mémoire** par-dessus le projet — le disque n'est modifié que si tu sauvegardes (double popup à la 1re) — le backup n'est jamais modifié ; écraser/supprimer uniquement via « Gérer les backups… » (clic droit)
 
+### v2 — glossaire enrichi, chat IA et confort (v2.0.0)
+
+- **Glossaire v2** : entrées `{term, description}` (termes multi-mots, description optionnelle), migration automatique des anciens cocons ; champ description dans l'onglet Glossaire (grisé sans sélection)
+- **Dans l'éditeur** : termes du glossaire **en bleu** ; au survol, tooltip « **terme** : description » (sur zone commentée : commentaire puis définition en dessous)
+- **Export du glossaire en dictionnaire** (menu Exporter → « Exporter le glossaire… », PDF/ODT/DOCX) : définitions d'abord, ligne vide, puis section « Termes sans définition » séparée ; extension ajoutée automatiquement au fichier
+- **Chat IA Mistral** : onglet « Chat IA » en bas à droite (bulles façon messagerie, réponses en Markdown, indicatif « L'IA réfléchit… », « Nouvelle session » avec confirmation) ; config dans le menu **IA → Config…** ; clé API stockée **hors du cocon** (keyring ou `~/.config/cocoon/keys.json`), onglet grisé si clé absente/invalide ; historique éphémère
+- **Raccourcis** : Ctrl+Maj+Z / Ctrl+Y refaire dans l'éditeur (avec Ctrl+Z annuler)
+- **Fixes** : Échap quitte le mode concentration sans quitter le plein écran ; menus contextuels élargis à la longueur des titres ; arborescence du vrac plus fine au démarrage
+- **Manuel utilisateur embarqué** : menu Aide → « Manuel utilisateur… » (F1), FR/EN, mis à jour à chaque release
+
 ### v1.5 — distribution et outils locaux (complète, testée sur la branche d'intégration `vibe/integration-v15-b94b65`)
 
 - **Packaging PyInstaller — fait** (`vibe/packaging-b94b65`) : `cocoon.spec` (onefile, `console=False`, icône `resources/logos/logo.ico`, **tout `cocoon/resources/` embarqué** via `datas` — logos, QSS des thèmes, dictionnaires FR/EN du correcteur), point d'entrée `cocoon_entry.py`, `requirements-build.txt` (pyinstaller, build uniquement). Build local : `pip install -r requirements.txt -r requirements-build.txt` puis `pyinstaller cocoon.spec --clean --noconfirm` → `dist/Cocoon.exe` (Windows) / `dist/Cocoon` (Linux). Release auto : tag `v*` → workflow `.github/workflows/release.yml` (matrice windows-latest + ubuntu-latest) → binaires `Cocoon-windows-x64.exe` / `Cocoon-linux-x86_64` publiés dans la page Releases. CI tests sur chaque PR : `.github/workflows/tests.yml` (PR #4)
