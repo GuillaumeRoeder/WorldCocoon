@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (
     QGroupBox,
     QHBoxLayout,
     QLineEdit,
+    QPushButton,
     QSpinBox,
+    QTextBrowser,
     QVBoxLayout,
 )
 
@@ -27,12 +29,31 @@ ALIGNMENTS = (
 )
 
 
+class PreviewDialog(QDialog):
+    """Aperçu du manuscrit tel qu'il sera exporté (QTextBrowser sur le QTextDocument assemblé)."""
+
+    def __init__(self, document, parent=None):
+        """Affiche le document d'aperçu en lecture seule."""
+        super().__init__(parent)
+        self.setWindowTitle(tr("export_preview"))
+        self.resize(700, 600)
+        layout = QVBoxLayout(self)
+        view = QTextBrowser(self)
+        view.setHtml(document.toHtml())
+        layout.addWidget(view)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+
 class ExportDialog(QDialog):
     """Dialogue d'export du manuscrit : format, délimiteur entre les nodes et options de police/alignement uniformes."""
 
-    def __init__(self, parent=None):
-        """Construit le dialogue : ODT sélectionné par défaut, délimiteur « titre du node », panneau uniforme replié."""
+    def __init__(self, parent=None, preview_handler=None):
+        """Construit le dialogue : ODT sélectionné par défaut, délimiteur « titre du node », panneau uniforme replié.
+        `preview_handler` : callable sans argument retournant le QTextDocument d'aperçu (bouton « Aperçu… »)."""
         super().__init__(parent)
+        self._preview_handler = preview_handler
         self.setWindowTitle(tr("export_dialog_title"))
         layout = QVBoxLayout(self)
 
@@ -90,8 +111,21 @@ class ExportDialog(QDialog):
         self.buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
-        layout.addWidget(self.buttons)
+        buttons_row = QHBoxLayout()
+        self.preview_btn = QPushButton(tr("export_preview"))
+        self.preview_btn.clicked.connect(self._show_preview)
+        self.preview_btn.setEnabled(preview_handler is not None)
+        buttons_row.addWidget(self.preview_btn)
+        buttons_row.addStretch(1)
+        buttons_row.addWidget(self.buttons)
+        layout.addLayout(buttons_row)
         self._sync_delimiter_widgets()
+
+    def _show_preview(self) -> None:
+        """Ouvre l'aperçu du manuscrit avec les réglages actuels du dialogue (délimiteur, uniforme)."""
+        if self._preview_handler is None:
+            return
+        PreviewDialog(self._preview_handler(), self).exec()
 
     def _sync_delimiter_widgets(self) -> None:
         """Active les champs propres au délimiteur choisi (spin box pour « espace », ligne/espaces pour « custom »)."""

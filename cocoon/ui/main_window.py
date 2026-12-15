@@ -149,6 +149,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.tree.orderChanged.connect(self._on_tree_order_changed)
         self.tree.itemDoubleClicked.connect(self._on_tree_double_clicked)
         self.tree.itemChanged.connect(self._on_tree_item_changed)
+        # F2 = renommage inline du node sélectionné (comme le double-clic)
+        sc_f2 = QShortcut(QKeySequence("F2"), self.tree, context=Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        sc_f2.activated.connect(lambda: self._on_tree_double_clicked(self.tree.currentItem(), 0))
         self._inline_edit_id: str | None = None
         self._inline_edit_old = ""
         self.editor = Editor()
@@ -1785,10 +1788,18 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Ouvre la popup d'export (format, délimiteur entre nodes, police/alignement uniformes) puis lance l'export choisi."""
         if not self._ensure_project():
             return
-        dialog = ExportDialog(self)
+        dialog = ExportDialog(self, preview_handler=lambda: self._build_preview(dialog))
         if not dialog.exec():
             return
         self.export_manuscript(dialog.selected_format(), dialog.delimiter(), dialog.uniform_options())
+
+    def _build_preview(self, dialog):
+        """Construit le manuscrit d'aperçu avec les réglages actuels du dialogue d'export (délimiteur, uniforme)."""
+        doc = build_manuscript(self.project, self.pending_docs, dialog.delimiter())
+        uniform = dialog.uniform_options()
+        if uniform:
+            apply_uniform_format(doc, uniform.get("family"), uniform.get("point_size"), uniform.get("alignment"))
+        return doc
 
     def export_manuscript(self, kind: str, delimiter: dict | None = None, uniform: dict | None = None) -> None:
         """Exporte le manuscrit complet en PDF / ODT / DOCX (menu Exporter → popup)."""

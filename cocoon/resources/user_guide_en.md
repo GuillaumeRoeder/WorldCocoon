@@ -12,7 +12,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 ## 2. Manuscript tree
 
 - **« Book »** root (parent of all nodes, cannot be deleted) + always-visible **trash 🗑**.
-- Add nodes (root, child, above/below), create a **parent for a selection**, reorder by **drag & drop**.
+- Add nodes (root, child, above/below), create a **parent for a selection**, reorder by **drag & drop**. **Double-click or F2** on a node = inline rename right in the tree.
 - Right-click: rename, delete (to trash), set a colored **sticker**.
 - A new project starts with a « First note » node.
 
@@ -70,7 +70,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 
 ## 12. Export
 
-- **Manuscript**: menu Export → « Export manuscript… » → PDF, ODT or DOCX (delimiter between nodes, uniform font/alignment optional).
+- **Manuscript**: menu Export → « Export manuscript… » → **« Preview… »** to preview the render with the chosen settings, then PDF, ODT or DOCX (delimiter between nodes, uniform font/alignment optional).
 - **Glossary**: « Export the glossary… » (see §7).
 
 ## 13. Transferring a project / privacy
@@ -83,7 +83,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 - **« AI chat »** tab in the right panel, at the bottom next to the glossary.
 - **Personal API key**: entered in **AI → Config…** (key field + model choice). It is stored **outside the cocoon** (system keyring, else `~/.config/cocoon/keys.json`) — **never in `project.json`**, so never versioned with the project.
 - The tab is **greyed out** if the key is missing, invalid or unreachable (the key is validated when the project opens); a status message explains why.
-- Type a question, **Send** (or Enter): your message appears as a **blue bubble on the right**, an animated **« AI is thinking… »** indicator shows while waiting (input locked), then the answer arrives as a **grey bubble on the left**, with its **Markdown rendered** (readable bold, headings, lists, tables). Your messages stay plain text. **« New session »** clears the conversation **after confirmation** (history is ephemeral).
+- Type a question, **Send** (or Enter): your message appears as a **blue bubble on the right**, an animated **« AI is thinking… »** indicator shows while waiting (input locked), then the answer arrives as a **grey bubble on the left**, with its **Markdown rendered** (readable bold, headings, lists, tables) and a **« Copy »** link inside the bubble to put it in the clipboard. Your messages stay plain text. **« New session »** clears the conversation **after confirmation** (history is ephemeral).
 - The history is **ephemeral**: memory only, lost when the project closes, never written to disk.
 
 ## 15. Main shortcuts
