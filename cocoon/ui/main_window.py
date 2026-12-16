@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenu,
     QMessageBox,
@@ -30,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__ as APP_VERSION
-from ..core import aichat, backup, prefs, stats, storage, updater
+from ..core import aichat, backup, cloud, prefs, stats, storage, updater
 from ..core.exporters import build_glossary_document, export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
@@ -281,6 +282,21 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.save_indicator.setStyleSheet("color: #e8862e; font-size: 12pt;")
         self.statusBar().addPermanentWidget(self.save_indicator)
         self.save_indicator.hide()
+        self.cloud_bar = QWidget()
+        cloud_layout = QHBoxLayout(self.cloud_bar)
+        cloud_layout.setContentsMargins(6, 0, 6, 0)
+        self.btn_push = QPushButton(tr("cloud_push"))
+        self.btn_push.setToolTip(tr("cloud_push"))
+        self.btn_push.clicked.connect(self._do_push)
+        self.btn_pull = QPushButton(tr("cloud_pull"))
+        self.btn_pull.setToolTip(tr("cloud_pull"))
+        self.btn_pull.clicked.connect(self._do_pull)
+        self.cloud_status_label = QLabel("")
+        cloud_layout.addWidget(self.btn_push)
+        cloud_layout.addWidget(self.btn_pull)
+        cloud_layout.addWidget(self.cloud_status_label)
+        self.statusBar().addWidget(self.cloud_bar)  # addWidget = côté gauche de la barre de statut
+        self.cloud_bar.hide()
         self.btn_home = QToolButton()
         self.btn_home.setAutoRaise(True)
         self.btn_home.setIcon(logo_icon(26))
@@ -1141,6 +1157,99 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.status.setText(text)
         self.save_indicator.setVisible(self.dirty)
         self.save_indicator.setToolTip(tr("unsaved_indicator"))
+        self._sync_cloud_bar()
+
+    def _sync_cloud_bar(self) -> None:
+        """Affiche la barre Push/Pull (bas, gauche) uniquement quand un projet est ouvert, avec l'état cloud."""
+        if self.project is None:
+            self.cloud_bar.hide()
+            return
+        self.cloud_bar.show()
+        st = cloud.cloud_status(self.project.root, self.project.data)
+        if not st["configured"]:
+            self.cloud_status_label.setText(tr("cloud_status_not_configured"))
+        elif st["local_modified"]:
+            self.cloud_status_label.setText(tr("cloud_status_local"))
+        elif st["remote_newer"]:
+            self.cloud_status_label.setText(tr("cloud_status_remote"))
+        else:
+            self.cloud_status_label.setText(tr("cloud_status_ok"))
+
+    def _ensure_cloud_password(self) -> str | None:
+        """Retourne le mot de passe cloud du projet, en le demandant si absent de la config ; None si annul\u00e9."""
+        cfg = cloud.get_cloud_config(self.project.data)
+        if cfg is None:
+            self.statusBar().showMessage(tr("cloud_not_configured_msg"), 10000)
+            return None
+        password = cfg.get("password") or ""
+        if password:
+            return password
+        text, ok = QInputDialog.getText(self, tr("cloud_password_title"), tr("cloud_password_prompt"),
+                                        QLineEdit.EchoMode.Password)
+        if ok and text:
+            cloud.set_cloud_password(self.project.data, text)
+            self.project.save()
+            return text
+        return None
+
+    def _do_push(self) -> None:
+        """Push du projet ouvert vers le dossier cloud (conteneur chiffré) ; avertit si le cloud est plus récent."""
+        if self.project is None:
+            return
+        if self._ensure_cloud_password() is None:
+            return
+        if self.dirty:
+            self.save_all()
+        try:
+            result = cloud.push_project(self.project.root, self.project.data)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("cloud_push"), str(exc))
+            return
+        self.project.save()
+        if result["cloud_newer_before"]:
+            QMessageBox.warning(self, tr("cloud_push"), tr("cloud_cloud_newer"))
+        self.statusBar().showMessage(tr("cloud_pushed"), 8000)
+        self._sync_cloud_bar()
+
+    def _do_pull(self) -> None:
+        """Pull du conteneur cloud dans le projet ouvert ; bloque si des modifs locales non pushées (sauf choix explicite)."""
+        if self.project is None:
+            return
+        if self._ensure_cloud_password() is None:
+            return
+        root = str(self.project.root)
+        try:
+            result = cloud.pull_project(self.project.root, self.project.data)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("cloud_pull"), tr("cloud_wrong_password") if "mot de passe" in str(exc) else str(exc))
+            return
+        if result["status"] == "not_found":
+            self.statusBar().showMessage(tr("cloud_no_remote"), 8000)
+            return
+        if result["status"] == "local_modified":
+            msg_box = QMessageBox(self)
+            msg_box.setWindowTitle(tr("cloud_pull"))
+            msg_box.setText(tr("cloud_pull_local_modified"))
+            btn_push = msg_box.addButton(tr("cloud_push_first"), QMessageBox.ButtonRole.AcceptRole)
+            btn_pull = msg_box.addButton(tr("cloud_pull_anyway"), QMessageBox.ButtonRole.DestructiveRole)
+            msg_box.addButton(QMessageBox.StandardButton.Cancel)
+            msg_box.exec()
+            if msg_box.clickedButton() is btn_pull:
+                try:
+                    result = cloud.pull_project(self.project.root, self.project.data, force=True)
+                except ValueError:
+                    QMessageBox.warning(self, tr("cloud_pull"), tr("cloud_wrong_password"))
+                    return
+            elif msg_box.clickedButton() is btn_push:
+                self._do_push()
+                return
+            else:
+                return
+        self.close_project(save=False)
+        self.open_project(root)
+        self.project.save()
+        self.statusBar().showMessage(tr("cloud_pulled"), 8000)
+        self._sync_cloud_bar()
 
     def _on_warmth_changed(self, value: int) -> None:
         """Slider de chaleur : applique la couleur de page et persiste la valeur dans le projet."""

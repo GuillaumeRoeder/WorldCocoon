@@ -1828,6 +1828,30 @@ def run() -> None:
         assert dlg2.space_spin.isHidden() and not dlg2.custom_edit.isHidden() and not dlg2.space_before_check.isHidden()
         tmpE2.cleanup()
 
+    # synchro cloud (v3) : conteneur chiffré, push/pull, barre bas-gauche visible avec un projet ouvert
+    from cocoon.core import cloud as cloud_mod
+    with tempfile.TemporaryDirectory() as tmpC:
+        win2 = MainWindow()
+        assert win2.cloud_bar.isHidden()  # pas de projet ouvert -> barre cloud masquée
+        proj2 = Project.create(os.path.join(tmpC, "cocon"), "CloudTest", "fr")
+        nc = proj2.add_node(title="Chapitre 1")
+        storage.write_document(os.path.join(tmpC, "cocon"), nc["id"], "<p>contenu cloud</p>")
+        assert win2.open_project(os.path.join(tmpC, "cocon")) is True
+        assert not win2.cloud_bar.isHidden()  # projet ouvert -> barre visible
+        cloud_dir = os.path.join(tmpC, "cloud")
+        cloud_mod.set_cloud_config(proj2.data, cloud_dir, "secret")
+        res = cloud_mod.push_project(proj2.root, proj2.data)
+        assert res["file"].endswith(cloud_mod.ENC_SUFFIX)
+        st = cloud_mod.cloud_status(proj2.root, proj2.data)
+        assert st["configured"] and st["remote"] and not st["local_modified"]
+        storage.write_document(proj2.root, nc["id"], "<p>modif locale</p>")
+        assert cloud_mod.cloud_status(proj2.root, proj2.data)["local_modified"]
+        assert cloud_mod.pull_project(proj2.root, proj2.data)["status"] == "local_modified"
+        assert cloud_mod.pull_project(proj2.root, proj2.data, force=True)["status"] == "ok"
+        assert storage.read_document(proj2.root, nc["id"]) == "<p>contenu cloud</p>"
+        win2.close_project(save=False)
+        win2.close()
+
     print("smoke OK")
 
 

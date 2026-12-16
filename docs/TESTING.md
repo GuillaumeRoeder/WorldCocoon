@@ -146,6 +146,15 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] **Molette = zoom** ; combo fond **uni / quadrillé**
 - [ ] Rouvrir le projet (ou un autre poste, le cocon = un dossier copiable) → le board est identique
 
+## Synchro cloud (v3) — à vérifier
+
+- [ ] **Barre de statut, bas à gauche** : boutons **Push** / **Pull** + état (« Cloud non configuré » / « Cloud à jour » / « Modifs locales non pushées » / « Cloud plus récent : Pull »), **visibles uniquement avec un projet ouvert** (masqués sur l'accueil)
+- [ ] **Options du projet → section Cloud** : dossier cloud synchronisé (Parcourir…) + mot de passe de chiffrement (stocké en clair dans `project.json`, vide = demandé à chaque Push/Pull ; changé = rechiffré au prochain Push)
+- [ ] **Push** : crée un seul `<cloud_id>.cocon.enc` chiffré (AES-256-GCM, PBKDF2) dans le dossier cloud — le nom du projet n'apparaît pas dans le nom de fichier ; avertissement si le cloud semble plus récent que le dernier Push/Pull
+- [ ] **Pull** : récupère et déchiffre le conteneur ; **bloqué si des modifs locales non pushées** (boîte « Pousser d'abord » / « Récupérer quand même » — le local est alors archivé dans `backups/cloud-pull-*.zip`) ; mauvais mot de passe → avertissement
+- [ ] Le contenu du projet reste **illisible côté cloud** (en-tête clair = id + timestamp + empreinte uniquement)
+- [ ] `python3 tests/test_cloud.py` → `cloud OK`
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
