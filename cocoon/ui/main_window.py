@@ -1175,11 +1175,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         else:
             self.cloud_status_label.setText(tr("cloud_status_ok"))
 
-    def _ensure_cloud_password(self) -> str | None:
-        """Retourne le mot de passe cloud du projet, en le demandant si absent de la config ; None si annul\u00e9."""
+    def _ensure_cloud_password(self, title: str) -> str | None:
+        """Retourne le mot de passe cloud du projet, en le demandant si absent de la config ; None si annulé.
+        Cloud non configuré -> popup d'avertissement pointant vers les Options du projet."""
         cfg = cloud.get_cloud_config(self.project.data)
         if cfg is None:
-            self.statusBar().showMessage(tr("cloud_not_configured_msg"), 10000)
+            QMessageBox.warning(self, title, tr("cloud_not_configured_msg"))
             return None
         password = cfg.get("password") or ""
         if password:
@@ -1196,7 +1197,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Push du projet ouvert vers le dossier cloud (conteneur chiffré) ; avertit si le cloud est plus récent."""
         if self.project is None:
             return
-        if self._ensure_cloud_password() is None:
+        if self._ensure_cloud_password(tr("cloud_push")) is None:
             return
         if self.dirty:
             self.save_all()
@@ -1215,7 +1216,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         """Pull du conteneur cloud dans le projet ouvert ; bloque si des modifs locales non pushées (sauf choix explicite)."""
         if self.project is None:
             return
-        if self._ensure_cloud_password() is None:
+        if self._ensure_cloud_password(tr("cloud_pull")) is None:
             return
         root = str(self.project.root)
         try:
