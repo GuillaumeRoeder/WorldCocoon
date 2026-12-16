@@ -4,7 +4,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 
 ## 1. Launching Cocoon
 
-- Open Cocoon: the **home page** appears (castle button in the menu bar to get back to it anytime). On the home page, only the menus useful without a project remain visible: **File, Language, View (themes), Help** — Project, AI, Export, Sound and Cloud appear when a project is open.
+- Open Cocoon: the **home page** appears (castle button in the menu bar to get back to it anytime). On the home page, only the menus useful without a project remain visible: **File, Language, View (themes), Help** — Project, AI, Export, Sound appears when a project is open.
 - **Create a project**: pick a root folder first, then a name — the cocoon is created in `<root>/<name>`.
 - **Open a project**: select an existing cocoon folder (no archive needed).
 - **Recent projects**: list on the home page, with backups (▸ button) and right-click to delete a project from disk.
@@ -77,7 +77,6 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 
 - A cocoon is a folder: copy it to move it to another machine, then « Open a project… ».
 - **No data ever leaves your machine** (except the AI chat if you deliberately paste text into it — see §14).
-- **Share by code** (Cloud menu): « **Push a share-by-code…** » sends the project **encrypted** (AES-256-GCM) into `<cloud folder>/shares/<CODE>` and displays a `XXXX-XXXX` code. This code is **also the encryption password**: share it privately. « **Retrieve a project by code…** » (available even from the home page) fetches the project from the cloud folder, checks integrity (SHA-256) and decrypts it.
 
 ## 14. AI chat (Mistral)
 

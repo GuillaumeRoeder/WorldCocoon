@@ -4,7 +4,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 
 ## 1. Lancer Cocoon
 
-- Ouvrez Cocoon : la **page d'accueil** s'affiche (bouton château dans la barre de menu pour y revenir à tout moment). Sur l'accueil, seuls restent visibles les menus utiles sans projet : **Fichier, Langue, Affichage (thèmes), Aide** — Projet, IA, Exporter, Son et Cloud apparaissent à l'ouverture d'un projet.
+- Ouvrez Cocoon : la **page d'accueil** s'affiche (bouton château dans la barre de menu pour y revenir à tout moment). Sur l'accueil, seuls restent visibles les menus utiles sans projet : **Fichier, Langue, Affichage (thèmes), Aide** — Projet, IA, Exporter, Son apparaissent à l'ouverture d'un projet.
 - **Créer un projet** : choisissez d'abord un dossier racine, puis un nom — le cocon est créé dans `<racine>/<nom>`.
 - **Ouvrir un projet** : sélectionnez le dossier d'un cocon existant (aucune archive nécessaire).
 - **Projets récents** : liste en page d'accueil, avec backups (bouton ▸) et clic droit pour supprimer un projet du disque.
@@ -77,7 +77,6 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 
 - Un cocon est un dossier : copiez-le pour le transférer sur une autre machine, puis « Ouvrir un projet… ».
 - **Aucune donnée ne quitte votre machine** (hors chat IA si vous y collez volontairement du texte — voir §14).
-- **Partage par code** (menu Cloud) : « **Pousser un partage par code…** » envoie le projet **chiffré** (AES-256-GCM) dans `<dossier cloud>/shares/<CODE>` et affiche un code `XXXX-XXXX`. Ce code est **aussi le mot de passe de chiffrement** : transmettez-le en privé. « **Récupérer un projet par code…** » (disponible même depuis l'accueil) retrouve le projet depuis le dossier cloud, vérifie l'intégrité (SHA-256) et le déchiffre.
 
 ## 14. Chat IA (Mistral)
 

@@ -62,7 +62,7 @@ Deux couches : **`core/` = backend sans widgets** (testable hors UI : projet, st
 - **Aperçu…** dans le dialogue d'export du manuscrit pour prévisualiser le rendu avant de choisir le format
 - **F2** = renommage en ligne du titre d'un node (avec le double-clic existant)
 - Lien **« Copier »** dans chaque bulle de réponse IA
-- Sur la **page d'accueil**, les menus exigeant un projet (Projet, IA, Exporter, Son, Cloud) sont masqués
+- Sur la **page d'accueil**, les menus exigeant un projet (Projet, IA, Exporter, Son) sont masqués
 
 ### v1.5 — distribution et outils locaux (complète, testée sur la branche d'intégration `vibe/integration-v15-b94b65`)
 

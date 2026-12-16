@@ -1777,11 +1777,11 @@ def run() -> None:
         winW.close_project()
         tmpW.cleanup()
 
-        # --- page d'accueil : les menus exigeant un projet sont masqués (Projet, IA, Exporter, Son, Cloud) ---
+        # --- page d'accueil : les menus exigeant un projet sont masqués (Projet, IA, Exporter, Son) ---
         tmpM = tempfile.TemporaryDirectory()
         winM = MainWindow()
         winM.show()
-        hidden_on_home = ["menu_project", "menu_ai", "menu_export", "menu_sound", "menu_cloud"]
+        hidden_on_home = ["menu_project", "menu_ai", "menu_export", "menu_sound"]
         visible_on_home = ["menu_file", "menu_view", "menu_help"]
         for name in hidden_on_home:
             assert not getattr(winM, name).menuAction().isVisible(), name
@@ -1827,40 +1827,6 @@ def run() -> None:
         dlg2.delimiter_box.setCurrentIndex(dlg2.delimiter_box.findData("custom"))
         assert dlg2.space_spin.isHidden() and not dlg2.custom_edit.isHidden() and not dlg2.space_before_check.isHidden()
         tmpE2.cleanup()
-
-        # --- partage par code : push chiffré + pull par code, mauvais code rejeté, zip-slip rejeté ---
-        from cocoon.core import cloud as _cloud
-        from pathlib import Path as _PathC
-        tmpS = tempfile.TemporaryDirectory()
-        cloud_dir = _PathC(tmpS.name) / "cloud"
-        cloud_dir.mkdir()
-        rootS = _PathC(tmpS.name) / "projet"
-        pS = Project.create(str(rootS), "Mon Roman", "fr")
-        nS = pS.add_node(title="Chapitre 1")
-        storage.write_document(str(rootS), nS["id"], "<p>Il était une fois</p>")
-        _cloud.set_cloud_config(pS.data, "local", str(cloud_dir))
-        res = _cloud.push_share(rootS, pS.data)
-        assert len(_cloud.normalize_share_code(res["code"])) == 8
-        destS = _PathC(tmpS.name) / "recup"
-        out = _cloud.pull_share(cloud_dir, res["code"].lower(), destS)  # saisie en minuscules acceptée
-        assert (destS / "project.json").exists() and out["name"] == "Mon Roman"
-        blob = next((cloud_dir / "shares" / _cloud.normalize_share_code(res["code"])).rglob("*.enc"))
-        assert blob.read_bytes().startswith(b"COC1")  # chiffré sur le disque
-        try:
-            _cloud.pull_share(cloud_dir, "AAAA-AAAA", _PathC(tmpS.name) / "x")
-            raise AssertionError("code inconnu accepté")
-        except FileNotFoundError:
-            pass
-        # UI : les 2 actions existent dans le menu Cloud, pull dispo même depuis l'accueil
-        winS = MainWindow()
-        winS.show()
-        cloud_menu = winS.menu_cloud
-        labels = [a.text() for a in cloud_menu.actions()]
-        assert tr("menu_cloud_share_push") in labels and tr("menu_cloud_share_pull") in labels
-        assert winS.action_cloud_share_pull.isEnabled()  # depuis l'accueil
-        assert not winS.action_cloud_share_push.isEnabled()  # sans projet configuré
-        winS.close()
-        tmpS.cleanup()
 
     print("smoke OK")
 

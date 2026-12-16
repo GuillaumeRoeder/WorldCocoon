@@ -156,16 +156,3 @@ Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, co
 - [ ] Dans le binaire gelé, logo + thèmes QSS + dictionnaires du correcteur sont trouvés (chemins `Path(__file__)` → `sys._MEIPASS`) : ouvrir un projet, changer de thème, activer le correcteur FR → fautes soulignées en rouge
 - [ ] Tag `v*` poussé → workflow `release.yml` build les 2 binaires et crée la Release GitHub (nécessite « Allow all actions » dans Settings → Actions → General)
 
-## Synchro cloud (v2)
-
-- [ ] Menu **Cloud** présent ; **Push/Pull grisés** sans projet ouvert ou sans cloud configuré, actifs après configuration
-- [ ] **Configuration cloud** : fournisseur + dossier + code optionnel persistés dans `project.json` (`cloud` + `cloud_id` unique) ; le code n'apparaît pas dans les options du projet
-- [ ] **Push** chiffré (code renseigné) : le dossier cloud ne contient que des `.enc` + `manifest.json.enc` ; **Push en clair** si pas de code
-- [ ] **Pull** : propose un backup avant récupération (créé si Oui), puis rouvre le projet depuis la version cloud
-- [ ] Mauvais code au pull → erreur « code erroné », projet local intact
-- [ ] **Exports avec extension** : si le nom de fichier saisi n'a pas l'extension, elle est ajoutée automatiquement selon le format choisi (« glossaire » → « glossaire.odt », idem PDF/DOCX, manuscrit et glossaire)
-- [ ] **Chat IA (Mistral)** : onglet « Chat IA » en bas du panneau droit ; **grisé si aucune clé API** (Projet → Options du projet) ou si la clé est invalide/non fonctionnelle (validée à l'ouverture) ; envoi d'une question → réponse affichée ; « Nouvelle session » efface ; **historique éphémère** (fermer le projet ferme la session) ; la clé est stockée **hors du cocon** (trousseau ou `~/.config/cocoon/keys.json`), jamais dans `project.json`
-- [ ] **i18n propre** : aucune chaîne affichée ne contient d'échappement littéral (`\uXXXX`) ; la popup de fin d'export affiche « Export terminé : <chemin> » (clé `export_done` présente et formatée)
-- [ ] **Config chat IA dans son propre menu** : menu **IA** → « Config… » (clé API Mistral + modèle) ouvre un dialogue dédié (clé + modèle) ; après validation, l'onglet Chat IA se revalide et s'active **sans rouvrir le projet** ; la clé reste hors du cocon
-- [ ] **UX du chat IA** : bulles (vous en bleu à droite, IA en gris à gauche) ; pendant la requête, indicatif animé « L'IA réfléchit… » et saisie bloquée ; à la réponse, l'indicatif disparaît, la bulle IA s'affiche et la vue scrolle en bas
-- [ ] **Rendu des réponses IA** : le Markdown de l'IA est interprété dans sa bulle (gras **texte**, titres ###, listes, tableaux) ; les messages de l'utilisateur restent en texte brut échappé ; bulles = encadrés colorés à coins arrondis (vous bleu à droite, IA gris à gauche)
