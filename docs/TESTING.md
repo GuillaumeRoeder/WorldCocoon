@@ -161,6 +161,11 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] Le texte du manuscrit (éditeur) reste à sa taille de projet (13pt) et le titre du document (`#doc_header`) reste à 13pt
 - [ ] Zoom Ctrl++/Ctrl+-/Ctrl+0 toujours fonctionnel par-dessus
 
+## Surlignage des noms de personnages (v3) — à vérifier
+
+- [ ] Barre de formatage de l'éditeur : bouton **Aa** (coché par défaut, infobulle « Noms de personnages du glossaire en bleu ») — coché : les termes du glossaire qui sont des noms de personnages apparaissent en bleu ; décoché : le bleu est retiré de ces noms (les autres termes du glossaire restent bleus)
+- [ ] Le bouton fonctionne aussi bien sur un nom tapé à la main que inséré par autocomplétion
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

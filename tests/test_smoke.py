@@ -1852,6 +1852,31 @@ def run() -> None:
         win2.close_project(save=False)
         win2.close()
 
+    # surlignage bleu des noms de personnages du glossaire (bouton Aa de la barre de formatage)
+    from PySide6.QtGui import QTextDocument
+    from cocoon.ui.glossary_highlighter import GlossaryHighlighter, GLOSSARY_COLOR
+    with tempfile.TemporaryDirectory() as tmpG:
+        pg = Project.create(os.path.join(tmpG, "cocon"), "G", "fr")
+        pg.add_character(name="Alice")
+        pg.add_glossary_word("Alice")
+        pg.add_glossary_word("épée")
+        doc = QTextDocument()
+        doc.setPlainText("Alice manie l'épée")
+        hl = GlossaryHighlighter(doc, lambda: pg.get_glossary_entries(), lambda: pg.character_names())
+        hl.rehighlight()
+        ranges = lambda: [(r.start, r.format.foreground().color() == GLOSSARY_COLOR)
+                          for r in doc.firstBlock().layout().formats()]
+        assert any(s == 0 and b for s, b in ranges())  # Alice en bleu (bouton actif par défaut)
+        hl.set_character_highlight(False)
+        assert not any(s == 0 and b for s, b in ranges())  # Alice plus en bleu
+        assert any(b for s, b in ranges())  # « épée » reste en bleu
+        win3 = MainWindow()
+        assert win3.format_bar.btn_perso.isChecked()
+        win3.format_bar.set_character_highlight_handler(hl.set_character_highlight)
+        win3.format_bar.btn_perso.trigger()  # décoche -> plus de bleu sur les noms de persos
+        assert not any(s == 0 and b for s, b in ranges())
+        win3.close()
+
     print("smoke OK")
 
 

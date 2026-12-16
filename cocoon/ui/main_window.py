@@ -167,7 +167,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.spell_highlighter = SpellHighlighter(
             self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
         )
-        self.glossary_highlighter = GlossaryHighlighter(self.editor.document(), self._glossary_entries_for_editor)
+        self.glossary_highlighter = GlossaryHighlighter(
+            self.editor.document(),
+            self._glossary_entries_for_editor,
+            lambda: self.project.character_names() if self.project is not None else [],
+        )
         self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
@@ -201,6 +205,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         editor_layout.addWidget(self.doc_header)
         self.format_bar = FormatBar()
         self.format_bar.set_editor(self.editor)
+        self.format_bar.set_character_highlight_handler(self.glossary_highlighter.set_character_highlight)
         editor_layout.addWidget(self.format_bar)
         editor_layout.addWidget(self.editor)
         self.warmth_bar = QWidget()
