@@ -177,6 +177,10 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] Frapper une lettre en **début de phrase** (début de paragraphe, ou après « . »/« ! »/« ? » + espace) la passe automatiquement en majuscule (« bonjour. et » → « Bonjour. Et »)
 - [ ] Milieu de mot / mot déjà en majuscule : aucun changement
 
+## Chat IA (v3) — à vérifier
+
+- [ ] **Espace en bas de la conversation** : 28 px de marge sous la dernière bulle (« L'IA répond… » / « L'IA réfléchit… »), même quand la réponse arrive en bas de panneau
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

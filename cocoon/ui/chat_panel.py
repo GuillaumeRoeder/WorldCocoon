@@ -73,6 +73,7 @@ class ChatPanel(QWidget):
         layout.addWidget(self.status_label)
         self.history_view = QTextBrowser()
         self.history_view.setOpenLinks(False)
+        self.history_view.setViewportMargins(0, 0, 0, 28)  # espace sous la dernière bulle (« L'IA répond… »)
         self.history_view.anchorClicked.connect(self._on_anchor_clicked)  # liens « Copier » des bulles IA
         layout.addWidget(self.history_view)
         row = QHBoxLayout()
