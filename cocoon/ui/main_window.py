@@ -73,6 +73,7 @@ from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (viewport margins) ; la scrollbar reste au bord droit de cette marge
+EDITOR_SHEET_BOTTOM_PADDING = 110  # marge BASSE de la feuille : laisse voir le popup d'autocomplétion même en bas de page
 
 MENU_LABEL_MAX = 40  # longueur max d'un label de menu contextuel avant troncature (« … » + tooltip complet)
 
@@ -159,7 +160,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         # marge de la feuille via les marges du viewport (et PAS via le padding QSS, qui inset aussi la
         # scrollbar) : le texte est décalé de 28 px, la scrollbar verticale reste collée au bord droit
         # de la feuille, à droite de la marge d'une distance égale à la marge
-        self.editor.setViewportMargins(EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING)
+        self.editor.setViewportMargins(EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_BOTTOM_PADDING)
 
         self.editor.textChanged.connect(self._on_text_changed)
         self.editor.document().contentsChange.connect(self._on_editor_contents_change)
@@ -1346,7 +1347,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.action_focus.setChecked(False)
 
     def _exit_focus_if_active(self) -> None:
-        """Raccourci Échap : ferme d'abord la barre de recherche si ouverte, sinon quitte le mode sans distraction."""
+        """Raccourci Échap : ferme d'abord le popup d'autocomplétion, puis la barre de recherche si ouverte, sinon quitte le mode sans distraction."""
+        autocompleter = getattr(self, "autocompleter", None)
+        if autocompleter is not None and autocompleter.popup.isVisible():
+            autocompleter.hide()
+            return
         if self.find_bar.isVisible():
             self.find_bar.close_bar()
             return

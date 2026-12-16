@@ -1876,6 +1876,33 @@ def run() -> None:
         assert not any(s == 0 and b for s, b in ranges())
         win3.close()
 
+    # autocomplétion : Échap ferme le popup (raccourci fenêtre), popup visible même en bas de page, marge basse feuille
+    from PySide6.QtGui import QTextCursor as _QC
+    from cocoon.ui.main_window import EDITOR_SHEET_BOTTOM_PADDING
+    with tempfile.TemporaryDirectory() as tmpA:
+        pa = Project.create(os.path.join(tmpA, "cocon"), "AC", "fr")
+        pa.add_glossary_word("Aeliana")
+        wa = MainWindow()
+        wa.show()
+        assert wa.open_project(os.path.join(tmpA, "cocon")) is True
+        def _type_end(text):
+            wa.editor.setPlainText(text)
+            c = wa.editor.textCursor()
+            c.movePosition(_QC.MoveOperation.End)
+            wa.editor.setTextCursor(c)
+            wa.autocompleter.update()
+        _type_end("Ael")
+        assert wa.autocompleter.popup.isVisible()
+        wa._exit_focus_if_active()  # Échap : ferme le popup d'abord
+        assert not wa.autocompleter.popup.isVisible()
+        _type_end(("ligne\n" * 200) + "Ael")  # curseur en bas de page
+        pop = wa.autocompleter.popup
+        vp = wa.editor.viewport()
+        assert pop.isVisible() and pop.y() + pop.height() <= vp.height() + 1
+        assert wa.editor.viewportMargins().bottom() == EDITOR_SHEET_BOTTOM_PADDING
+        wa.close_project(save=False)
+        wa.close()
+
     print("smoke OK")
 
 

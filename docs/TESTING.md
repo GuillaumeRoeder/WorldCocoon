@@ -166,6 +166,12 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] Barre de formatage de l'éditeur : bouton **Aa** (coché par défaut, infobulle « Noms de personnages du glossaire en bleu ») — coché : les termes du glossaire qui sont des noms de personnages apparaissent en bleu ; décoché : le bleu est retiré de ces noms (les autres termes du glossaire restent bleus)
 - [ ] Le bouton fonctionne aussi bien sur un nom tapé à la main que inséré par autocomplétion
 
+## Autocomplétion (v3) — à vérifier
+
+- [ ] **Échap ferme la liste de suggestions** (le raccourci Échap de la fenêtre ne doit pas juste quitter le focus : il ferme d'abord le popup)
+- [ ] En **bas de page**, la liste de suggestions reste dans la zone visible (remonte au-dessus de la ligne courante si besoin)
+- [ ] La feuille éditeur a une **marge basse** (110 px) : on peut lire/écrire la dernière ligne sans qu'elle soit collée au bord
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
