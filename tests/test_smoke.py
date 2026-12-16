@@ -1903,6 +1903,23 @@ def run() -> None:
         wa.close_project(save=False)
         wa.close()
 
+    # majuscule automatique en début de phrase (début de paragraphe, après « . »/« ! »/« ? » + espace)
+    with tempfile.TemporaryDirectory() as tmpM:
+        pm = Project.create(os.path.join(tmpM, "cocon"), "Maj", "fr")
+        nm = pm.add_node(title="Chapitre 1")
+        wm = MainWindow()
+        wm.show()
+        assert wm.open_project(os.path.join(tmpM, "cocon")) is True
+        wm._on_tree_clicked(wm._find_item(nm["id"]), 0)
+        wm.editor.setPlainText("")
+        QTest.keyClicks(wm.editor, "bonjour le monde. et voici! encore? oui")
+        assert wm.editor.toPlainText() == "Bonjour le monde. Et voici! Encore? Oui"
+        wm.editor.setPlainText("")
+        QTest.keyClicks(wm.editor, "test abc")  # milieu de paragraphe : rien
+        assert wm.editor.toPlainText() == "Test abc"
+        wm.close_project(save=False)
+        wm.close()
+
     print("smoke OK")
 
 

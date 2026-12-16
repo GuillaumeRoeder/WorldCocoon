@@ -172,6 +172,11 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] En **bas de page**, la liste de suggestions reste dans la zone visible (remonte au-dessus de la ligne courante si besoin)
 - [ ] La feuille éditeur a une **marge basse** (110 px) : on peut lire/écrire la dernière ligne sans qu'elle soit collée au bord
 
+## Majuscule automatique (v3) — à vérifier
+
+- [ ] Frapper une lettre en **début de phrase** (début de paragraphe, ou après « . »/« ! »/« ? » + espace) la passe automatiquement en majuscule (« bonjour. et » → « Bonjour. Et »)
+- [ ] Milieu de mot / mot déjà en majuscule : aucun changement
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
