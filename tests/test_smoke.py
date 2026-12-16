@@ -1857,8 +1857,7 @@ def run() -> None:
     from cocoon.ui.glossary_highlighter import GlossaryHighlighter, GLOSSARY_COLOR
     with tempfile.TemporaryDirectory() as tmpG:
         pg = Project.create(os.path.join(tmpG, "cocon"), "G", "fr")
-        pg.add_character(name="Alice")
-        pg.add_glossary_word("Alice")
+        pg.add_character(name="Alice")  # personnage sans âge ni description : nom seul, pas dans « Mots »
         pg.add_glossary_word("épée")
         doc = QTextDocument()
         doc.setPlainText("Alice manie l'épée")

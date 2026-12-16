@@ -966,8 +966,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
                 parts.append(f"{tr('char_age')} {str(c['age']).strip()}")
             if str(c.get("description") or "").strip():
                 parts.append(str(c["description"]).strip())
-            if parts:
-                entries.append({"term": name, "description": " — ".join(parts)})
+            entries.append({"term": name, "description": " — ".join(parts)})
         return sorted(entries, key=lambda e: str(e["term"]).lower())
 
     def _refresh_glossary(self) -> None:
