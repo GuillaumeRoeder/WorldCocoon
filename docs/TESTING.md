@@ -192,6 +192,11 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 
 - [ ] Boutons de la barre Ctrl+F (▸ remplacer, Aa, ↑, ↓, ✕, Remplacer, Tout remplacer) avec **fond opaque** (plus de fond transparent), sur tous les thèmes
 
+## Feuille éditeur & recherche projet (v3) — à vérifier
+
+- [ ] La **marge sous l'éditeur** a la même couleur que le fond de la feuille (y compris après changement de « chauffe » orange/vert)
+- [ ] **Ctrl+Maj+F** : cliquer un résultat ouvre le node ET **sélectionne le mot recherché** dans le texte (scrollé dessus)
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

@@ -156,7 +156,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._inline_edit_id: str | None = None
         self._inline_edit_old = ""
         self.editor = Editor()
-        self.editor.setStyleSheet("QTextEdit { background-color: #ffffff; color: #1a1a1a; border: none; }")
+        self._set_editor_background(QColor("#ffffff"))
         # marge de la feuille via les marges du viewport (et PAS via le padding QSS, qui inset aussi la
         # scrollbar) : le texte est décalé de 28 px, la scrollbar verticale reste collée au bord droit
         # de la feuille, à droite de la marge d'une distance égale à la marge
@@ -1279,10 +1279,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             int(255 + (target[1] - 255) * ratio),
             int(255 + (target[2] - 255) * ratio),
         )
-        self.editor.setStyleSheet(
-            f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; border: none; }}"
-        )
+        self._set_editor_background(color)
         self.editor.refresh_comment_selections()  # un setStyleSheet peut vider les extra-selections : on les réapplique
+
+    def _set_editor_background(self, color: QColor) -> None:
+        """Applique la couleur de fond de la feuille à l'éditeur ET à son viewport (la marge basse incluse)."""
+        self.editor.setStyleSheet(f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; border: none; }}")
+        self.editor.viewport().setStyleSheet(f"background-color: {color.name()};")
 
     def _on_warmth_color_changed(self, index: int) -> None:
         """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
