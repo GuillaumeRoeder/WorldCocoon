@@ -56,6 +56,14 @@ Deux couches : **`core/` = backend sans widgets** (testable hors UI : projet, st
 - **Fixes** : Échap quitte le mode concentration sans quitter le plein écran ; menus contextuels élargis à la longueur des titres ; arborescence du vrac plus fine au démarrage
 - **Manuel utilisateur embarqué** : menu Aide → « Manuel utilisateur… » (F1), FR/EN, mis à jour à chaque release
 
+### v2.1 — confort d'écriture (v2.1.0)
+
+- Au survol d'un **nom de personnage** dans l'éditeur, la tooltip affiche sa **fiche** (âge + description) — les personnages sont unifiés au glossaire fonctionnel (surlignage bleu inclus)
+- **Aperçu…** dans le dialogue d'export du manuscrit pour prévisualiser le rendu avant de choisir le format
+- **F2** = renommage en ligne du titre d'un node (avec le double-clic existant)
+- Lien **« Copier »** dans chaque bulle de réponse IA
+- Sur la **page d'accueil**, les menus exigeant un projet (Projet, IA, Exporter, Son, Cloud) sont masqués
+
 ### v1.5 — distribution et outils locaux (complète, testée sur la branche d'intégration `vibe/integration-v15-b94b65`)
 
 - **Packaging PyInstaller — fait** (`vibe/packaging-b94b65`) : `cocoon.spec` (onefile, `console=False`, icône `resources/logos/logo.ico`, **tout `cocoon/resources/` embarqué** via `datas` — logos, QSS des thèmes, dictionnaires FR/EN du correcteur), point d'entrée `cocoon_entry.py`, `requirements-build.txt` (pyinstaller, build uniquement). Build local : `pip install -r requirements.txt -r requirements-build.txt` puis `pyinstaller cocoon.spec --clean --noconfirm` → `dist/Cocoon.exe` (Windows) / `dist/Cocoon` (Linux). Release auto : tag `v*` → workflow `.github/workflows/release.yml` (matrice windows-latest + ubuntu-latest) → binaires `Cocoon-windows-x64.exe` / `Cocoon-linux-x86_64` publiés dans la page Releases. CI tests sur chaque PR : `.github/workflows/tests.yml` (PR #4)
