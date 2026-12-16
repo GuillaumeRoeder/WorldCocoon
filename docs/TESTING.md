@@ -170,7 +170,8 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 
 - [ ] **Échap ferme la liste de suggestions** (le raccourci Échap de la fenêtre ne doit pas juste quitter le focus : il ferme d'abord le popup)
 - [ ] En **bas de page**, la liste de suggestions reste dans la zone visible (remonte au-dessus de la ligne courante si besoin)
-- [ ] La feuille éditeur a une **marge basse** (110 px) : on peut lire/écrire la dernière ligne sans qu'elle soit collée au bord
+- [ ] La feuille éditeur a une **marge basse** (55 px) : on peut lire/écrire la dernière ligne sans qu'elle soit collée au bord
+- [ ] Barre de recherche **Ctrl+F** : large dès l'ouverture (min 360 px), même quand la ligne « remplacer » est repliée
 
 ## Majuscule automatique (v3) — à vérifier
 

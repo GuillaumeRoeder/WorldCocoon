@@ -73,7 +73,7 @@ from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (viewport margins) ; la scrollbar reste au bord droit de cette marge
-EDITOR_SHEET_BOTTOM_PADDING = 110  # marge BASSE de la feuille : laisse voir le popup d'autocomplétion même en bas de page
+EDITOR_SHEET_BOTTOM_PADDING = 55  # marge BASSE de la feuille : laisse voir le popup d'autocomplétion même en bas de page
 
 MENU_LABEL_MAX = 40  # longueur max d'un label de menu contextuel avant troncature (« … » + tooltip complet)
 

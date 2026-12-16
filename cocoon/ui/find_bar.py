@@ -24,6 +24,7 @@ class FindBar(QWidget):
         self._matches: list = []
         self._current = -1
         self.setObjectName("find_bar")
+        self.setMinimumWidth(360)  # barre large dès l'ouverture (Ctrl+F), même sans la ligne de remplacement
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 4, 6, 4)
         layout.setSpacing(2)
