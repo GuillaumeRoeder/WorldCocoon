@@ -155,6 +155,12 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] Le contenu du projet reste **illisible côté cloud** (en-tête clair = id + timestamp + empreinte uniquement)
 - [ ] `python3 tests/test_cloud.py` → `cloud OK`
 
+## UI compacte (v3) — à vérifier
+
+- [ ] En plein écran, les textes d'interface sont réduits : boutons 9pt, bouton « Ajouter un personnage » 8pt, arborescences (QTreeWidget/QListWidget) 9pt avec items moins hauts, titres de panneaux 9pt — sur **les 5 thèmes** (dark, light, forest, ocean, sepia)
+- [ ] Le texte du manuscrit (éditeur) reste à sa taille de projet (13pt) et le titre du document (`#doc_header`) reste à 13pt
+- [ ] Zoom Ctrl++/Ctrl+-/Ctrl+0 toujours fonctionnel par-dessus
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).
