@@ -414,6 +414,12 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.action_cloud_push.triggered.connect(self.cloud_push)
         self.action_cloud_pull = self.menu_cloud.addAction(tr("cloud_pull"))
         self.action_cloud_pull.triggered.connect(self.cloud_pull)
+        self.menu_cloud.addSeparator()
+        self.action_cloud_share_push = self.menu_cloud.addAction(tr("menu_cloud_share_push"))
+        self.action_cloud_share_push.triggered.connect(self.cloud_push_share)
+        self.action_cloud_share_pull = self.menu_cloud.addAction(tr("menu_cloud_share_pull"))
+        self.action_cloud_share_pull.triggered.connect(self.cloud_pull_share)
+        self._update_cloud_actions()  # état initial des actions cloud (home = sans projet)
 
     def _retranslate(self) -> None:
         """Met à jour tous les textes traduits (titre, onglets, barre de statut) et reconstruit les menus."""
@@ -1919,6 +1925,50 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.action_cloud_config.setEnabled(has_project)
         self.action_cloud_push.setEnabled(configured)
         self.action_cloud_pull.setEnabled(configured)
+        self.action_cloud_share_push.setEnabled(configured)
+        self.action_cloud_share_pull.setEnabled(True)  # récupérable depuis l'accueil (dernier dossier cloud connu)
+
+    def cloud_push_share(self) -> None:
+        """Pousse le projet vers <dossier cloud>/shares/<CODE> chiffré avec le code ; affiche le code à transmettre."""
+        if not self._ensure_project():
+            return
+        if cloud_core.get_cloud_config(self.project.data) is None:
+            self.open_cloud_config()
+            if cloud_core.get_cloud_config(self.project.data) is None:
+                return
+        self.save_all()
+        try:
+            result = cloud_core.push_share(self.project.root, self.project.data)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("menu_cloud"), tr("cloud_error").format(msg=exc))
+            return
+        self.statusBar().showMessage(tr("cloud_share_pushed").format(n=result["pushed"]), 8000)
+        QMessageBox.information(self, tr("menu_cloud"), tr("cloud_share_code_msg").format(code=result["code"]))
+
+    def cloud_pull_share(self) -> None:
+        """Récupère un projet depuis un code de partage : choisit le dossier cloud, saisit le code, choisit la destination."""
+        cloud_path = prefs.get_value("last_cloud_path", "")
+        if not cloud_path:
+            cloud_path = QFileDialog.getExistingDirectory(self, tr("cloud_share_pick_cloud"))
+        if not cloud_path:
+            return
+        prefs.set_value("last_cloud_path", cloud_path)
+        code, ok = QInputDialog.getText(self, tr("menu_cloud"), tr("cloud_share_enter_code"))
+        if not ok or not code.strip():
+            return
+        dest = QFileDialog.getExistingDirectory(self, tr("cloud_share_pick_dest"))
+        if not dest:
+            return
+        try:
+            result = cloud_core.pull_share(cloud_path, code, dest)
+        except Exception as exc:
+            QMessageBox.warning(self, tr("menu_cloud"), tr("cloud_error").format(msg=exc))
+            return
+        self.statusBar().showMessage(tr("cloud_share_pulled").format(n=result["pulled"], name=result["name"]), 8000)
+        if self.project is None:
+            self.open_project(dest)  # depuis l'accueil : on ouvre directement le projet récupéré
+        else:
+            QMessageBox.information(self, tr("menu_cloud"), tr("cloud_share_done").format(dest=dest))
 
     def open_cloud_config(self) -> None:
         """Ouvre le panneau de configuration cloud du projet (fournisseur + dossier + code optionnel)."""
@@ -1926,6 +1976,9 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             return
         dialog = CloudDialog(self.project, self)
         if dialog.exec():
+            cfg = cloud_core.get_cloud_config(self.project.data)
+            if cfg:
+                prefs.set_value("last_cloud_path", cfg["path"])  # réutilisé par « Récupérer par code »
             self._update_cloud_actions()
             self._touch()
 

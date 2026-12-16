@@ -77,6 +77,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 
 - A cocoon is a folder: copy it to move it to another machine, then « Open a project… ».
 - **No data ever leaves your machine** (except the AI chat if you deliberately paste text into it — see §14).
+- **Share by code** (Cloud menu): « **Push a share-by-code…** » sends the project **encrypted** (AES-256-GCM) into `<cloud folder>/shares/<CODE>` and displays a `XXXX-XXXX` code. This code is **also the encryption password**: share it privately. « **Retrieve a project by code…** » (available even from the home page) fetches the project from the cloud folder, checks integrity (SHA-256) and decrypts it.
 
 ## 14. AI chat (Mistral)
 

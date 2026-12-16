@@ -77,6 +77,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 
 - Un cocon est un dossier : copiez-le pour le transférer sur une autre machine, puis « Ouvrir un projet… ».
 - **Aucune donnée ne quitte votre machine** (hors chat IA si vous y collez volontairement du texte — voir §14).
+- **Partage par code** (menu Cloud) : « **Pousser un partage par code…** » envoie le projet **chiffré** (AES-256-GCM) dans `<dossier cloud>/shares/<CODE>` et affiche un code `XXXX-XXXX`. Ce code est **aussi le mot de passe de chiffrement** : transmettez-le en privé. « **Récupérer un projet par code…** » (disponible même depuis l'accueil) retrouve le projet depuis le dossier cloud, vérifie l'intégrité (SHA-256) et le déchiffre.
 
 ## 14. Chat IA (Mistral)
 
