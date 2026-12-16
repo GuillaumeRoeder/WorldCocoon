@@ -959,15 +959,17 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             return []
         entries = [dict(e) for e in self.project.get_glossary_entries()]
         for c in self.project.list_characters():
-            name = str(c.get("name") or "").strip()
-            if not name:
-                continue
             parts = []
             if str(c.get("age") or "").strip():
                 parts.append(f"{tr('char_age')} {str(c['age']).strip()}")
             if str(c.get("description") or "").strip():
                 parts.append(str(c["description"]).strip())
-            entries.append({"term": name, "description": " — ".join(parts)})
+            description = " — ".join(parts)
+            # prénom et nom sont deux termes distincts du glossaire (chacun trouvé seul), plus le nom complet
+            for key in ("firstname", "lastname", "name"):
+                term = str(c.get(key) or "").strip()
+                if term:
+                    entries.append({"term": term, "description": description})
         return sorted(entries, key=lambda e: str(e["term"]).lower())
 
     def _refresh_glossary(self) -> None:

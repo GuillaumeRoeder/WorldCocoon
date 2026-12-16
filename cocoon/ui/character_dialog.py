@@ -66,7 +66,8 @@ class CharacterDialog(QDialog):
         content = QWidget()
         content_layout = QVBoxLayout(content)
         form = QFormLayout()
-        self.name_edit = QLineEdit(character.get("name", ""))
+        self.firstname_edit = QLineEdit(character.get("firstname", character.get("name", "")))
+        self.lastname_edit = QLineEdit(character.get("lastname", ""))
         self.age_edit = QLineEdit(character.get("age", ""))
         self.desc_edit = QPlainTextEdit(character.get("description", ""))
         self.desc_edit.setMinimumHeight(120)
@@ -77,7 +78,8 @@ class CharacterDialog(QDialog):
             self.sticker_combo.addItem(sticker.get("label") or sticker.get("color", ""), sticker["id"])
             if sticker["id"] == current:
                 self.sticker_combo.setCurrentIndex(index + 1)
-        form.addRow(tr("char_name"), self.name_edit)
+        form.addRow(tr("char_firstname"), self.firstname_edit)
+        form.addRow(tr("char_lastname"), self.lastname_edit)
         form.addRow(tr("char_age"), self.age_edit)
         form.addRow(tr("char_description"), self.desc_edit)
         form.addRow(tr("char_sticker"), self.sticker_combo)
@@ -163,7 +165,8 @@ class CharacterDialog(QDialog):
     def apply(self) -> dict:
         """Retourne les champs saisis (name/age/description/sticker + fields libres) sans fermer le dialogue."""
         return {
-            "name": self.name_edit.text().strip(),
+            "firstname": self.firstname_edit.text().strip(),
+            "lastname": self.lastname_edit.text().strip(),
             "age": self.age_edit.text().strip(),
             "description": self.desc_edit.toPlainText(),
             "sticker": self.sticker_combo.currentData(),

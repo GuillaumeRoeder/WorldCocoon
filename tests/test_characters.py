@@ -32,16 +32,17 @@ def run() -> None:
         assert panel.list.count() == 1
         p_ch = Project.open(root)
         assert p_ch.list_characters() == []
-        c1 = p_ch.add_character("Aeliana", "127", "Elfe")
-        assert p_ch.get_character(c1["id"])["name"] == "Aeliana"
+        c1 = p_ch.add_character("Aeliana", "V.", "127", "Elfe")
+        assert p_ch.get_character(c1["id"])["name"] == "Aeliana V."
+        assert p_ch.get_character(c1["id"])["firstname"] == "Aeliana" and p_ch.get_character(c1["id"])["lastname"] == "V."
         assert Project.open(root).list_characters()[0]["age"] == "127"
-        assert p_ch.update_character(c1["id"], "Aeliana V.", "128", "Elfe ancienne")
+        assert p_ch.update_character(c1["id"], "Aeliana", "V.", "128", "Elfe ancienne")
         assert Project.open(root).get_character(c1["id"])["name"] == "Aeliana V."
-        assert p_ch.update_character("inconnu", "x", "", "") is False
+        assert p_ch.update_character("inconnu", "x", "", "", "") is False
         panel.set_project(p_ch)
         assert panel.list.count() == 1
         # noms de personnages connus en fond (autocomplétion + correcteur) mais PAS dans la liste Mots
-        assert p_ch.character_names() == ["Aeliana V."]
+        assert p_ch.character_names() == ["Aeliana", "Aeliana V.", "V."]  # prénom et nom = entités séparées
         assert "Aeliana V." not in p_ch.get_glossary()
         assert "Aeliana V." in winCh._autocomplete_words()
         winCh._refresh_spell_checker()
@@ -52,8 +53,8 @@ def run() -> None:
         assert "Aeliana V." not in winCh._autocomplete_words()
         # réorganisation par glisser-déposer : ordre persisté
         assert panel.list.dragDropMode() == _QAIV.DragDropMode.InternalMove
-        p_ch.add_character("Bruno", "40", "Mage")
-        p_ch.add_character("Zoe", "22", "Voleuse")
+        p_ch.add_character("Bruno", "", "40", "Mage")
+        p_ch.add_character("Zoe", "", "22", "Voleuse")
         ids = [c["id"] for c in p_ch.list_characters()]
         p_ch.reorder_characters([ids[2], ids[0], ids[1]])
         assert [c["name"] for c in Project.open(root).list_characters()] == ["Zoe", "Aeliana V.", "Bruno"]
@@ -77,12 +78,13 @@ def run() -> None:
         cid = chars["Kael"]["id"]
 
         def edit_kael(dlg):
-            dlg.name_edit.setText("Kael le Bravache")
+            dlg.firstname_edit.setText("Kael")
+            dlg.lastname_edit.setText("le Bravache")
             return 1
 
         with patch.object(CharacterDialog, "exec", edit_kael):
             assert panel._open_sheet(cid) is True
-        assert Project.open(root).get_character(cid)["name"] == "Kael le Bravache"
+        assert Project.open(root).get_character(cid)["name"] == "Kael le Bravache"  # affiché « Prénom Nom"
 
         with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
             panel._on_delete(cid, "Kael")
@@ -99,7 +101,7 @@ def run() -> None:
         assert p_ch.set_character_sticker(c1["id"], s1["id"]) is True
         assert Project.open(root).get_character(c1["id"])["sticker"] == s1["id"]
         assert p_ch.set_character_sticker("inconnu", s1["id"]) is False
-        assert p_ch.update_character(c1["id"], "Aeliana", "127", "desc", s1["id"]) is True
+        assert p_ch.update_character(c1["id"], "Aeliana", "V.", "127", "desc", s1["id"]) is True
         assert Project.open(root).get_character(c1["id"])["sticker"] == s1["id"]
         dlg = CharacterDialog(p_ch.get_character(c1["id"]), p_ch.list_stickers())
         assert dlg.sticker_combo.count() == 2 and dlg.sticker_combo.currentData() == s1["id"]
@@ -156,7 +158,7 @@ def run() -> None:
         # taille invalide ramenée à medium ; update_character ne touche pas aux champs libres
         assert p_ch.set_character_fields(c1["id"], [{"id": f1["id"], "title": "Surnom", "size": "huge", "text": "Ael"}]) is True
         assert Project.open(root).get_character(c1["id"])["fields"][0]["size"] == "small"  # taille invalide -> petit
-        p_ch.update_character(c1["id"], "Aeliana", "127", "desc")
+        p_ch.update_character(c1["id"], "Aeliana", "V.", "127", "desc")
         assert len(Project.open(root).get_character(c1["id"])["fields"]) == 1
         assert p_ch.remove_character_field(c1["id"], f2["id"]) is True
         assert p_ch.remove_character_field(c1["id"], f2["id"]) is False

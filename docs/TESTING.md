@@ -181,6 +181,12 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 
 - [ ] **Espace en bas de la conversation** : 28 px de marge sous la dernière bulle (« L'IA répond… » / « L'IA réfléchit… »), même quand la réponse arrive en bas de panneau
 
+## Personnages : prénom + nom (v3) — à vérifier
+
+- [ ] Fiche personnage : champ **Prénom** puis champ **Nom** en dessous (labels FR/EN)
+- [ ] Liste des personnages : affichage « **Prénom Nom** » (le nom juste à côté du prénom)
+- [ ] Glossaire fonctionnel : **prénom et nom sont deux entités séparées** — taper l'un OU l'autre seul le trouve (autocomplétion + surlignage bleu + correcteur) ; le nom complet « Prénom Nom » aussi
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

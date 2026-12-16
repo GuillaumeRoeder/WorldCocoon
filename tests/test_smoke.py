@@ -1706,7 +1706,7 @@ def run() -> None:
         rootC = tmpC.name
         pC = Project.create(rootC, "Perso", "fr")
         nC = pC.add_node(title="Chapitre 1")
-        pC.add_character(name="Aeliana", age="32", description="Chevalière errante du nord")
+        pC.add_character(firstname="Aeliana", lastname="", age="32", description="Chevalière errante du nord")
         winC = MainWindow()
         winC.show()
         assert winC.open_project(rootC) is True
@@ -1857,7 +1857,7 @@ def run() -> None:
     from cocoon.ui.glossary_highlighter import GlossaryHighlighter, GLOSSARY_COLOR
     with tempfile.TemporaryDirectory() as tmpG:
         pg = Project.create(os.path.join(tmpG, "cocon"), "G", "fr")
-        pg.add_character(name="Alice")  # personnage sans âge ni description : nom seul, pas dans « Mots »
+        pg.add_character(firstname="Alice")  # personnage sans âge ni description : nom seul, pas dans « Mots »
         pg.add_glossary_word("épée")
         doc = QTextDocument()
         doc.setPlainText("Alice manie l'épée")

@@ -131,7 +131,7 @@ class CharacterPanel(QWidget):
         if self.project is None:
             return
         count = len(self.project.list_characters()) + 1
-        character = self.project.add_character(name=f"{tr('new_character')} {count}")
+        character = self.project.add_character(firstname=f"{tr('new_character')} {count}")
         self.refresh()
         if not self._open_sheet(character["id"]):
             self.project.remove_character(character["id"])
@@ -147,7 +147,7 @@ class CharacterPanel(QWidget):
         dialog = CharacterDialog(character, self.project.list_stickers(), self)
         if dialog.exec():
             fields = dialog.apply()
-            self.project.update_character(cid, fields["name"], fields["age"], fields["description"], fields.get("sticker"))
+            self.project.update_character(cid, fields["firstname"], fields["lastname"], fields["age"], fields["description"], fields.get("sticker"))
             self.project.set_character_fields(cid, fields.get("fields", []))
             self.refresh()
             return True
