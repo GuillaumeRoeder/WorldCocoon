@@ -1,4 +1,7 @@
-"""Boîte de dialogue « Exporter le manuscrit » : format (ODT par défaut), délimiteur entre nodes, police/alignement uniformes."""
+"""Boîte de dialogue « Exporter le manuscrit » : format, délimiteur entre nodes, police/alignement uniformes.
+Les réglages sont persistés globalement (QSettings) et restaurés à la réouverture du dialogue."""
+
+import json
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -9,6 +12,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPushButton,
     QSpinBox,
@@ -16,6 +20,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from ..core import prefs
 from ..core.fonts import DEFAULT_FONT, MANUSCRIPT_FONTS
 from ..core.i18n import tr
 
@@ -73,10 +78,12 @@ class ExportDialog(QDialog):
         self.space_spin = QSpinBox()
         self.space_spin.setRange(1, 20)
         self.space_spin.setValue(3)
-        form.addRow(tr("delimiter_space_count"), self.space_spin)
+        self._space_label = QLabel(tr("delimiter_space_count"))
+        form.addRow(self._space_label, self.space_spin)
 
         self.custom_edit = QLineEdit()
-        form.addRow(tr("delimiter_custom_text"), self.custom_edit)
+        self._custom_label = QLabel(tr("delimiter_custom_text"))
+        form.addRow(self._custom_label, self.custom_edit)
         spaces_row = QHBoxLayout()
         self.space_before_check = QCheckBox(tr("delimiter_space_before"))
         self.space_before_check.setChecked(True)
@@ -85,7 +92,8 @@ class ExportDialog(QDialog):
         spaces_row.addWidget(self.space_before_check)
         spaces_row.addWidget(self.space_after_check)
         spaces_row.addStretch(1)
-        form.addRow(spaces_row)
+        self._spaces_label = QLabel(tr("delimiter_spaces"))
+        form.addRow(self._spaces_label, spaces_row)
         layout.addLayout(form)
 
         self.uniform_check = QCheckBox(tr("export_uniform"))
@@ -119,7 +127,57 @@ class ExportDialog(QDialog):
         buttons_row.addStretch(1)
         buttons_row.addWidget(self.buttons)
         layout.addLayout(buttons_row)
+        self._load_settings()  # restaure les derniers réglages d'export persistés
+        for sig in (
+            self.format_box.currentIndexChanged, self.delimiter_box.currentIndexChanged,
+            self.space_spin.valueChanged, self.custom_edit.textChanged,
+            self.space_before_check.toggled, self.space_after_check.toggled,
+            self.uniform_check.toggled, self.font_box.currentTextChanged,
+            self.size_spin.valueChanged, self.align_box.currentIndexChanged,
+        ):
+            sig.connect(self._save_settings)  # sauvegardé dès modification
         self._sync_delimiter_widgets()
+
+    def _load_settings(self) -> None:
+        """Restaure format, délimiteur et options uniformes persistés (QSettings), avec valeurs par défaut sûres."""
+        fmt = prefs.get_value("export_format", "odt")
+        idx = self.format_box.findData(fmt)
+        self.format_box.setCurrentIndex(idx if idx >= 0 else 0)
+        try:
+            delimiter = json.loads(prefs.get_value("export_delimiter", "null") or "null") or {}
+        except (TypeError, ValueError):
+            delimiter = {}
+        kind = delimiter.get("type", "title")
+        idx = self.delimiter_box.findData(kind)
+        self.delimiter_box.setCurrentIndex(idx if idx >= 0 else 0)
+        if kind == "space":
+            self.space_spin.setValue(max(1, min(20, int(delimiter.get("count", 3)))))
+        if kind == "custom":
+            self.custom_edit.setText(str(delimiter.get("text", "")))
+            self.space_before_check.setChecked(bool(delimiter.get("space_before", True)))
+            self.space_after_check.setChecked(bool(delimiter.get("space_after", True)))
+        try:
+            uniform = json.loads(prefs.get_value("export_uniform", "null") or "null")
+        except (TypeError, ValueError):
+            uniform = None
+        if isinstance(uniform, dict):
+            self.uniform_check.setChecked(True)
+            self.font_box.setCurrentText(str(uniform.get("family") or DEFAULT_FONT))
+            self.size_spin.setValue(max(6, min(72, int(float(uniform.get("point_size") or 12)))))
+            for key, flag in ALIGNMENTS:
+                if flag == uniform.get("alignment"):
+                    idx = self.align_box.findData(key)
+                    if idx >= 0:
+                        self.align_box.setCurrentIndex(idx)
+                    break
+        else:
+            self.uniform_check.setChecked(False)
+
+    def _save_settings(self) -> None:
+        """Persiste les réglages actuels du dialogue (format, délimiteur, uniforme) dans les préférences globales."""
+        prefs.set_value("export_format", self.format_box.currentData())
+        prefs.set_value("export_delimiter", json.dumps(self.delimiter()))
+        prefs.set_value("export_uniform", json.dumps(self.uniform_options()))
 
     def _show_preview(self) -> None:
         """Ouvre l'aperçu du manuscrit avec les réglages actuels du dialogue (délimiteur, uniforme)."""
@@ -128,12 +186,16 @@ class ExportDialog(QDialog):
         PreviewDialog(self._preview_handler(), self).exec()
 
     def _sync_delimiter_widgets(self) -> None:
-        """Active les champs propres au délimiteur choisi (spin box pour « espace », ligne/espaces pour « custom »)."""
+        """Affiche UNIQUEMENT les champs propres au délimiteur choisi (les autres sont masqués, pas grisés)."""
         kind = self.delimiter_box.currentData()
-        self.space_spin.setEnabled(kind == "space")
-        self.custom_edit.setEnabled(kind == "custom")
-        self.space_before_check.setEnabled(kind == "custom")
-        self.space_after_check.setEnabled(kind == "custom")
+        self._space_label.setVisible(kind == "space")
+        self.space_spin.setVisible(kind == "space")
+        custom = kind == "custom"
+        self._custom_label.setVisible(custom)
+        self.custom_edit.setVisible(custom)
+        self._spaces_label.setVisible(custom)
+        self.space_before_check.setVisible(custom)
+        self.space_after_check.setVisible(custom)
 
     def selected_format(self) -> str:
         """Retourne le format choisi (« odt », « pdf » ou « docx »)."""

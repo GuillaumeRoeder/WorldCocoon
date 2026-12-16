@@ -15,9 +15,11 @@ def iter_nodes(nodes: list) -> Iterator[dict]:
 
 
 def body_html(html: str) -> str:
-    """Extrait le contenu du <body> d'un fragment HTML Qt (nettoie les commentaires StartFragment/EndFragment)."""
+    """Extrait le contenu du <body> d'un fragment HTML Qt (nettoie les commentaires StartFragment/EndFragment).
+    Les tabulations (indentations de dialogues/paragraphes) sont converties en espaces insécables AVANT le
+    round-trip QTextDocument, sinon setHtml les collapse et elles disparaissent de l'export."""
     doc = QTextDocument()
-    doc.setHtml(html or "<p></p>")
+    doc.setHtml((html or "<p></p>").replace("\t", "&nbsp;" * 4))
     fragment = QTextDocumentFragment(doc).toHtml()
     match = re.search(r"<body[^>]*>(.*)</body>", fragment, re.DOTALL)
     body = match.group(1) if match else fragment
@@ -59,7 +61,9 @@ def build_manuscript(project, overrides: dict | None = None, delimiter: dict | N
             html = project.load_document(node["id"])
         parts.append(body_html(html))
     manuscript = QTextDocument()
-    manuscript.setHtml("".join(parts))
+    # setHtml collapse les espaces : on protège les tabulations (indentations de paragraphes et dialogues)
+    # en espaces insécables pour qu'elles survivent à l'export et à l'aperçu
+    manuscript.setHtml("".join(parts).replace("\t", "&nbsp;" * 4))
     return manuscript
 
 

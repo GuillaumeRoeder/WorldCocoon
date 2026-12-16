@@ -70,7 +70,7 @@ Cocoon is a long-form writing tool in the style of Scrivener, **100 % local**: e
 
 ## 12. Export
 
-- **Manuscript**: menu Export → « Export manuscript… » → **« Preview… »** to preview the render with the chosen settings, then PDF, ODT or DOCX (delimiter between nodes, uniform font/alignment optional).
+- **Manuscript**: menu Export → « Export manuscript… » → **« Preview… »** to preview the render with the chosen settings, then PDF, ODT or DOCX. **Your settings (format, delimiter, uniform font) are remembered** from one time to the next. Only the options relevant to the chosen delimiter are shown. **Tab indents** (dialogue/paragraph indentation) are preserved on export.
 - **Glossary**: « Export the glossary… » (see §7).
 
 ## 13. Transferring a project / privacy

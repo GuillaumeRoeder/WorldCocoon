@@ -1796,6 +1796,38 @@ def run() -> None:
             assert not getattr(winM, name).menuAction().isVisible(), name
         tmpM.cleanup()
 
+        # --- export : tabulations préservées + réglages persistés + options délimiteur masquées (pas grisées) ---
+        from cocoon.core import prefs
+        from cocoon.core.manuscript import build_manuscript
+        tmpE2 = tempfile.TemporaryDirectory()
+        rootE2 = tmpE2.name
+        pE2 = Project.create(rootE2, "Tabs", "fr")
+        nE2 = pE2.add_node(title="Chapitre 1")
+        storage.write_document(rootE2, nE2["id"], "<p>\t— Dialogue, dit-elle.</p><p>\t\tIndenté au fer.</p>")
+        doc_tabs = build_manuscript(pE2, delimiter={"type": "none"})
+        plain_tabs = doc_tabs.toPlainText()
+        assert any(line.startswith("    ") for line in plain_tabs.splitlines())  # indentations conservées (espaces insécables)
+        assert "\t" not in plain_tabs
+        assert "&nbsp;" in doc_tabs.toHtml() or "\xa0" in doc_tabs.toHtml()
+        # persistance : on change le format + délimiteur, on rouvre le dialogue → mêmes valeurs
+        prefs.set_value("export_format", "pdf")
+        prefs.set_value("export_delimiter", '{"type": "custom", "text": "***", "space_before": true, "space_after": false}')
+        dlg1 = ExportDialog()
+        assert dlg1.selected_format() == "pdf" and dlg1.delimiter()["type"] == "custom" and dlg1.custom_edit.text() == "***"
+        assert not dlg1.space_after_check.isChecked()
+        dlg1.format_box.setCurrentIndex(dlg1.format_box.findData("docx"))  # modification → persistée tout de suite
+        assert prefs.get_value("export_format") == "docx"
+        dlg2 = ExportDialog()  # réouverture → réglage restauré
+        assert dlg2.selected_format() == "docx"
+        # visibilité : « title » masque tout, « space » montre le compteur, « custom » montre texte + espaces
+        dlg2.delimiter_box.setCurrentIndex(dlg2.delimiter_box.findData("title"))
+        assert dlg2.space_spin.isHidden() and dlg2.custom_edit.isHidden()  # masqués (pas grisés)
+        dlg2.delimiter_box.setCurrentIndex(dlg2.delimiter_box.findData("space"))
+        assert not dlg2.space_spin.isHidden() and dlg2.custom_edit.isHidden()
+        dlg2.delimiter_box.setCurrentIndex(dlg2.delimiter_box.findData("custom"))
+        assert dlg2.space_spin.isHidden() and not dlg2.custom_edit.isHidden() and not dlg2.space_before_check.isHidden()
+        tmpE2.cleanup()
+
     print("smoke OK")
 
 

@@ -51,3 +51,13 @@ def check_updates() -> bool:
     """True si la vérification de mises à jour au démarrage est activée (True par défaut)."""
     return bool(QSettings("WorldCocoon", "Cocoon").value("check_updates", True, type=bool))
 
+
+
+def get_value(key: str, default=None):
+    """Valeur persistée globale libre (QSettings), ou `default` si absente."""
+    return QSettings("WorldCocoon", "Cocoon").value(key, default)
+
+
+def set_value(key: str, value) -> None:
+    """Persiste une valeur globale libre (QSettings)."""
+    QSettings("WorldCocoon", "Cocoon").setValue(key, value)

@@ -70,7 +70,7 @@ Cocoon est un logiciel d'écriture longue façon Scrivener, **100 % local** : ch
 
 ## 12. Exporter
 
-- **Manuscrit** : menu Exporter → « Exporter le manuscrit… » → **« Aperçu… »** pour prévisualiser le rendu avec les réglages choisis, puis PDF, ODT ou DOCX (délimiteur entre nodes, police/alignement uniformes en option).
+- **Manuscrit** : menu Exporter → « Exporter le manuscrit… » → **« Aperçu… »** pour prévisualiser le rendu avec les réglages choisis, puis PDF, ODT ou DOCX. **Vos réglages (format, délimiteur, police uniforme) sont mémorisés** d'une fois sur l'autre. Seules les options utiles au délimiteur choisi sont affichées. Les **tabulations** (indentations de dialogues/paragraphes) sont conservées à l'export.
 - **Glossaire** : « Exporter le glossaire… » (voir §7).
 
 ## 13. Transférer un projet / confidentialité
