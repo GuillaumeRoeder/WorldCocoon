@@ -73,10 +73,17 @@ def shift_comment_offsets(comments: list, pos: int, removed: int, added: int) ->
 
 
 def _normalize(data: dict) -> dict:
-    """Normalise le dict du projet à l'ouverture : corbeilles par défaut et migration de l'ancien wiki catégories/notes en wikinodes."""
+    """Normalise le dict du projet à l'ouverture : corbeilles par défaut, migration de l'ancien wiki
+    catégories/notes en wikinodes, et migration des anciennes fiches personnages (champ « name » seul)
+    en « firstname » + « lastname » (1er mot = prénom, le reste = nom)."""
     data.setdefault("trash", [])
     data.setdefault("wiki_trash", [])
     data.setdefault("characters", [])
+    for character in data["characters"]:
+        if "firstname" not in character:
+            parts = str(character.get("name") or "").strip().split(None, 1)
+            character["firstname"] = parts[0] if parts else ""
+            character["lastname"] = parts[1] if len(parts) > 1 else ""
     vrac = []
     for entry in data.setdefault("wiki", []):
         if "notes" in entry:
