@@ -56,6 +56,14 @@ Deux couches : **`core/` = backend sans widgets** (testable hors UI : projet, st
 - **Fixes** : Échap quitte le mode concentration sans quitter le plein écran ; menus contextuels élargis à la longueur des titres ; arborescence du vrac plus fine au démarrage
 - **Manuel utilisateur embarqué** : menu Aide → « Manuel utilisateur… » (F1), FR/EN, mis à jour à chaque release
 
+### v2.2 — synchro cloud & confort (v2.2.0)
+
+- **Synchro cloud chiffrée par projet** : un seul conteneur `<id>.cocon.enc` (AES-256-GCM, mot de passe par projet) poussé dans votre dossier synchronisé (Proton Drive, Google Drive, Dropbox…) — zéro serveur ; boutons **Push/Pull** en bas à gauche (uniquement avec un projet ouvert), config dans **Options du projet → Cloud** ; Pull bloqué si modifications locales non pushées (backup auto dans `backups/`) ; en-tête clair minimal (id + date + empreinte, jamais le nom du projet)
+- **Fiches personnages Prénom + Nom** : deux champs séparés, affichage « Prénom Nom » dans la liste ; prénom et nom = entités glossaire distinctes (autocomplétion/surlignage bleu au choix via le bouton **Aa** de la barre de formatage) ; migration auto des anciennes fiches
+- **Majuscule automatique en début de phrase** (début de paragraphe, après . ! ? + espace)
+- **UI plus compacte** (boutons 9pt, arborescences 9pt, bouton personnage 8pt), marge basse de feuille réduite (55px) mais couleur de fond uniforme, barre Ctrl+F large dès l'ouverture (360px) avec boutons opaques
+- **Autocomplétion** : Échap ferme la liste, popup toujours visible en bas de page ; **Ctrl+Maj+F** sélectionne le mot trouvé dans le node ouvert ; **chat IA** avec espace sous la dernière bulle
+
 ### v2.1 — confort d'écriture (v2.1.0)
 
 - Au survol d'un **nom de personnage** dans l'éditeur, la tooltip affiche sa **fiche** (âge + description) — les personnages sont unifiés au glossaire fonctionnel (surlignage bleu inclus)
