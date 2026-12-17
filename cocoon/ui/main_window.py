@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMenu,
     QMessageBox,
@@ -30,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from .. import __version__ as APP_VERSION
-from ..core import aichat, backup, prefs, stats, storage, updater
+from ..core import aichat, backup, cloud, prefs, stats, storage, updater
 from ..core.exporters import build_glossary_document, export_docx, export_odt, export_pdf
 from ..core.fonts import DEFAULT_FONT
 from ..core.i18n import current_language, set_language, tr
@@ -72,6 +73,7 @@ from .themes import THEMES, apply_theme, current_theme, set_theme
 from .tree_widget import ROLE_ID, ROLE_PARENT, TRASH_ID, ProjectTree, color_icon
 
 EDITOR_SHEET_PADDING = 28  # marge intérieure de la feuille éditeur (viewport margins) ; la scrollbar reste au bord droit de cette marge
+EDITOR_SHEET_BOTTOM_PADDING = 55  # marge BASSE de la feuille : laisse voir le popup d'autocomplétion même en bas de page
 
 MENU_LABEL_MAX = 40  # longueur max d'un label de menu contextuel avant troncature (« … » + tooltip complet)
 
@@ -154,11 +156,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self._inline_edit_id: str | None = None
         self._inline_edit_old = ""
         self.editor = Editor()
-        self.editor.setStyleSheet("QTextEdit { background-color: #ffffff; color: #1a1a1a; border: none; }")
+        self._set_editor_background(QColor("#ffffff"))
         # marge de la feuille via les marges du viewport (et PAS via le padding QSS, qui inset aussi la
         # scrollbar) : le texte est décalé de 28 px, la scrollbar verticale reste collée au bord droit
         # de la feuille, à droite de la marge d'une distance égale à la marge
-        self.editor.setViewportMargins(EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING)
+        self.editor.setViewportMargins(EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_PADDING, EDITOR_SHEET_BOTTOM_PADDING)
 
         self.editor.textChanged.connect(self._on_text_changed)
         self.editor.document().contentsChange.connect(self._on_editor_contents_change)
@@ -166,7 +168,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.spell_highlighter = SpellHighlighter(
             self.editor.document(), lambda: self._spell_checker if spell_core.spell_enabled() else None
         )
-        self.glossary_highlighter = GlossaryHighlighter(self.editor.document(), self._glossary_entries_for_editor)
+        self.glossary_highlighter = GlossaryHighlighter(
+            self.editor.document(),
+            self._glossary_entries_for_editor,
+            lambda: self.project.character_names() if self.project is not None else [],
+        )
         self.editor.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.editor.customContextMenuRequested.connect(self._on_editor_context_menu)
         self.side = SidePanel()
@@ -200,6 +206,7 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         editor_layout.addWidget(self.doc_header)
         self.format_bar = FormatBar()
         self.format_bar.set_editor(self.editor)
+        self.format_bar.set_character_highlight_handler(self.glossary_highlighter.set_character_highlight)
         editor_layout.addWidget(self.format_bar)
         editor_layout.addWidget(self.editor)
         self.warmth_bar = QWidget()
@@ -281,6 +288,21 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.save_indicator.setStyleSheet("color: #e8862e; font-size: 12pt;")
         self.statusBar().addPermanentWidget(self.save_indicator)
         self.save_indicator.hide()
+        self.cloud_bar = QWidget()
+        cloud_layout = QHBoxLayout(self.cloud_bar)
+        cloud_layout.setContentsMargins(6, 0, 6, 0)
+        self.btn_push = QPushButton(tr("cloud_push"))
+        self.btn_push.setToolTip(tr("cloud_push"))
+        self.btn_push.clicked.connect(self._do_push)
+        self.btn_pull = QPushButton(tr("cloud_pull"))
+        self.btn_pull.setToolTip(tr("cloud_pull"))
+        self.btn_pull.clicked.connect(self._do_pull)
+        self.cloud_status_label = QLabel("")
+        cloud_layout.addWidget(self.btn_push)
+        cloud_layout.addWidget(self.btn_pull)
+        cloud_layout.addWidget(self.cloud_status_label)
+        self.statusBar().addWidget(self.cloud_bar)  # addWidget = côté gauche de la barre de statut
+        self.cloud_bar.hide()
         self.btn_home = QToolButton()
         self.btn_home.setAutoRaise(True)
         self.btn_home.setIcon(logo_icon(26))
@@ -937,16 +959,17 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             return []
         entries = [dict(e) for e in self.project.get_glossary_entries()]
         for c in self.project.list_characters():
-            name = str(c.get("name") or "").strip()
-            if not name:
-                continue
             parts = []
             if str(c.get("age") or "").strip():
                 parts.append(f"{tr('char_age')} {str(c['age']).strip()}")
             if str(c.get("description") or "").strip():
                 parts.append(str(c["description"]).strip())
-            if parts:
-                entries.append({"term": name, "description": " — ".join(parts)})
+            description = " — ".join(parts)
+            # prénom et nom sont deux termes distincts du glossaire (chacun trouvé seul), plus le nom complet
+            for key in ("firstname", "lastname", "name"):
+                term = str(c.get(key) or "").strip()
+                if term:
+                    entries.append({"term": term, "description": description})
         return sorted(entries, key=lambda e: str(e["term"]).lower())
 
     def _refresh_glossary(self) -> None:
@@ -1141,6 +1164,100 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.status.setText(text)
         self.save_indicator.setVisible(self.dirty)
         self.save_indicator.setToolTip(tr("unsaved_indicator"))
+        self._sync_cloud_bar()
+
+    def _sync_cloud_bar(self) -> None:
+        """Affiche la barre Push/Pull (bas, gauche) uniquement quand un projet est ouvert, avec l'état cloud."""
+        if self.project is None:
+            self.cloud_bar.hide()
+            return
+        self.cloud_bar.show()
+        st = cloud.cloud_status(self.project.root, self.project.data)
+        if not st["configured"]:
+            self.cloud_status_label.setText(tr("cloud_status_not_configured"))
+        elif st["local_modified"]:
+            self.cloud_status_label.setText(tr("cloud_status_local"))
+        elif st["remote_newer"]:
+            self.cloud_status_label.setText(tr("cloud_status_remote"))
+        else:
+            self.cloud_status_label.setText(tr("cloud_status_ok"))
+
+    def _ensure_cloud_password(self, title: str) -> str | None:
+        """Retourne le mot de passe cloud du projet, en le demandant si absent de la config ; None si annulé.
+        Cloud non configuré -> popup d'avertissement pointant vers les Options du projet."""
+        cfg = cloud.get_cloud_config(self.project.data)
+        if cfg is None:
+            QMessageBox.warning(self, title, tr("cloud_not_configured_msg"))
+            return None
+        password = cfg.get("password") or ""
+        if password:
+            return password
+        text, ok = QInputDialog.getText(self, tr("cloud_password_title"), tr("cloud_password_prompt"),
+                                        QLineEdit.EchoMode.Password)
+        if ok and text:
+            cloud.set_cloud_password(self.project.data, text)
+            self.project.save()
+            return text
+        return None
+
+    def _do_push(self) -> None:
+        """Push du projet ouvert vers le dossier cloud (conteneur chiffré) ; avertit si le cloud est plus récent."""
+        if self.project is None:
+            return
+        if self._ensure_cloud_password(tr("cloud_push")) is None:
+            return
+        if self.dirty:
+            self.save_all()
+        try:
+            result = cloud.push_project(self.project.root, self.project.data)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("cloud_push"), str(exc))
+            return
+        self.project.save()
+        if result["cloud_newer_before"]:
+            QMessageBox.warning(self, tr("cloud_push"), tr("cloud_cloud_newer"))
+        self.statusBar().showMessage(tr("cloud_pushed"), 8000)
+        self._sync_cloud_bar()
+
+    def _do_pull(self) -> None:
+        """Pull du conteneur cloud dans le projet ouvert ; bloque si des modifs locales non pushées (sauf choix explicite)."""
+        if self.project is None:
+            return
+        if self._ensure_cloud_password(tr("cloud_pull")) is None:
+            return
+        root = str(self.project.root)
+        try:
+            result = cloud.pull_project(self.project.root, self.project.data)
+        except ValueError as exc:
+            QMessageBox.warning(self, tr("cloud_pull"), tr("cloud_wrong_password") if "mot de passe" in str(exc) else str(exc))
+            return
+        if result["status"] == "not_found":
+            self.statusBar().showMessage(tr("cloud_no_remote"), 8000)
+            return
+        if result["status"] == "local_modified":
+            msg_box = QMessageBox(self)
+            msg_box.setWindowTitle(tr("cloud_pull"))
+            msg_box.setText(tr("cloud_pull_local_modified"))
+            btn_push = msg_box.addButton(tr("cloud_push_first"), QMessageBox.ButtonRole.AcceptRole)
+            btn_pull = msg_box.addButton(tr("cloud_pull_anyway"), QMessageBox.ButtonRole.DestructiveRole)
+            msg_box.addButton(QMessageBox.StandardButton.Cancel)
+            msg_box.exec()
+            if msg_box.clickedButton() is btn_pull:
+                try:
+                    result = cloud.pull_project(self.project.root, self.project.data, force=True)
+                except ValueError:
+                    QMessageBox.warning(self, tr("cloud_pull"), tr("cloud_wrong_password"))
+                    return
+            elif msg_box.clickedButton() is btn_push:
+                self._do_push()
+                return
+            else:
+                return
+        self.close_project(save=False)
+        self.open_project(root)
+        self.project.save()
+        self.statusBar().showMessage(tr("cloud_pulled"), 8000)
+        self._sync_cloud_bar()
 
     def _on_warmth_changed(self, value: int) -> None:
         """Slider de chaleur : applique la couleur de page et persiste la valeur dans le projet."""
@@ -1162,10 +1279,13 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             int(255 + (target[1] - 255) * ratio),
             int(255 + (target[2] - 255) * ratio),
         )
-        self.editor.setStyleSheet(
-            f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; border: none; }}"
-        )
+        self._set_editor_background(color)
         self.editor.refresh_comment_selections()  # un setStyleSheet peut vider les extra-selections : on les réapplique
+
+    def _set_editor_background(self, color: QColor) -> None:
+        """Applique la couleur de fond de la feuille à l'éditeur ET à son viewport (la marge basse incluse)."""
+        self.editor.setStyleSheet(f"QTextEdit {{ background-color: {color.name()}; color: #1a1a1a; border: none; }}")
+        self.editor.viewport().setStyleSheet(f"background-color: {color.name()};")
 
     def _on_warmth_color_changed(self, index: int) -> None:
         """Menu déroulant de couleur de chauffe : persiste le choix dans le projet et réapplique la couleur de page."""
@@ -1232,7 +1352,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         self.action_focus.setChecked(False)
 
     def _exit_focus_if_active(self) -> None:
-        """Raccourci Échap : ferme d'abord la barre de recherche si ouverte, sinon quitte le mode sans distraction."""
+        """Raccourci Échap : ferme d'abord le popup d'autocomplétion, puis la barre de recherche si ouverte, sinon quitte le mode sans distraction."""
+        autocompleter = getattr(self, "autocompleter", None)
+        if autocompleter is not None and autocompleter.popup.isVisible():
+            autocompleter.hide()
+            return
         if self.find_bar.isVisible():
             self.find_bar.close_bar()
             return

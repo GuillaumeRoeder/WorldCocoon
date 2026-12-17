@@ -1706,7 +1706,7 @@ def run() -> None:
         rootC = tmpC.name
         pC = Project.create(rootC, "Perso", "fr")
         nC = pC.add_node(title="Chapitre 1")
-        pC.add_character(name="Aeliana", age="32", description="Chevalière errante du nord")
+        pC.add_character(firstname="Aeliana", lastname="", age="32", description="Chevalière errante du nord")
         winC = MainWindow()
         winC.show()
         assert winC.open_project(rootC) is True
@@ -1827,6 +1827,98 @@ def run() -> None:
         dlg2.delimiter_box.setCurrentIndex(dlg2.delimiter_box.findData("custom"))
         assert dlg2.space_spin.isHidden() and not dlg2.custom_edit.isHidden() and not dlg2.space_before_check.isHidden()
         tmpE2.cleanup()
+
+    # synchro cloud (v3) : conteneur chiffré, push/pull, barre bas-gauche visible avec un projet ouvert
+    from cocoon.core import cloud as cloud_mod
+    with tempfile.TemporaryDirectory() as tmpC:
+        win2 = MainWindow()
+        assert win2.cloud_bar.isHidden()  # pas de projet ouvert -> barre cloud masquée
+        proj2 = Project.create(os.path.join(tmpC, "cocon"), "CloudTest", "fr")
+        nc = proj2.add_node(title="Chapitre 1")
+        storage.write_document(os.path.join(tmpC, "cocon"), nc["id"], "<p>contenu cloud</p>")
+        assert win2.open_project(os.path.join(tmpC, "cocon")) is True
+        assert not win2.cloud_bar.isHidden()  # projet ouvert -> barre visible
+        cloud_dir = os.path.join(tmpC, "cloud")
+        cloud_mod.set_cloud_config(proj2.data, cloud_dir, "secret")
+        res = cloud_mod.push_project(proj2.root, proj2.data)
+        assert res["file"].endswith(cloud_mod.ENC_SUFFIX)
+        st = cloud_mod.cloud_status(proj2.root, proj2.data)
+        assert st["configured"] and st["remote"] and not st["local_modified"]
+        storage.write_document(proj2.root, nc["id"], "<p>modif locale</p>")
+        assert cloud_mod.cloud_status(proj2.root, proj2.data)["local_modified"]
+        assert cloud_mod.pull_project(proj2.root, proj2.data)["status"] == "local_modified"
+        assert cloud_mod.pull_project(proj2.root, proj2.data, force=True)["status"] == "ok"
+        assert storage.read_document(proj2.root, nc["id"]) == "<p>contenu cloud</p>"
+        win2.close_project(save=False)
+        win2.close()
+
+    # surlignage bleu des noms de personnages du glossaire (bouton Aa de la barre de formatage)
+    from PySide6.QtGui import QTextDocument
+    from cocoon.ui.glossary_highlighter import GlossaryHighlighter, GLOSSARY_COLOR
+    with tempfile.TemporaryDirectory() as tmpG:
+        pg = Project.create(os.path.join(tmpG, "cocon"), "G", "fr")
+        pg.add_character(firstname="Alice")  # personnage sans âge ni description : nom seul, pas dans « Mots »
+        pg.add_glossary_word("épée")
+        doc = QTextDocument()
+        doc.setPlainText("Alice manie l'épée")
+        hl = GlossaryHighlighter(doc, lambda: pg.get_glossary_entries(), lambda: pg.character_names())
+        hl.rehighlight()
+        ranges = lambda: [(r.start, r.format.foreground().color() == GLOSSARY_COLOR)
+                          for r in doc.firstBlock().layout().formats()]
+        assert any(s == 0 and b for s, b in ranges())  # Alice en bleu (bouton actif par défaut)
+        hl.set_character_highlight(False)
+        assert not any(s == 0 and b for s, b in ranges())  # Alice plus en bleu
+        assert any(b for s, b in ranges())  # « épée » reste en bleu
+        win3 = MainWindow()
+        assert win3.format_bar.btn_perso.isChecked()
+        win3.format_bar.set_character_highlight_handler(hl.set_character_highlight)
+        win3.format_bar.btn_perso.trigger()  # décoche -> plus de bleu sur les noms de persos
+        assert not any(s == 0 and b for s, b in ranges())
+        win3.close()
+
+    # autocomplétion : Échap ferme le popup (raccourci fenêtre), popup visible même en bas de page, marge basse feuille
+    from PySide6.QtGui import QTextCursor as _QC
+    from cocoon.ui.main_window import EDITOR_SHEET_BOTTOM_PADDING
+    with tempfile.TemporaryDirectory() as tmpA:
+        pa = Project.create(os.path.join(tmpA, "cocon"), "AC", "fr")
+        pa.add_glossary_word("Aeliana")
+        wa = MainWindow()
+        wa.show()
+        assert wa.open_project(os.path.join(tmpA, "cocon")) is True
+        def _type_end(text):
+            wa.editor.setPlainText(text)
+            c = wa.editor.textCursor()
+            c.movePosition(_QC.MoveOperation.End)
+            wa.editor.setTextCursor(c)
+            wa.autocompleter.update()
+        _type_end("Ael")
+        assert wa.autocompleter.popup.isVisible()
+        wa._exit_focus_if_active()  # Échap : ferme le popup d'abord
+        assert not wa.autocompleter.popup.isVisible()
+        _type_end(("ligne\n" * 200) + "Ael")  # curseur en bas de page
+        pop = wa.autocompleter.popup
+        vp = wa.editor.viewport()
+        assert pop.isVisible() and pop.y() + pop.height() <= vp.height() + 1
+        assert wa.editor.viewportMargins().bottom() == EDITOR_SHEET_BOTTOM_PADDING
+        wa.close_project(save=False)
+        wa.close()
+
+    # majuscule automatique en début de phrase (début de paragraphe, après « . »/« ! »/« ? » + espace)
+    with tempfile.TemporaryDirectory() as tmpM:
+        pm = Project.create(os.path.join(tmpM, "cocon"), "Maj", "fr")
+        nm = pm.add_node(title="Chapitre 1")
+        wm = MainWindow()
+        wm.show()
+        assert wm.open_project(os.path.join(tmpM, "cocon")) is True
+        wm._on_tree_clicked(wm._find_item(nm["id"]), 0)
+        wm.editor.setPlainText("")
+        QTest.keyClicks(wm.editor, "bonjour le monde. et voici! encore? oui")
+        assert wm.editor.toPlainText() == "Bonjour le monde. Et voici! Encore? Oui"
+        wm.editor.setPlainText("")
+        QTest.keyClicks(wm.editor, "test abc")  # milieu de paragraphe : rien
+        assert wm.editor.toPlainText() == "Test abc"
+        wm.close_project(save=False)
+        wm.close()
 
     print("smoke OK")
 

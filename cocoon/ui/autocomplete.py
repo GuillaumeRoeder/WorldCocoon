@@ -84,9 +84,16 @@ class WordAutocompleter:
             self.popup.addItem(word)
         self.popup.setCurrentRow(0)
         rect = self.editor.cursorRect()
-        self.popup.move(rect.bottomLeft())
         row_h = self.popup.sizeHintForRow(0) or 24
-        self.popup.resize(max(160, self.popup.sizeHint().width()), min(self.popup.count(), MAX_SUGGESTIONS) * row_h + 6)
+        height = min(self.popup.count(), MAX_SUGGESTIONS) * row_h + 6
+        width = max(160, self.popup.sizeHint().width())
+        vp = self._viewport
+        x = min(rect.left(), max(0, vp.width() - width))
+        y = rect.bottom()
+        if y + height > vp.height():
+            # pas assez de place sous le curseur (bas de page) : le popup remonte au-dessus de la ligne
+            y = max(0, rect.top() - height)
+        self.popup.setGeometry(x, y, width, height)
         self.popup.show()
         self.popup.raise_()
 

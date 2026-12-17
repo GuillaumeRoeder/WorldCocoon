@@ -126,6 +126,8 @@ class Editor(QTextEdit):
                 cursor.insertText(EM_DASH + " ")
             elif self._enter_indent:
                 cursor.insertText("\t")
+        if event.text() and event.text().isalpha():
+            self._auto_capitalize(event.text())
         if self._autocompleter is not None:
             # popup uniquement en cours de frappe (texte tapé) ; sinon (flèches, Échap…) on le masque
             if event.text():
@@ -133,6 +135,22 @@ class Editor(QTextEdit):
             else:
                 self._autocompleter.hide()
         self._play_key(event)
+
+    def _auto_capitalize(self, typed: str) -> None:
+        """Passe en majuscule la lettre qui vient d'être tapée si elle ouvre une phrase
+        (début de paragraphe, ou juste après « . », « ! », « ? » + espace)."""
+        cursor = self.textCursor()
+        pos = cursor.positionInBlock()
+        block_text = cursor.block().text()
+        if not (0 < pos <= len(block_text)) or block_text[pos - 1] != typed:
+            return
+        ch = block_text[pos - 1]
+        if not ch.islower():
+            return
+        if pos == 1 or (pos >= 3 and block_text[pos - 3] in ".!?" and block_text[pos - 2] == " "):
+            cursor.movePosition(QTextCursor.MoveOperation.Left, QTextCursor.MoveMode.KeepAnchor, 1)
+            cursor.insertText(ch.upper())
+            self.setTextCursor(cursor)
 
     def _play_key(self, event: QKeyEvent) -> None:
         """Joue le son correspondant à la touche (retour chariot / espace / touche ordinaire) si les sons sont activés."""

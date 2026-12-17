@@ -87,6 +87,12 @@ class FormatBar(QToolBar):
         self.color_btn.clicked.connect(self._pick_color)
         self.addWidget(self.color_btn)
 
+        self.btn_perso = self.addAction("Aa")
+        self.btn_perso.setCheckable(True)
+        self.btn_perso.setChecked(True)
+        self.btn_perso.triggered.connect(self._on_perso_highlight)
+        self._perso_handler = None
+
         self._align_group = QActionGroup(self)
         self._align_actions = {}
         self.para_btn = None
@@ -125,9 +131,19 @@ class FormatBar(QToolBar):
 
         self.retranslate()
 
+    def set_character_highlight_handler(self, handler) -> None:
+        """Définit le callback appelé avec True/False quand le bouton « noms de personnages en bleu » est basculé."""
+        self._perso_handler = handler
+
+    def _on_perso_highlight(self, checked: bool) -> None:
+        """Propule l'état du bouton vers le highlighter de glossaire (s'il est câblé)."""
+        if self._perso_handler is not None:
+            self._perso_handler(checked)
+
     def retranslate(self) -> None:
         """Met à jour les textes/infobulles traduits (boutons, alignements, menu paragraphe)."""
         self.btn_bold.setToolTip(tr("fmt_bold"))
+        self.btn_perso.setToolTip(tr("fmt_perso_highlight"))
         self.btn_italic.setToolTip(tr("fmt_italic"))
         self.btn_underline.setToolTip(tr("fmt_underline"))
         self.font_box.setToolTip(tr("fmt_font"))

@@ -30,6 +30,11 @@ def vrac_root_title(language: str = "fr") -> str:
     return "Vrac"
 
 
+def character_display_name(firstname: str, lastname: str) -> str:
+    """Nom affiché d'un personnage dans la liste : « Prénom Nom » (un seul des deux si l'autre est vide)."""
+    return " ".join(part for part in (firstname.strip(), lastname.strip()) if part)
+
+
 def new_id() -> str:
     """Génère un identifiant court (12 caractères hexadécimaux) pour un node."""
     return uuid.uuid4().hex[:12]
@@ -68,10 +73,17 @@ def shift_comment_offsets(comments: list, pos: int, removed: int, added: int) ->
 
 
 def _normalize(data: dict) -> dict:
-    """Normalise le dict du projet à l'ouverture : corbeilles par défaut et migration de l'ancien wiki catégories/notes en wikinodes."""
+    """Normalise le dict du projet à l'ouverture : corbeilles par défaut, migration de l'ancien wiki
+    catégories/notes en wikinodes, et migration des anciennes fiches personnages (champ « name » seul)
+    en « firstname » + « lastname » (1er mot = prénom, le reste = nom)."""
     data.setdefault("trash", [])
     data.setdefault("wiki_trash", [])
     data.setdefault("characters", [])
+    for character in data["characters"]:
+        if "firstname" not in character:
+            parts = str(character.get("name") or "").strip().split(None, 1)
+            character["firstname"] = parts[0] if parts else ""
+            character["lastname"] = parts[1] if len(parts) > 1 else ""
     vrac = []
     for entry in data.setdefault("wiki", []):
         if "notes" in entry:
@@ -271,10 +283,16 @@ class Project:
         return [entry["term"] for entry in self.get_glossary_entries()]
 
     def character_names(self) -> list:
-        """Noms des personnages du projet (fond) : automatiquement connus du glossaire fonctionnel
-        (autocomplétion + correcteur) sans apparaître dans la liste « Mots » ; retirés à la suppression."""
-        names = [str(c.get("name") or "").strip() for c in self.list_characters()]
-        return sorted({n for n in names if n}, key=str.lower)
+        """Noms des personnages du projet (fond) : prénom ET nom sont deux entités séparées du glossaire
+        fonctionnel (autocomplétion + correcteur + surlignage), chacun trouvé seul ; le nom complet
+        « Prénom Nom » l'est aussi. Retirés à la suppression."""
+        names = set()
+        for c in self.list_characters():
+            for key in ("firstname", "lastname", "name"):
+                value = str(c.get(key) or "").strip()
+                if value:
+                    names.add(value)
+        return sorted(names, key=str.lower)
 
     def add_glossary_word(self, word: str, description: str = "") -> bool:
         """Ajoute un terme au glossaire (persisté dans project.json) ; retourne False si vide ou déjà présent.
@@ -772,9 +790,18 @@ class Project:
         """Retourne la liste des fiches personnages (dicts id/name/age/description)."""
         return self.data.setdefault("characters", [])
 
-    def add_character(self, name: str = "", age: str = "", description: str = "", sticker: str | None = None) -> dict:
-        """Ajoute une fiche personnage (nom/âge/description/sticker, éditables ensuite) et la retourne."""
-        character = {"id": new_id(), "name": name, "age": age, "description": description, "sticker": sticker}
+    def add_character(self, firstname: str = "", lastname: str = "", age: str = "", description: str = "", sticker: str | None = None) -> dict:
+        """Ajoute une fiche personnage (prénom/nom/âge/description/sticker, éditables ensuite) et la retourne.
+        `name` reste rempli avec « Prénom Nom » pour l'affichage dans la liste."""
+        character = {
+            "id": new_id(),
+            "firstname": firstname,
+            "lastname": lastname,
+            "name": character_display_name(firstname, lastname),
+            "age": age,
+            "description": description,
+            "sticker": sticker,
+        }
         self.list_characters().append(character)
         self.save()
         return character
@@ -786,12 +813,14 @@ class Project:
                 return character
         return None
 
-    def update_character(self, cid: str, name: str, age: str, description: str, sticker: str | None = None) -> bool:
-        """Met à jour les champs (nom/âge/description/sticker) d'une fiche personnage ; retourne True si trouvée."""
+    def update_character(self, cid: str, firstname: str, lastname: str, age: str, description: str, sticker: str | None = None) -> bool:
+        """Met à jour les champs (prénom/nom/âge/description/sticker) d'une fiche personnage ; retourne True si trouvée."""
         character = self.get_character(cid)
         if character is None:
             return False
-        character["name"] = name
+        character["firstname"] = firstname
+        character["lastname"] = lastname
+        character["name"] = character_display_name(firstname, lastname)
         character["age"] = age
         character["description"] = description
         character["sticker"] = sticker

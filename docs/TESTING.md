@@ -146,6 +146,57 @@ Tests automatisés offscreen : `for f in tests/test_*.py; do QT_QPA_PLATFORM=off
 - [ ] **Molette = zoom** ; combo fond **uni / quadrillé**
 - [ ] Rouvrir le projet (ou un autre poste, le cocon = un dossier copiable) → le board est identique
 
+## Synchro cloud (v3) — à vérifier
+
+- [ ] **Barre de statut, bas à gauche** : boutons **Push** / **Pull** + état (« Cloud non configuré » / « Cloud à jour » / « Modifs locales non pushées » / « Cloud plus récent : Pull »), **visibles uniquement avec un projet ouvert** (masqués sur l'accueil)
+- [ ] **Options du projet → section Cloud** : dossier cloud synchronisé (Parcourir…) + mot de passe de chiffrement (stocké en clair dans `project.json`, vide = demandé à chaque Push/Pull ; changé = rechiffré au prochain Push)
+- [ ] **Push** : crée un seul `<cloud_id>.cocon.enc` chiffré (AES-256-GCM, PBKDF2) dans le dossier cloud — le nom du projet n'apparaît pas dans le nom de fichier ; avertissement si le cloud semble plus récent que le dernier Push/Pull
+- [ ] **Pull** : récupère et déchiffre le conteneur ; **bloqué si des modifs locales non pushées** (boîte « Pousser d'abord » / « Récupérer quand même » — le local est alors archivé dans `backups/cloud-pull-*.zip`) ; mauvais mot de passe → avertissement
+- [ ] Le contenu du projet reste **illisible côté cloud** (en-tête clair = id + timestamp + empreinte uniquement)
+- [ ] `python3 tests/test_cloud.py` → `cloud OK`
+
+## UI compacte (v3) — à vérifier
+
+- [ ] En plein écran, les textes d'interface sont réduits : boutons 9pt, bouton « Ajouter un personnage » 8pt, arborescences (QTreeWidget/QListWidget) 9pt avec items moins hauts, titres de panneaux 9pt — sur **les 5 thèmes** (dark, light, forest, ocean, sepia)
+- [ ] Le texte du manuscrit (éditeur) reste à sa taille de projet (13pt) et le titre du document (`#doc_header`) reste à 13pt
+- [ ] Zoom Ctrl++/Ctrl+-/Ctrl+0 toujours fonctionnel par-dessus
+
+## Surlignage des noms de personnages (v3) — à vérifier
+
+- [ ] Barre de formatage de l'éditeur : bouton **Aa** (coché par défaut, infobulle « Noms de personnages du glossaire en bleu ») — coché : les termes du glossaire qui sont des noms de personnages apparaissent en bleu ; décoché : le bleu est retiré de ces noms (les autres termes du glossaire restent bleus)
+- [ ] Le bouton fonctionne aussi bien sur un nom tapé à la main que inséré par autocomplétion
+
+## Autocomplétion (v3) — à vérifier
+
+- [ ] **Échap ferme la liste de suggestions** (le raccourci Échap de la fenêtre ne doit pas juste quitter le focus : il ferme d'abord le popup)
+- [ ] En **bas de page**, la liste de suggestions reste dans la zone visible (remonte au-dessus de la ligne courante si besoin)
+- [ ] La feuille éditeur a une **marge basse** (55 px) : on peut lire/écrire la dernière ligne sans qu'elle soit collée au bord
+- [ ] Barre de recherche **Ctrl+F** : large dès l'ouverture (min 360 px), même quand la ligne « remplacer » est repliée
+
+## Majuscule automatique (v3) — à vérifier
+
+- [ ] Frapper une lettre en **début de phrase** (début de paragraphe, ou après « . »/« ! »/« ? » + espace) la passe automatiquement en majuscule (« bonjour. et » → « Bonjour. Et »)
+- [ ] Milieu de mot / mot déjà en majuscule : aucun changement
+
+## Chat IA (v3) — à vérifier
+
+- [ ] **Espace en bas de la conversation** : 28 px de marge sous la dernière bulle (« L'IA répond… » / « L'IA réfléchit… »), même quand la réponse arrive en bas de panneau
+
+## Personnages : prénom + nom (v3) — à vérifier
+
+- [ ] Fiche personnage : champ **Prénom** puis champ **Nom** en dessous (labels FR/EN)
+- [ ] Liste des personnages : affichage « **Prénom Nom** » (le nom juste à côté du prénom)
+- [ ] Glossaire fonctionnel : **prénom et nom sont deux entités séparées** — taper l'un OU l'autre seul le trouve (autocomplétion + surlignage bleu + correcteur) ; le nom complet « Prénom Nom » aussi
+
+## Barre de recherche (v3) — à vérifier
+
+- [ ] Boutons de la barre Ctrl+F (▸ remplacer, Aa, ↑, ↓, ✕, Remplacer, Tout remplacer) avec **fond opaque** (plus de fond transparent), sur tous les thèmes
+
+## Feuille éditeur & recherche projet (v3) — à vérifier
+
+- [ ] La **marge sous l'éditeur** a la même couleur que le fond de la feuille (y compris après changement de « chauffe » orange/vert)
+- [ ] **Ctrl+Maj+F** : cliquer un résultat ouvre le node ET **sélectionne le mot recherché** dans le texte (scrollé dessus)
+
 ## Signaler un bug
 
 Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, comportement attendu vs observé).

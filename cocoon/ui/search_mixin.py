@@ -33,11 +33,17 @@ class SearchMixin:
         self.project_search.set_results(search_nodes(self.project, query, self.pending_docs) if query else [])
 
     def _open_node_from_search(self, doc_id: str) -> None:
-        """Ouvre dans l'éditeur le node cliqué dans les résultats de recherche projet, et le sélectionne dans l'arbre."""
+        """Ouvre dans l'éditeur le node cliqué dans les résultats de recherche projet, le sélectionne dans
+        l'arbre, et sélectionne dans le texte la première occurrence du mot recherché."""
         item = self._find_item(doc_id)
         if item is not None:
             self.tree.setCurrentItem(item)
             self._on_tree_clicked(item, 0)
+        query = self.project_search.search_edit.text().strip()
+        if query:
+            cursor = self.editor.document().find(query)
+            if not cursor.isNull():
+                self.editor.setTextCursor(cursor)
 
     def _replace_all_in_project(self, query: str, replacement: str) -> None:
         """Remplace `query` par `replacement` dans tous les documents du projet (écrit selon le mode de sauvegarde)."""
