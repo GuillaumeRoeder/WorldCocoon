@@ -264,6 +264,8 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             self._zoom_shortcuts = getattr(self, "_zoom_shortcuts", []) + [sc]
         self._ui_base_point_size = None
         self._apply_ui_scale()
+        if updater.apply_pending_update():
+            self.statusBar().showMessage(tr("update_applied"), 10000)
         QTimer.singleShot(2500, self._check_updates_startup)
 
         self.status = QLabel("")
@@ -1101,7 +1103,11 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
             box = QMessageBox(self)
             box.setWindowTitle(tr("update_menu"))
             box.setText(text)
-            btn_open = box.addButton(tr("update_open_page"), QMessageBox.ButtonRole.AcceptRole)
+            asset_url = updater.find_asset_url(release)
+            if asset_url:
+                btn_dl = box.addButton(tr("update_download"), QMessageBox.ButtonRole.AcceptRole)
+                btn_dl.clicked.connect(lambda: self._download_and_install(asset_url, release["tag"]))
+            btn_open = box.addButton(tr("update_open_page"), QMessageBox.ButtonRole.ActionRole)
             box.addButton(QMessageBox.StandardButton.Close)
             box.setWindowModality(Qt.WindowModality.NonModal)
             box.show()
@@ -1115,6 +1121,33 @@ class MainWindow(QMainWindow, SearchMixin, BoardMixin):
         if not ok:
             QApplication.clipboard().setText(url)
             self.statusBar().showMessage(url, 10000)
+
+    def _download_and_install(self, url: str, tag: str) -> None:
+        """Télécharge la nouvelle version en arrière-plan puis propose de redémarrer pour l'appliquer."""
+        import threading
+
+        self.statusBar().showMessage(tr("update_downloading").format(tag=tag), 0)
+
+        def work() -> None:
+            ok = updater.prepare_update(url)
+            QTimer.singleShot(0, lambda: self._on_download_done(ok, tag))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_download_done(self, ok: bool, tag: str) -> None:
+        """Après téléchargement : succès → propose de redémarrer ; échec → message d'erreur."""
+        if ok:
+            self.statusBar().showMessage(tr("update_ready").format(tag=tag), 0)
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("update_menu"))
+            box.setText(tr("update_ready").format(tag=tag))
+            btn_restart = box.addButton(tr("update_restart"), QMessageBox.ButtonRole.AcceptRole)
+            box.addButton(QMessageBox.StandardButton.Close)
+            box.exec()
+            if box.clickedButton() is btn_restart:
+                QApplication.quit()
+        else:
+            QMessageBox.warning(self, tr("update_menu"), tr("update_download_error"))
 
     def _apply_ui_scale(self) -> None:
         """Applique le zoom global de l'interface persisté (Ctrl++ / Ctrl+-) à la police de l'application."""

@@ -1,0 +1,4 @@
+#!/bin/sh
+# AppRun pour l'AppImage Cocoon : lance le binaire embarqué.
+HERE="$(dirname "$(readlink -f "${0}")")"
+exec "${HERE}/cocoon" "$@"

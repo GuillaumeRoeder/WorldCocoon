@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Cocoon
+Comment=Logiciel d'écriture longue façon Scrivener, 100 % local
+Exec=cocoon
+Icon=cocoon
+Type=Application
+Categories=Office;TextEditor;
+Terminal=false
+StartupWMClass=Cocoon

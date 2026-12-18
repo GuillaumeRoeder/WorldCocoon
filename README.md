@@ -19,7 +19,7 @@ Romanciers — notamment d'imaginaire — écrivant en français et/ou en anglai
 | Exécution | Application desktop autonome ; aucune donnée n'est transmise |
 | Stockage | Un dossier « cocon » par projet : un fichier `.html` par document + `project.json` |
 | Export | PDF (natif Qt via `QPrinter`), DOCX (python-docx), ODT (XML généré) |
-| Packaging | PyInstaller ; builds Windows (`.exe`) et Linux (AppImage) automatisés par GitHub Actions |
+| Packaging | PyInstaller + Inno Setup (Windows `.exe` installateur) + AppImage (Linux) ; builds automatisés par GitHub Actions ; mise à jour auto intégrée |
 | Langues d'interface | Français + anglais |
 
 ## Architecture
@@ -139,7 +139,14 @@ Une fois lancée : **Fichier → Nouveau projet…**, choisir un dossier vide, a
 
 ## Installation
 
-Télécharger le dernier exécutable depuis la page **Releases** (builds automatiques CI) : `.exe` pour Windows, AppImage pour Linux. Aucune compilation manuelle.
+Télécharger le dernier installeur depuis la page **Releases** (builds automatiques CI) :
+
+| Plateforme | Fichier | Installation |
+|---|---|---|
+| **Windows** | `Cocoon-windows-x64-setup.exe` | Double-clic → installeur Inno Setup (raccourcis, désinstallation propre). Le `.exe` standalone (`Cocoon-windows-x64.exe`) fonctionne aussi sans installation. |
+| **Linux** | `Cocoon-linux-x86_64.AppImage` | `chmod +x Cocoon-linux-x86_64.AppImage && ./Cocoon-linux-x86_64.AppImage` — aucun paquet requis. |
+
+**Mise à jour automatique** : Fichier → « Mettre à jour… » détecte les nouvelles versions, propose de les télécharger, et les applique au redémarrage (aucun serveur, vérification via l'API GitHub des releases).
 
 ## Organisation du dépôt
 
