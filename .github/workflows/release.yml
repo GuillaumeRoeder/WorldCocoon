@@ -3,6 +3,10 @@ name: Release
 # Déclenché par un tag v* (ex. v1.5.0) ou manuellement (workflow_dispatch, build sans publier).
 # Prérequis compte GitHub : Settings -> Actions -> General -> « Allow all actions »
 # (le token de session agent ne peut pas le modifier, 403).
+#
+# Produits :
+#   - Windows : Cocoon-windows-x64-setup.exe (installateur Inno Setup) + Cocoon-windows-x64.exe (standalone)
+#   - Linux   : Cocoon-linux-x86_64.AppImage (AppImage proper avec AppRun/.desktop/icône)
 
 on:
   push:
@@ -14,18 +18,9 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.artifact }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            artifact: Cocoon-windows-x64.exe
-          # ubuntu-22.04 (glibc 2.35) : binaire Linux compatible distros anciennes (Pop!_OS, Debian 12...)
-          - os: ubuntu-22.04
-            artifact: Cocoon-linux-x86_64
+  build-windows:
+    name: Build Windows (exe + setup)
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -41,39 +36,88 @@ jobs:
       - name: Build PyInstaller (onefile, resources embarquées)
         run: pyinstaller cocoon.spec --clean --noconfirm
 
-      - name: Renommer le binaire
+      - name: Installer Inno Setup
+        run: |
+          choco install innosetup --version 6.3.3 -y
+          echo "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build l'installateur Inno Setup
+        run: ISCC.exe installer\cocoon.iss
+
+      - name: Préparer les artefacts
         shell: bash
         run: |
           mkdir -p dist-release
-          if [[ "${{ matrix.os }}" == "windows-latest" ]]; then
-            cp dist/Cocoon.exe "dist-release/${{ matrix.artifact }}"
-          else
-            cp dist/Cocoon "dist-release/${{ matrix.artifact }}"
-          fi
+          cp dist/Cocoon.exe "dist-release/Cocoon-windows-x64.exe"
+          cp dist/Cocoon-windows-x64-setup.exe "dist-release/Cocoon-windows-x64-setup.exe"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
-          path: dist-release/${{ matrix.artifact }}
+          name: windows-release
+          path: dist-release/*
+          retention-days: 5
+
+  build-linux:
+    name: Build Linux (AppImage)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer les dépendances (runtime + build)
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-build.txt
+          sudo apt-get update
+          sudo apt-get install -y libfuse2 AppStream wget
+
+      - name: Build PyInstaller (onefile, resources embarquées)
+        run: pyinstaller cocoon.spec --clean --noconfirm
+
+      - name: Télécharger appimagetool
+        run: |
+          wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" -O appimagetool
+          chmod +x appimagetool
+
+      - name: Construire l'AppImage
+        shell: bash
+        run: |
+          mkdir -p dist-release Cocoon.AppDir
+          cp dist/Cocoon Cocoon.AppDir/cocoon
+          chmod +x Cocoon.AppDir/cocoon
+          cp installer/appimage/AppRun Cocoon.AppDir/AppRun
+          chmod +x Cocoon.AppDir/AppRun
+          cp installer/appimage/cocoon.desktop Cocoon.AppDir/cocoon.desktop
+          cp cocoon/resources/logos/logo.png Cocoon.AppDir/cocoon.png
+          cp cocoon/resources/logos/logo.png Cocoon.AppDir/.DirIcon
+          ./appimagetool Cocoon.AppDir "dist-release/Cocoon-linux-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: dist-release/Cocoon-linux-x86_64.AppImage
           retention-days: 5
 
   release:
     name: Publier la Release GitHub
-    needs: build
+    needs: [build-windows, build-linux]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with:
           path: dist-release
-          pattern: Cocoon-*
+          pattern: '*-release'
           merge-multiple: true
 
-      - name: Créer la release avec les binaires
+      - name: Créer la release avec les installeurs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist-release/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Cocoon $GITHUB_REF_NAME" \
-            --notes "Binaires standalone 100 % locaux : Cocoon-windows-x64.exe (Windows) et Cocoon-linux-x86_64 (Linux, onefile). Tout est embarqué (logo, thèmes, dictionnaires FR/EN) — aucune installation requise."
+            --notes "Installation 100 % locale :\n- **Windows** : `Cocoon-windows-x64-setup.exe` (installateur recommandé) ou `Cocoon-windows-x64.exe` (standalone)\n- **Linux** : `Cocoon-linux-x86_64.AppImage` (AppImage, exécutable directement)\n\nMise à jour automatique intégrée : Cocoon vérifie les nouvelles versions au démarrage et peut les télécharger."

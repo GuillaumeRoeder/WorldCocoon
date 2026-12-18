@@ -205,5 +205,14 @@ Ouvrir une issue sur le dépôt GitHub (titre court, étapes pour reproduire, co
 
 - [ ] `pip install -r requirements.txt -r requirements-build.txt` puis `pyinstaller cocoon.spec --clean --noconfirm` → `dist/Cocoon(.exe)` existe et démarre sans erreur
 - [ ] Dans le binaire gelé, logo + thèmes QSS + dictionnaires du correcteur sont trouvés (chemins `Path(__file__)` → `sys._MEIPASS`) : ouvrir un projet, changer de thème, activer le correcteur FR → fautes soulignées en rouge
-- [ ] Tag `v*` poussé → workflow `release.yml` build les 2 binaires et crée la Release GitHub (nécessite « Allow all actions » dans Settings → Actions → General)
+- [ ] Tag `v*` poussé → workflow `release.yml` build les artefacts et crée la Release GitHub (nécessite « Allow all actions » dans Settings → Actions → General) :
+  - Windows : `Cocoon-windows-x64-setup.exe` (installateur Inno Setup) + `Cocoon-windows-x64.exe` (standalone)
+  - Linux : `Cocoon-linux-x86_64.AppImage` (AppImage proper avec AppRun, .desktop, icône)
+
+## Déploiement et mises à jour
+
+- [ ] Installateur Windows : `ISCC.exe installer\cocoon.iss` produit `dist\Cocoon-windows-x64-setup.exe` ; installation dans `Program Files`, raccourcis créés, entrée « Ajout/Suppression de programmes », désinstallation propre
+- [ ] AppImage Linux : `./appimagetool Cocoon.AppDir` produit un `.AppImage` exécutable directement (clic ou `./Cocoon-linux-x86_64.AppImage`), avec icône et menu desktop
+- [ ] Mise à jour auto (binaire gelé) : Fichier → Mettre à jour… détecte une version plus récente → bouton « Télécharger et installer » télécharge `<exe>.new` → au redémarrage, `apply_pending_update()` remplace l'ancien binaire
+- [ ] `updater.apply_pending_update()` en mode non gelé (dev) retourne False sans erreur ; `updater.find_asset_url()` retourne l'URL du bon asset selon la plateforme
 

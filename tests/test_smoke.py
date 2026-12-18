@@ -1920,6 +1920,26 @@ def run() -> None:
         wm.close_project(save=False)
         wm.close()
 
+    # updater : parse_version / is_newer / find_asset_url / current_platform_asset_name
+    from cocoon.core import updater
+    assert updater.parse_version("v2.3.0") == (2, 3, 0)
+    assert updater.parse_version("1.0") == (1, 0)
+    assert updater.is_newer("v2.3.0", "2.2.0") is True
+    assert updater.is_newer("v2.2.0", "2.2.0") is False
+    assert updater.is_newer("v2.1.0", "2.2.0") is False
+    rel = {"tag": "v2.3.0", "assets": [
+        {"name": "Cocoon-windows-x64-setup.exe", "url": "https://example.com/setup.exe"},
+        {"name": "Cocoon-linux-x86_64.AppImage", "url": "https://example.com/app.AppImage"},
+    ]}
+    plat = updater.current_platform_asset_name()
+    url = updater.find_asset_url(rel)
+    assert url is not None and url.startswith("https://"), (plat, url)
+    assert updater.find_asset_url(rel, "Cocoon-windows-x64-setup.exe") == "https://example.com/setup.exe"
+    assert updater.find_asset_url(rel, "inexistant.bin") is None
+
+    # apply_pending_update en mode non gelé : no-op propre
+    assert updater.apply_pending_update() is False
+
     print("smoke OK")
 
 
